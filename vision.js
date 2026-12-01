@@ -895,6 +895,7 @@ function InspectionForm(props){
     supabase.from('pallets').select('*').eq('inspection_id',batch.id).order('pallet_number')
       .then(function(pr){
         if(pr.error||!pr.data||pr.data.length===0) return;
+        pr.data.sort(function(a,b){return palletNoCmp(a.pallet_number,b.pallet_number);});   /* numeric order: 1,2,…,10 (DB text order puts 10 after 1) */
         var palletIds=pr.data.map(function(p){return p.id;});
         supabase.from('sample_rows').select('*,sample_defect_readings(value,defects(key))')
           .in('pallet_id',palletIds).order('sample_number')
@@ -4640,6 +4641,7 @@ function FGView(props){
         setSelBData(function(prev){var u={};u[batchId]={loading:false,defects:{},pallets:[],error:true};return Object.assign({},prev,u);});
         return;
       }
+      if(palR.data) palR.data.sort(function(a,b){return palletNoCmp(a.pallet_number,b.pallet_number);});   /* numeric pallet order */
       /* Build defects map (all keys summed, averaged across samples) */
       var defMap={}; var sampleCount=0;
       (srR.data||[]).forEach(function(row){
@@ -4693,7 +4695,7 @@ function FGView(props){
       supabase.from('pallets').select('id,pallet_number,container_number,trace_codes').eq('inspection_id',newId).order('pallet_number')
         .then(function(pr){
           if(pr.error){setPalletData(function(prev){var u={};u[newId]=Object.assign({},prev[newId],{loading:false,error:pr.error.message});return Object.assign({},prev,u);});return;}
-          var pals=pr.data||[];
+          var pals=(pr.data||[]).slice().sort(function(a,b){return palletNoCmp(a.pallet_number,b.pallet_number);});
           /* Fetch sample rows for all pallets in one query */
           supabase.from('sample_rows').select('id,pallet_id,sample_number,brix,sample_result,extra_fields').eq('inspection_id',newId)
             .then(function(sr){
@@ -4718,7 +4720,7 @@ function FGView(props){
       .then(function(r){
         setPalletPopup(function(prev){
           if(!prev||prev.batchId!==b.id) return prev;
-          return Object.assign({},prev,{loading:false,pallets:r.error?[]:r.data||[],error:r.error?r.error.message:null});
+          return Object.assign({},prev,{loading:false,pallets:r.error?[]:(r.data||[]).slice().sort(function(a,b){return palletNoCmp(a.pallet_number,b.pallet_number);}),error:r.error?r.error.message:null});
         });
       });
   }
@@ -13947,6 +13949,9 @@ function ClientQCMgmt(props){
 }
 
 /* ─── SHIPMENTS MANAGEMENT ─── */
+/* Natural pallet-number order: "1","2",…,"10" (DB text sort gives 1,10,11,2).
+   Display order only — pallet numbers themselves are never changed. */
+function palletNoCmp(a,b){return String(a==null?'':a).localeCompare(String(b==null?'':b),undefined,{numeric:true,sensitivity:'base'});}
 function loadInspPreview(id,setPopup,config){
   setPopup({id:id,loading:true,data:null});
   supabase.from('inspections_with_aggregates').select('id,date,packhouse_id,variety_id,decision,status,avg_brix,avg_total_defect,has_critical,live_avg_total_defect,live_avg_brix').eq('id',id).single().then(function(ir){
