@@ -158,7 +158,7 @@ VR.refresh=function(){
   if(!on()||!window.supabase)return Promise.resolve();
   if(store.loading)return store.loading;
   store.loading=supabase.from('inspections')
-    .select('id,review_state,status,decision,product_id,packhouse_id,season_id,date,avg_total_defect,created_at,updated_at')
+    .select('id,review_state,status,decision,product_id,packhouse_id,season_id,date,avg_total_defect,created_at,updated_at,lot_number,container_number,client_id,sub_client_id')
     .or('review_state.not.is.null,status.eq.Rejected,status.eq.Escalated,status.eq.Special Accept,status.eq.Special Reject')
     .order('updated_at',{ascending:false}).limit(1000)
     .then(function(r){
@@ -328,12 +328,16 @@ function RejectPanel(props){
     h('div',{className:'vr-notify'},
       h('div',{className:'vr-st',style:{margin:0}},h('div',{className:'vr-stb',style:{background:'var(--amber)'}}),'Will be emailed'+(preview?' · '+preview.total:'')),
       preview&&preview.groups&&preview.groups.length?h('div',{className:'vr-chips',style:{margin:'6px 0'}},preview.groups.map(function(g,i){return h('span',{key:i,className:'vr-badge vr-b-board'},viaLabel(g));})):null,
-      h('div',{className:'vr-sub'},'The email has the lot, reason and file count — no photos, no note. Admins set this list.')),
+      h('div',{className:'vr-sub'},'The email has the lot, container, client, reason, your note and the file count — no photos. Admins set this list.')),
     errs.length?h('div',{className:'vr-why'},errs.map(function(x,i){return h('div',{key:i},'⚠ '+x);})):null,
     lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null
   );
 }
 
+/* summary rows: identity (lot / container / client when present) + the real note text */
+function sumRows(rows){return rows.filter(function(r){return r&&r[1]!=null&&String(r[1]).trim()!=='';}).reduce(function(a,r,i){
+  a.push(h('span',{key:'k'+i,className:'k'},r[0]));a.push(h('span',{key:'v'+i,style:r[2]||null},r[1]));return a;},[]);}
+var NOTE_STYLE={whiteSpace:'pre-wrap',background:'#fff',borderRadius:6,padding:'4px 6px',border:'1px solid var(--border)'};
 /* confirm dialog shown by the form before a rejecting save */
 VR.ConfirmRejectModal=function(props){return h(ConfirmRejectModal,props);};
 function ConfirmRejectModal(props){
@@ -343,10 +347,10 @@ function ConfirmRejectModal(props){
     h('div',{className:'vr-dlg'},
       h('h3',null,'Confirm rejection'),
       h('div',{className:'vr-sub'},'You are about to save this lot as rejected.'+(preview?' This emails '+preview.total+' '+(preview.total===1?'person':'people')+'.':'')),
-      h('div',{className:'vr-sum'},
-        h('span',{className:'k'},'Reason'),h('span',null,r?r.label_en:v.reason),
-        h('span',{className:'k'},'Files'),h('span',null,String(VR.okFiles(v).length)),
-        h('span',{className:'k'},'Note'),h('span',null,(v.note||'').trim()?'Yes':'No')),
+      h('div',{className:'vr-sum'},sumRows([
+        ['Inspection',props.inspectionId,{fontFamily:'var(--font-mono)'}],['Lot No',props.lot,{fontFamily:'var(--font-mono)'}],['Container',props.container,{fontFamily:'var(--font-mono)'}],['Client',props.client],
+        ['Reason',r?r.label_en:v.reason],['Files',String(VR.okFiles(v).length)],
+        ['Note',(v.note||'').trim()||'—',(v.note||'').trim()?NOTE_STYLE:null]])),
       h('div',{className:'vr-acts'},
         h('button',{type:'button',className:'btn btn-secondary',onClick:props.onNo},'Go back'),
         h('button',{type:'button',className:'btn',style:{background:'var(--red)',borderColor:'var(--red)',color:'#fff'},onClick:props.onYes},'Yes, reject'))));
@@ -502,7 +506,7 @@ function ReviewPage(props){
           onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lbS[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name,caption:lastEv?nm(lastEv.actor_id)+' · '+fmtWhen(lastEv.created_at):''};}),index:ix<0?0:ix});}},
           pdf?'PDF':(u?null:'…'));})):h('div',{className:'vr-sub'},'No evidence on file.')),
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb'}),'Lot details'),
-      h('div',{className:'vr-kv'},[['Inspection',h('span',{className:'vr-lot'},i.id)],['Product',(product&&product.name)||i.product_id],['Variety',vName||'—'],['Packhouse',(ph&&ph.name)||i.packhouse_id],['Client',client||'—'],['Farm',farm||'—'],['Date',i.date||'—'],['Container',i.container_number||'—']]
+      h('div',{className:'vr-kv'},[['Inspection',h('span',{className:'vr-lot'},i.id)],['Lot No',i.lot_number?h('span',{className:'vr-lot'},i.lot_number):'—'],['Product',(product&&product.name)||i.product_id],['Variety',vName||'—'],['Packhouse',(ph&&ph.name)||i.packhouse_id],['Client',client||'—'],['Farm',farm||'—'],['Date',i.date||'—'],['Container',i.container_number||'—']]
         .map(function(x,ix){return h('div',{key:ix},h('div',{className:'k'},x[0]),h('div',null,x[1]));})),
       h('div',{className:'vr-st',style:{margin:'14px 0 8px'}},h('div',{className:'vr-stb',style:{background:'var(--red)'}}),'Summary'),
       h('div',{className:'vr-kv'},
@@ -555,11 +559,13 @@ function ReviewPage(props){
       exception:['Grant exception','The lot can go ahead and counts as Accepted. Your reason and note go in the log and cannot be edited.','Yes, grant exception','#6a10b0'],
       board:['Send to board','The lot moves to the Senior Board, who decide Special Accept or Special Reject. Your note goes in the log.','Yes, send to board','#2a50c0']}[Q.choice];
     Qdlg=h('div',{className:'vr-scrim'},h('div',{className:'vr-dlg'},h('h3',null,m[0]),h('div',{className:'vr-sub'},m[1]),
-      h('div',{className:'vr-sum'},h('span',{className:'k'},'Lot'),h('span',{style:{fontFamily:'var(--font-mono)'}},id),Q.choice==='exception'?h('span',{className:'k'},'Exception reason'):null,Q.choice==='exception'?h('span',null,EXC[Q.exr]):null,h('span',{className:'k'},'Note'),h('span',null,Q.note.trim()?'Yes':'No')),
+      h('div',{className:'vr-sum'},sumRows([['Inspection',id,{fontFamily:'var(--font-mono)'}],['Lot No',i.lot_number,{fontFamily:'var(--font-mono)'}],['Container',i.container_number,{fontFamily:'var(--font-mono)'}],['Client',client],
+        ['Exception reason',Q.choice==='exception'?EXC[Q.exr]:null],['Note',Q.note.trim()||'—',Q.note.trim()?NOTE_STYLE:null]])),
       h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-secondary',disabled:busy[0],onClick:function(){dlg[1](null);}},'Go back'),
         h('button',{type:'button',className:'btn',disabled:busy[0],style:{background:m[3],borderColor:m[3],color:'#fff'},onClick:sendQc},busy[0]?'Saving…':m[2]))));}
   if(dlg[0]==='board'){
-    Qdlg=h('div',{className:'vr-scrim'},h('div',{className:'vr-dlg'},h('h3',null,B.choice==='SA'?'Special Accept':'Special Reject'),h('div',{className:'vr-sub'},'This is the final decision for '+id+'. It goes in the log and cannot be edited.'),
+    Qdlg=h('div',{className:'vr-scrim'},h('div',{className:'vr-dlg'},h('h3',null,B.choice==='SA'?'Special Accept':'Special Reject'),h('div',{className:'vr-sub'},'This is the final decision for this lot. It goes in the log and cannot be edited.'),
+      h('div',{className:'vr-sum'},sumRows([['Inspection',id,{fontFamily:'var(--font-mono)'}],['Lot No',i.lot_number,{fontFamily:'var(--font-mono)'}],['Container',i.container_number,{fontFamily:'var(--font-mono)'}],['Client',client],['Comment',B.note.trim()||'—',B.note.trim()?NOTE_STYLE:null]])),
       h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-secondary',disabled:busy[0],onClick:function(){dlg[1](null);}},'Go back'),
         h('button',{type:'button',className:'btn btn-primary',disabled:busy[0],onClick:sendBoard},busy[0]?'Saving…':'Yes, save'))));}
 
@@ -627,7 +633,7 @@ function QueuePage(props){
     !store.loaded?h('div',{className:'vr-card vr-sub'},'Loading…'):
     shown.length?shown.map(function(r){var x=info[0][r.id]||{},t=kindOf(r);var p=(cfg.products||[]).find(function(q){return q.id===r.product_id;});
       return h('div',{key:r.id,className:'vr-row',onClick:function(){props.onOpen&&props.onOpen(r.id);}},
-        h('div',{className:'m'},h('div',null,h('span',{className:'vr-lot'},r.id),' ',h('span',{className:'vr-sub'},((p&&p.name)||r.product_id)+' · '+r.packhouse_id+(r.date?' · '+r.date:''))),
+        h('div',{className:'m'},h('div',null,h('span',{className:'vr-lot'},r.id),' ',h('span',{className:'vr-sub'},[(p&&p.name)||r.product_id,r.packhouse_id,r.lot_number?'LOT '+r.lot_number:null,r.container_number,(r.sub_client_id&&(cfg.subClientsIdToName||{})[r.sub_client_id])||(cfg.clientsIdToName||{})[r.client_id],r.date].filter(Boolean).join(' · '))),
           h('div',{style:{fontSize:13,marginTop:3}},t==='miss'?h('span',{style:{color:'var(--amber)'}},'Saved as R, but the reason and proof never arrived.'):
             x.rej?h('span',null,reasonLabel(r.product_id,x.rej.reason_key,x.rej.meta),h('span',{className:'vr-sub'},' · '+nFiles(x.files||0))):h('span',{className:'vr-sub'},r.status))),
         h('div',{style:{textAlign:'right'}},h(VR.Pill,{kind:t}),x.rej&&tab[0]!=='done'?h('div',{className:'vr-sub',style:{marginTop:3}},'waiting '+ago(x.rej.created_at)):null));

@@ -1,7 +1,7 @@
 // notify-rejection — emails for the Vision rejection flow (phase 2, 2026-12-02).
 // Called only by the DB (trigger on inspection_decision_log, daily purge cron) with header x-rejection-key.
 // verify_jwt = false; auth = shared key from Vault (rf_notify_key, service_role only).
-// Security decision: emails carry NO photos and NO notes — recipients sign in to see them.
+// Emails carry the notes (Tarek 2026-12-02) but NO photos — recipients sign in to see the evidence.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // 'dummy_only' until prod promotion: real-season events are logged as skipped, never mailed.
@@ -30,19 +30,28 @@ const EVENT: Record<string, { title: string; ar: string; tone: string; line: str
   sent_to_board: { title: 'Sent to the Senior Board', ar: 'اتبعت لمجلس الإدارة', tone: '#2a50c0', line: 'The QC manager sent this rejection to the Senior Board for a Special Accept or Special Reject.' },
 }
 
+const note = (t?: string) => t && String(t).trim()
+  ? `<div style="white-space:pre-wrap;background:#f0ede6;border-radius:6px;padding:6px 8px">${esc(t)}</div>`
+  : '<span style="color:#7a7668">—</span>'
+
 function html(ctx: any, ev: string, link: string) {
   const e = EVENT[ev], i = ctx.inspection, r = ctx.rejection
   const rows: [string, string][] = [
     ['Inspection', `<span style="font-family:monospace">${esc(i.id)}</span>`],
+    ...(i.lot_number ? [['Lot No', `<span style="font-family:monospace">${esc(i.lot_number)}</span>`] as [string, string]] : []),
+    ...(i.container_number ? [['Container', `<span style="font-family:monospace">${esc(i.container_number)}</span>`] as [string, string]] : []),
+    ...(i.client ? [['Client', esc(i.client)] as [string, string]] : []),
     ['Product', esc([i.product, i.variety].filter(Boolean).join(' · '))],
     ['Packhouse', esc(i.packhouse || i.packhouse_id)],
     ['Reason', `<b>${esc(r.reason_en || r.reason_key || '—')}</b>`],
+    ['Inspector’s note', note(r.note)],
     ['Evidence', `${r.files} file${r.files === 1 ? '' : 's'}`],
     ['Rejected by', esc([r.by, fmt(r.at)].filter(Boolean).join(' · '))],
   ]
   if (ev !== 'rejected') {
     rows.push(['Decision', `<b style="color:${e.tone}">${esc(e.title)}</b>`])
     if (ev === 'qc_exception' && ctx.log.exception_reason) rows.push(['Exception reason', esc(EXC[ctx.log.exception_reason] || ctx.log.exception_reason)])
+    rows.push([ev === 'sent_to_board' ? 'Note for the board' : 'QC manager’s note', note(ctx.log.note)])
     rows.push(['Decided by', esc([ctx.log.actor, fmt(ctx.log.created_at)].filter(Boolean).join(' · '))])
   }
   const test = i.is_dummy ? '<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px">TEST — dummy season data</div>' : ''
@@ -57,7 +66,7 @@ function html(ctx: any, ev: string, link: string) {
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
 </table>
 <p style="text-align:center;margin:20px 0 8px"><a href="${link}" style="display:inline-block;background:#2b5c3f;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:bold">Open inspection</a></p>
-<div style="background:#fdf3e0;border:1px solid #e8c87a;color:#7a4a10;border-radius:6px;padding:8px 10px;font-size:12px">For security, this email has no photos and no notes. Sign in to see them.<br><span dir="rtl">للأمان، الإيميل ده مفيهوش صور ولا ملاحظات. سجّل دخول عشان تشوفهم.</span></div>
+<div style="background:#fdf3e0;border:1px solid #e8c87a;color:#7a4a10;border-radius:6px;padding:8px 10px;font-size:12px">For security, this email has no photos. Sign in to see the evidence.<br><span dir="rtl">للأمان، الإيميل ده مفيهوش صور. سجّل دخول عشان تشوف الإثبات.</span></div>
 </td></tr>
 <tr><td style="background:#f0ede6;padding:10px 22px;font:11px Arial,sans-serif;color:#7a7668">You get this because you are on the rejection notify list for ${esc(i.product || i.product_id)} · ${esc(i.packhouse || i.packhouse_id)}, or you are the inspector of this lot.</td></tr>
 </table></td></tr></table>`
@@ -117,7 +126,7 @@ Deno.serve(async (req) => {
     }
 
     const link = (i.is_dummy ? STAGING_URL : PROD_URL) + '?insp=' + encodeURIComponent(i.id)
-    const subject = (i.is_dummy ? '[TEST] ' : '') + `${EVENT[ev].title}: ${i.id} (${[i.product, i.variety].filter(Boolean).join(' · ')})`
+    const subject = (i.is_dummy ? '[TEST] ' : '') + `${EVENT[ev].title}: ${i.id}${i.lot_number ? ' · LOT ' + i.lot_number : ''}${i.container_number ? ' · ' + i.container_number : ''} (${[i.client, i.product, i.variety].filter(Boolean).join(' · ')})`
     const page = html(ctx, ev, link)
     const resendKey = Deno.env.get('RESEND_API_KEY') ?? ''
 

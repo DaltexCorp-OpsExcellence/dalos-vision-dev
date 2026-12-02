@@ -2626,7 +2626,7 @@ function PivotsInspectionForm(props){
             'R — Reject',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Grade C or tuber moth found'))
         ),
         vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')&&ce('div',{style:{marginTop:12}},window.VisionReject.RejectPanel({value:rejVal,onChange:setRejVal,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,showErrors:validErrs.length>0,onDirty:function(){setIsDirty(true);}})),
-        rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
+        rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,cropId:'potatoes',inspectionId:batch?batch.id:sGrpSession[0],lot:lot,container:container,client:client,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
         ce('div',{style:{marginTop:12}},
           ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}},'Outcome — ماذا حدث للوط'),
           ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},PT_OUTCOMES.map(function(o){var on=outcome===o;

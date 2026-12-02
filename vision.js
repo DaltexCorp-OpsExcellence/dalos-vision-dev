@@ -4263,7 +4263,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
       ),
       /* Rejection flow: reason + evidence panel (only when this save needs it) */
       vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')&&window.VisionReject.RejectPanel({value:rejVal,onChange:setRejVal,cropId:cropId,packhouseId:packhouse&&packhouse.id,showErrors:validErrs.length>0,onDirty:function(){setIsDirty(true);}}),
-      rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,cropId:cropId,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
+      rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,cropId:cropId,inspectionId:batch?batch.id:sGrpSession[0],lot:lot,container:container,client:client,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
       /* SECOND SAVE BUTTON */
       ce('div',{style:{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:10,paddingBottom:24}},
         unitConfirmWarn&&ce('div',{style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',borderRadius:8,padding:'10px 14px',fontSize:13,color:'var(--amber)',display:'flex',alignItems:'center',gap:8,alignSelf:'stretch'}},
