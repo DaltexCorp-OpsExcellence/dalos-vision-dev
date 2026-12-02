@@ -636,7 +636,7 @@ function FullInspection(props){
       h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:props.onBack},'← Back to review'),
       h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1}},'Full inspection ',h('span',{style:{fontFamily:'var(--font-mono)',fontSize:16}},id)),
       locked?h('span',{className:'vr-badge vr-b-aw'},'🔒 View only'):(props.onEdit?h('button',{type:'button',className:'btn btn-sm',onClick:function(){props.onEdit(i);}},'✎ Edit'):null)),
-    h('div',{className:locked?'vr-warn':'vr-info',style:{marginTop:0,marginBottom:10}},locked?'🔒 Locked during QC review — decide on the review page first.':'✓ Review done — normal edit rights apply. Any change to the decision is written to the log.'),
+    h('div',{className:locked?'vr-warn':'vr-info',style:{marginTop:0,marginBottom:10}},locked?(k==='conf'?'🔒 The QC manager confirmed this rejection — the decision stays locked.':'🔒 Locked during QC review — decide on the review page first.'):'✓ Review done — normal edit rights apply. Any change to the decision is written to the log.'),
     h('div',{className:'vr-pchips',style:{position:'sticky',top:0,zIndex:5,background:'var(--bg)',padding:'6px 0'}},
       [['hdr','Inspection header',null],['clr','Traceability & line clearance',clrOk<4?'var(--amber)':null],['stk','Label sticker',stOk<STICK.length?'var(--amber)':null],['smp','Samples',failN?'var(--red)':null],['dfx','Defects',defKeys.length?'var(--red)':null],['dec','Decision',null]]
         .map(function(j){return h('button',{key:j[0],type:'button',className:'vr-pchip',onClick:function(){jump(j[0]);}},j[2]?dot(j[2]):null,j[1]);})),
@@ -679,7 +679,7 @@ function FullInspection(props){
           h('b',{style:{fontFamily:'var(--font-mono)',textAlign:'right',color:allAvg>10?'var(--red)':'var(--text)'}},f1(allAvg)+'%'))):
       h('div',{style:{overflowX:'auto'}},h('table',{style:{width:'100%',borderCollapse:'collapse'}},
         h('thead',null,h('tr',null,h('th',{style:th},'Defect'),cur.map(function(s){return h('th',{key:s.id,style:Object.assign({},th,{textAlign:'right'})},'S'+s.no);}),h('th',{style:Object.assign({},th,{textAlign:'right'})},'Avg'))),
-        h('tbody',null,defKeys.map(function(kk){var m=defMeta[kk],crit=m.severity==='Critical';
+        h('tbody',null,defKeys.filter(function(kk){return cur.some(function(s){return (s.vals[kk]||0)>0;});}).map(function(kk){var m=defMeta[kk],crit=m.severity==='Critical';
             return h('tr',{key:kk},h('td',{style:td},m.name_en,crit?h('span',{className:'vr-badge vr-b-sr',style:{fontSize:9,padding:'0 5px',marginLeft:5}},'critical'):null),
               cur.map(function(s){var v=s.vals[kk]||0;return h('td',{key:s.id,style:Object.assign({},num,v===0?{color:'var(--border2)'}:{},crit&&v>0?{color:'var(--red)',fontWeight:600,background:'var(--red-bg)'}:{})},f1(v));}),
               h('td',{style:num},h('b',null,f1(avgOf(cur,function(s){return s.vals[kk]||0;})))));}),
@@ -689,7 +689,7 @@ function FullInspection(props){
       h('div',{style:{display:'flex',gap:10,flexWrap:'wrap',opacity:locked?.6:1}},
         h('div',{className:'decision-btn decision-a'+(i.decision==='A'?' sel':''),style:{flex:1,minWidth:160}},'A — Accept'),
         h('div',{className:'decision-btn decision-r'+(i.decision==='R'||i.decision==='SR'?' sel':''),style:{flex:1,minWidth:160}},'R — Reject')),
-      h('div',{className:'vr-sub',style:{marginTop:8}},'Saved status: '+(i.status||'—')+(locked?' · 🔒 the decision can’t be changed while the QC review is pending.':'')))),
+      h('div',{className:'vr-sub',style:{marginTop:8}},'Saved status: '+(i.status||'—')+(locked?(k==='conf'?' · 🔒 locked: the rejection was confirmed by the QC manager.':' · 🔒 the decision can’t be changed while the QC review is pending.'):'')))),
     h('button',{type:'button',className:'btn btn-secondary',onClick:props.onBack},'← Back to review'),
     lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
 }
