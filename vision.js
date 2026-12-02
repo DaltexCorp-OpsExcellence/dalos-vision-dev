@@ -18824,7 +18824,7 @@ function App(){
   /* phInfo: only use live config, not INITIAL_CONFIG fallback, to avoid showing stale hardcoded name */
   var phInfo=(config.packhouses||[]).find(function(p){return p.id===phId;})||{name:'',color:'#2b5c3f',initials:phId?phId.slice(0,2).toUpperCase():'--'};
   var phLoading=phId&&!phInfo.name;
-  var cur=availViews.find(function(v){return v.id===view;})||availViews[0]||{label:'',id:''};
+  var cur=(view==='review'&&vrOn()?{label:'Rejection Review',id:'review'}:null)||availViews.find(function(v){return v.id===view;})||availViews[0]||{label:'',id:''};
   var needsCropPH=perms.viewFG&&(!cropId||!phId)&&view!=='home'&&view!=='admin'&&view!=='analytics'&&view!=='export'&&view!=='clientqc'&&view!=='escalation'&&view!=='shipments'&&view!=='review';
   var needsCQCLanding=!perms.viewFG&&perms.viewClientQC&&view==='clientqc'&&false; /* handled inside ClientQCMgmt */
 
@@ -19035,8 +19035,8 @@ function App(){
           }}),
         view==='escalation' &&vrOn()&&window.VisionReject.canQueue(liveCurrentUser)&&window.VisionReject.QueuePage({config:config,currentUser:liveCurrentUser,onOpen:openReview}),
         view==='escalation' &&!vrOn()&&perms.viewEscalation&&ce(EscalationReview,{batches:batches,perms:perms,currentUser:liveCurrentUser,onDecide:boardDecide,loading:inspLoading,loadErr:inspErr,onRetry:loadConfigFromDB}),
-        view==='review' &&vrOn()&&revId&&window.VisionReject.ReviewPage({key:revId,id:revId,config:config,currentUser:liveCurrentUser,onBack:function(){setView(revBack||'escalation');},onOpenFull:function(id){loadInspPreview(id,setRevFull,config);},onChanged:function(){refreshBatchesById&&refreshBatchesById([revId]);}}),
-        revFull&&ce(InspPreviewModal,{popup:revFull,onClose:function(){setRevFull(null);}}),
+        view==='review' &&vrOn()&&revId&&window.VisionReject.ReviewPage({key:revId,id:revId,config:config,currentUser:liveCurrentUser,onBack:function(){setRevFull(null);setView(revBack||'escalation');},onOpenFull:function(id){loadInspPreview(id,setRevFull,config);},onChanged:function(){refreshBatchesById&&refreshBatchesById([revId]);}}),
+        view==='review'&&revFull&&ce(InspPreviewModal,{popup:revFull,onClose:function(){setRevFull(null);}}),
         view==='admin'      &&perms.viewAdmin     &&ce(AdminCenter,{users:users,setUsers:setUsers,config:config,setConfig:setConfig,currentUser:liveCurrentUser,reloadConfig:loadConfigFromDB})
       )
     )
