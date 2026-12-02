@@ -5071,7 +5071,7 @@ function FGView(props){
                 ce('div',{style:{display:'flex',alignItems:'center',gap:6,marginBottom:2}},
                   ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:11,fontWeight:600,color:'var(--text)',flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},
                     b.container?b.container+' \u00b7 '+b.id:b.id),
-                  ce('span',{style:{fontSize:10,fontWeight:600,color:statusColor,background:statusColor+'18',borderRadius:4,padding:'1px 5px',flexShrink:0}},b.status||'Draft'),
+                  (function(){var _sb=ce('span',{style:{fontSize:10,fontWeight:600,color:statusColor,background:statusColor+'18',borderRadius:4,padding:'1px 5px',flexShrink:0}},b.status||'Draft');return vrOn()?window.VisionReject.StatusLabel({batch:b,compact:true,fallback:_sb}):_sb;})(),
                   ce('span',{style:{fontSize:9,color:'var(--text3)',fontFamily:'var(--font-mono)',flexShrink:0}},dateStr)
                 ),
                 /* Row 2: Variety · Client */
@@ -5352,7 +5352,7 @@ function FGView(props){
                       ce('td',{style:{fontFamily:'var(--font-mono)',fontSize:12}},PV?PV.listing.brixCell(b):(b.brix?(parseFloat(b.brix).toFixed(1)+'\u00b0Bx'):'—')),
                       ce('td',null,ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:b.totalDefect>10?'var(--red)':b.totalDefect>5?'var(--amber)':'var(--green)'}},b.totalDefect.toFixed(1)+'%')),
                       ce('td',null,decisionBadge(b.decision)),
-                      ce('td',null,ce(StatusBadge,{s:b.status})),
+                      ce('td',null,vrOn()?window.VisionReject.StatusLabel({batch:b,fallback:ce(StatusBadge,{s:b.status})}):ce(StatusBadge,{s:b.status})),
                       ce('td',null,ce('div',{style:{display:'flex',gap:4}},
                         ce('button',{className:'btn btn-secondary btn-sm',onClick:function(bid){return function(e){e.stopPropagation();setEditBatch(batches.find(function(x){return x.id===bid;}));setSel(null);};}(b.id)},'Edit'),
                         !vrOn()&&perms.escalate&&(b.decision==='R'||b.status==='Rejected')&&b.status!=='Escalated'&&b.status!=='Special Accept'&&b.status!=='Special Reject'&&

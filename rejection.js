@@ -423,6 +423,17 @@ var KIND={aw:['vr-b-aw','Awaiting QC review'],miss:['vr-b-miss','⚠ Proof missi
   board:['vr-b-board','⬆ With the board'],sa:['vr-b-sa','★ Special Accept'],sr:['vr-b-sr','★ Special Reject'],leg:['vr-b-leg','Rejected (before new flow)']};
 VR.Pill=function(props){var k=KIND[props.kind];return k?h('span',{className:'vr-badge '+k[0]},k[1]):null;};
 
+/* Listing status: review-state label (same words as the side panel) for lots in the flow; otherwise the caller's badge.
+   compact=true → small tag style used by the Recent sessions list. Legacy lots keep the plain status. */
+var KIND_TONE={aw:'var(--amber)',miss:'var(--amber)',conf:'#b04010',exc:'var(--green)',board:'#2a50c0',sa:'#6a10b0',sr:'#b04010'};
+VR.StatusLabel=function(props){return h(StatusLabel,props);};
+function StatusLabel(props){
+  var rows=VR.useStore();var b=props.batch;var k=b?kindOf(rows[b.id]):null;
+  if(!k||k==='leg'||!KIND[k])return props.fallback||null;
+  if(props.compact){var c=KIND_TONE[k];return h('span',{style:{fontSize:10,fontWeight:600,color:c,border:'1px solid '+c,borderRadius:4,padding:'0 5px',flexShrink:0,whiteSpace:'nowrap'}},KIND[k][1]);}
+  return h(VR.Pill,{kind:k});
+}
+
 /* FGView detail panel banner: one tap to the review page */
 VR.DetailBanner=function(props){return h(DetailBanner,props);};
 function DetailBanner(props){
