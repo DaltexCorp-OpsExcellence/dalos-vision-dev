@@ -175,6 +175,10 @@ VR.useStore=function(){
   return store.rows;
 };
 VR.row=function(id){return store.rows[id]||null;};
+/* tell other open Vision tabs (same channel the save path uses) so their listings + review state refresh */
+function broadcast(id){try{var bc=new BroadcastChannel('dalos_saves');bc.postMessage({type:'session_saved',id:id});bc.close();}catch(e){}}
+VR.broadcast=broadcast;
+try{var _vrbc=new BroadcastChannel('dalos_saves');_vrbc.onmessage=function(e){if(on()&&e.data&&e.data.type==='session_saved')VR.refresh();};}catch(e){}
 /* "proof missing": saved as R/Rejected but never got a reason+evidence (review_state NULL or 'awaiting' without a log row). */
 function kindOf(r){
   if(!r)return null;
@@ -364,7 +368,7 @@ VR.submitAfterSave=function(inspectionId,v){
     if(r.error){console.error('[Reject] submit_rejection',r.error);
       VR.toast('Saved as rejected, but the reason and proof did not reach the server ('+r.error.message+'). Open the lot from Rejection Review to add them again.',true,12000);
       VR.refresh();return {error:r.error};}
-    VR.toast('Rejection recorded — waiting for QC manager review');VR.refresh();return r.data;
+    VR.toast('Rejection recorded — waiting for QC manager review');VR.refresh();broadcast(inspectionId);return r.data;
   },function(e){VR.toast('Saved as rejected, but the reason and proof did not reach the server. Open the lot from Rejection Review to add them again.',true,12000);VR.refresh();return {error:e};});
 };
 /* should the form require the panel for this R save? (not when a rejection is already open/reviewed) */
@@ -487,12 +491,12 @@ function ReviewPage(props){
     supabase.rpc('qc_review_decide',{p_inspection_id:id,p_outcome:Q.choice,p_exception_reason:Q.choice==='exception'?Q.exr:null,p_note:Q.note.trim()||null}).then(function(r){
       busy[1](false);dlg[1](null);
       if(r.error){VR.toast('Could not save the decision: '+r.error.message,true);return;}
-      VR.toast('Decision saved in the log ✓');setQ({choice:null,exr:null,note:'',tried:false});VR.refresh();load();props.onChanged&&props.onChanged(id);});}
+      VR.toast('Decision saved in the log ✓');setQ({choice:null,exr:null,note:'',tried:false});VR.refresh();load();broadcast(id);props.onChanged&&props.onChanged(id);});}
   function sendBoard(){busy[1](true);
     supabase.rpc('board_decide',{p_inspection_id:id,p_decision:B.choice,p_comment:B.note.trim()||null}).then(function(r){
       busy[1](false);dlg[1](null);
       if(r.error){VR.toast('Could not save the board decision: '+r.error.message,true);return;}
-      VR.toast('Board decision saved ✓');setB({choice:null,note:'',tried:false});VR.refresh();load();props.onChanged&&props.onChanged(id);});}
+      VR.toast('Board decision saved ✓');setB({choice:null,note:'',tried:false});VR.refresh();load();broadcast(id);props.onChanged&&props.onChanged(id);});}
   function sendFix(){var e=VR.panelErrors(fix[0],i.product_id);if(e.length){VR.toast(e[0],true);return;}busy[1](true);
     VR.submitAfterSave(id,fix[0]).then(function(r){busy[1](false);if(r&&!r.error){fix[1](VR.emptyValue());load();}});}
 
@@ -821,7 +825,56 @@ function AdminConfig(props){
         h('button',{type:'button',className:'btn btn-sm btn-primary',onClick:addReason},'+ Add reason'))));
 }
 
+/* FGView side panel: the rejection + the review result, in place of the old escalation block */
+VR.DetailCard=function(props){return h(DetailCard,props);};
+var OUTCOME={qc_confirmed:['vr-b-conf','✓ Rejection confirmed','QC manager'],qc_exception:['vr-b-exc','★ Exception granted','QC manager'],sent_to_board:['vr-b-board','⬆ Sent to the Senior Board','QC manager'],
+  escalated:['vr-b-board','⬆ Escalated to the board','QC'],board_special_accept:['vr-b-sa','★ Special Accept','Senior Board'],board_special_reject:['vr-b-sr','★ Special Reject','Senior Board'],
+  legacy_confirmed:['vr-b-leg','Rejected before the new flow',''],decision_changed:['vr-b-aw','Decision changed on edit','']};
+function DetailCard(props){
+  var rows=VR.useStore();var b=props.batch;var r=b?rows[b.id]:null;var k=kindOf(r);
+  var st=uS(null),d=st[0],setD=st[1];var lb=uS(null);
+  var sig=r?(r.review_state||'')+'|'+(r.status||'')+'|'+(r.updated_at||''):'';
+  React.useEffect(function(){if(!b||!k){setD(null);return;}var live=true;
+    supabase.from('inspection_decision_log').select('id,event,actor_id,reason_key,exception_reason,note,files,meta,created_at,seq')
+      .eq('inspection_id',b.id).in('event',['rejected','evidence_added','qc_confirmed','qc_exception','sent_to_board','escalated','board_special_accept','board_special_reject','legacy_confirmed','decision_changed'])
+      .order('seq',{ascending:true}).then(function(res){if(!live)return;var log=res.data||[];var ids={};log.forEach(function(l){if(l.actor_id)ids[l.actor_id]=1;});var idl=Object.keys(ids);
+        (idl.length?supabase.from('users').select('id,full_name').in('id',idl):Promise.resolve({data:[]})).then(function(u){if(!live)return;var n={};(u.data||[]).forEach(function(x){n[x.id]=x.full_name;});setD({log:log,names:n});});});
+    return function(){live=false;};},[b&&b.id,sig]);
+  var log=(d&&d.log)||[];var lastRej=null,ev=null,after=[];
+  log.forEach(function(l){if(l.event==='rejected'){lastRej=l;ev=null;after=[];}else if(l.event==='evidence_added'){if(lastRej)ev=l;}else after.push(l);});
+  if(!lastRej)after=log.filter(function(l){return l.event!=='evidence_added';});
+  var files=(ev&&ev.files)||[];var urls=useSignedUrls(files.map(function(f){return f.path;}));
+  if(!b||!k)return null;
+  var names=(d&&d.names)||{};function nm(id){return names[id]||'—';}
+  var imgs=files.filter(function(f){return !/pdf/.test(f.mime||'')&&urls[f.path];});
+  var lbl={fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',margin:'8px 0 3px'};
+  var noteBox={background:'var(--bg)',borderRadius:6,padding:'6px 8px',fontSize:12,color:'var(--text2)',whiteSpace:'pre-wrap'};
+  return h('div',{style:{marginBottom:10,border:'1px solid var(--border)',borderRadius:10,padding:'10px 12px',background:'#fff'}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:4}},h('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',flex:1}},'Rejection — الرفض'),h(VR.Pill,{kind:k})),
+    !d?h('div',{className:'vr-sub'},'Loading…'):null,
+    lastRej?h('div',null,
+      h('div',{className:'vr-sub'},'Rejected by '+nm(lastRej.actor_id)+' · '+fmtWhen(lastRej.created_at)),
+      h('div',{style:lbl},'Reason'),h('div',{style:{fontSize:13,fontWeight:600,color:'var(--red)'}},reasonLabel(b.crop||(r&&r.product_id),lastRej.reason_key,lastRej.meta)),
+      h('div',{style:lbl},'Inspector’s note'),h('div',{style:noteBox},lastRej.note||'—'),
+      h('div',{style:lbl},'Evidence · '+nFiles(files.length)),
+      files.length?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||'');
+        return h('div',{key:f.path,className:'vr-th',style:Object.assign({width:56,height:56},u&&!pdf?{backgroundImage:'url('+u+')'}:{}),title:f.name,
+          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lb[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name};}),index:ix<0?0:ix});}},pdf?'PDF':(u?null:'…'));})):h('div',{className:'vr-sub'},'No evidence on file.')
+    ):(k==='miss'?h('div',{className:'vr-sub',style:{color:'var(--amber)'}},'Saved as R, but no reason or evidence was recorded.'):null),
+    h('div',{style:Object.assign({},lbl,{marginTop:10})},'Review result'),
+    after.length?after.map(function(l){var o=OUTCOME[l.event]||['vr-b-leg',l.event,''];var m=l.meta||{};
+      return h('div',{key:l.id,style:{marginBottom:6}},
+        h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}},h('span',{className:'vr-badge '+o[0]},o[1]),h('span',{className:'vr-sub'},(l.actor_id?nm(l.actor_id)+' · ':'')+fmtWhen(l.created_at))),
+        l.event==='qc_exception'&&l.exception_reason?h('div',{style:{fontSize:12,marginTop:3}},h('b',null,'Exception reason: '),EXC[l.exception_reason]||l.exception_reason):null,
+        l.event==='decision_changed'?h('div',{className:'vr-sub'},(m.from_status||'?')+' → '+(m.to_status||'?')):null,
+        l.note?h('div',{style:Object.assign({},noteBox,{marginTop:3})},l.note):null);}):
+      h('div',{className:'vr-sub'},k==='aw'?'Waiting for the QC manager’s decision.':(k==='miss'?'Needs the reason and proof before it can be reviewed.':'—')),
+    h('button',{type:'button',className:'btn btn-secondary btn-sm',style:{marginTop:8,width:'100%'},onClick:function(){props.onOpen&&props.onOpen(b.id);}},(k==='aw'&&VR.canReview(props.currentUser))?'Review now →':'Open rejection review →'),
+    lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
+}
+
 /* deep link: ?insp=<id> → open that lot's review page once after sign-in */
+
 VR.deepLinkId=function(){try{var q=new URLSearchParams(location.search).get('insp');return q&&/^[A-Z]{2,3}-[A-Z0-9]+-\d{3,5}$/i.test(q)?q:null;}catch(e){return null;}};
 VR.clearDeepLink=function(){try{var u=new URL(location.href);if(u.searchParams.has('insp')){u.searchParams.delete('insp');history.replaceState(history.state,'',u.toString());}}catch(e){}};
 

@@ -5536,8 +5536,10 @@ function FGView(props){
             })
           ),
           ce('div',{className:'sep'}),
+          /* Rejection flow: rejection + review result (replaces the old escalation thread when on) */
+          vrOn()&&window.VisionReject.DetailCard({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
           /* Escalation thread — shown when session has been escalated */
-          (selB.escalationNote||selB.boardComment||selB.status==='Escalated'||selB.status==='Special Accept'||selB.status==='Special Reject')&&ce('div',{style:{marginBottom:10}},
+          !vrOn()&&(selB.escalationNote||selB.boardComment||selB.status==='Escalated'||selB.status==='Special Accept'||selB.status==='Special Reject')&&ce('div',{style:{marginBottom:10}},
             ce('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:8}},'Escalation'),
             /* Escalation note — from QC manager */
             selB.escalationNote&&ce('div',{style:{background:'#e8eeff',border:'1px solid #a0b4e8',borderRadius:7,padding:'8px 10px',marginBottom:6}},
@@ -5716,7 +5718,8 @@ function FGView(props){
                 ce('span',{className:'badge badge-'+(v==='Compliant'?'pass':v==='Non-Compliant'?'fail':'warn'),style:{fontSize:10,flexShrink:0}},v)
               );
             })
-          )
+          ),
+          vrOn()&&ce('div',{style:{marginTop:10}},window.VisionReject.DetailCard({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}))
         ),
         ce('div',{className:'dp-sheet-actions'},
           ce('button',{className:'btn btn-secondary btn-sm',style:{flex:1},onClick:function(){setEditBatch(selB);setSel(null);}},'Edit inspection'),
