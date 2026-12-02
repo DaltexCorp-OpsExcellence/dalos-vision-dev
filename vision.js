@@ -19035,7 +19035,7 @@ function App(){
           }}),
         view==='escalation' &&vrOn()&&window.VisionReject.canQueue(liveCurrentUser)&&window.VisionReject.QueuePage({config:config,currentUser:liveCurrentUser,onOpen:openReview}),
         view==='escalation' &&!vrOn()&&perms.viewEscalation&&ce(EscalationReview,{batches:batches,perms:perms,currentUser:liveCurrentUser,onDecide:boardDecide,loading:inspLoading,loadErr:inspErr,onRetry:loadConfigFromDB}),
-        view==='review' &&vrOn()&&revId&&window.VisionReject.ReviewPage({key:revId,id:revId,config:config,currentUser:liveCurrentUser,onBack:function(){setRevFull(null);setView(revBack||'escalation');},onOpenFull:function(id){loadInspPreview(id,setRevFull,config);},onChanged:function(){refreshBatchesById&&refreshBatchesById([revId]);}}),
+        view==='review' &&vrOn()&&revId&&window.VisionReject.ReviewPage({key:revId,id:revId,config:config,currentUser:liveCurrentUser,onEdit:function(insp){setRevFull(null);setNavHistory(null);setCqcLink(null);if(insp.product_id)setCropId(insp.product_id);if(insp.packhouse_id)setPhId(insp.packhouse_id);setNavTarget(insp.id);setView('fg');},onBack:function(){setRevFull(null);setView(revBack||'escalation');},onOpenFull:function(id){loadInspPreview(id,setRevFull,config);},onChanged:function(){refreshBatchesById&&refreshBatchesById([revId]);}}),
         view==='review'&&revFull&&ce(InspPreviewModal,{popup:revFull,onClose:function(){setRevFull(null);}}),
         view==='admin'      &&perms.viewAdmin     &&ce(AdminCenter,{users:users,setUsers:setUsers,config:config,setConfig:setConfig,currentUser:liveCurrentUser,reloadConfig:loadConfigFromDB})
       )

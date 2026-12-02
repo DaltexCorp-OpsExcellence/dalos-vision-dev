@@ -437,6 +437,7 @@ function ReviewPage(props){
   var qc=uS({choice:null,exr:null,note:'',tried:false}),Q=qc[0],setQ=qc[1];
   var bd=uS({choice:null,note:'',tried:false}),B=bd[0],setB=bd[1];
   var fix=uS(VR.emptyValue()),busy=uS(false);
+  var full=uS(false);
   function load(){
     setD(function(p){return Object.assign({},p,{loading:true,err:null});});
     Promise.all([
@@ -463,6 +464,7 @@ function ReviewPage(props){
     else if(['qc_confirmed','qc_exception','sent_to_board','board_special_accept','board_special_reject','legacy_confirmed'].indexOf(l.event)>=0)openRej=false;});
   var files=(lastEv&&lastEv.files)||[];
   var urls=useSignedUrls(files.map(function(f){return f.path;}));
+  if(full[0])return h(FullInspection,{id:id,config:cfg,onBack:function(){full[1](false);window.scrollTo(0,0);},onEdit:props.onEdit&&i&&i.season_id===cfg.activeSeasonId?props.onEdit:null});
   if(d.loading&&!i)return h('div',{className:'vr-card'},'Loading inspection…');
   if(d.err)return h('div',{className:'vr-card'},h('div',{style:{color:'var(--red)'}},'Could not load '+id+': '+d.err),h('button',{className:'btn btn-sm',style:{marginTop:8},onClick:load},'Retry'),' ',h('button',{className:'btn btn-sm',onClick:props.onBack},'Back'));
   var row=Object.assign({},i);var k=kindOf(row);if(k==='aw'&&!lastRej)k='miss';
@@ -514,7 +516,7 @@ function ReviewPage(props){
         h('div',null,h('div',{className:'k'},'Avg total defect'),h('div',{style:{fontFamily:'var(--font-mono)',fontSize:16,color:(i.avg_total_defect||0)>10?'var(--red)':'var(--text)'}},i.avg_total_defect!=null?Number(i.avg_total_defect).toFixed(2)+'%':'—')),
         h('div',null,h('div',{className:'k'},'Critical defect'),h('div',{style:{color:i.has_critical?'var(--red)':'var(--green)',fontWeight:600}},i.has_critical?'Yes':'No'))),
       (d.clear.length||d.stick.length)?h('div',{className:(clearOk<4||stickOk<d.stick.length)?'vr-warn':'vr-info'},'Line clearance '+clearOk+'/'+(d.clear.length||4)+' compliant · Sticker '+stickOk+'/'+(d.stick.length||13)+' confirmed'):null,
-      h('div',{style:{marginTop:12}},h('button',{type:'button',className:'btn',onClick:function(){props.onOpenFull&&props.onOpenFull(i.id);}},'📋 Open full inspection'))));
+      h('div',{style:{marginTop:12}},h('button',{type:'button',className:'btn',onClick:function(){full[1](true);window.scrollTo(0,0);}},'📋 Open full inspection'))));
 
   var recap=lastRej?h('div',{className:'vr-recap'},
     h('div',{style:{display:'flex',gap:8}},h('b',{style:{flex:1}},'Inspector’s report'),h('span',{className:'vr-sub'},'🔒 Read-only')),
@@ -579,10 +581,132 @@ function ReviewPage(props){
     lbS[0]?h(Lightbox,{items:lbS[0].items,index:lbS[0].index,onClose:function(){lbS[1](null);}}):null,Qdlg);
 }
 
+/* ───────────────────────────── full inspection (read-only while in review) ───────────────────────────── */
+var STICK=[['product','Product','المنتج'],['variety','Variety','الصنف'],['cls','Class','الدرجة'],['phName','Packhouse','محطة التعبئة'],['phCode','PH code','كود المحطة'],['farmCode','Farm code','كود المزرعة'],
+  ['packDate','Packing date','تاريخ التعبئة'],['netWt','Net weight','الوزن الصافي'],['trace','Trace code','كود التتبع'],['ggn','GGN','GGN'],['lot','LOT No','رقم اللوط'],['importer','Imported by','المستورد'],['origin','Country of origin','بلد المنشأ']];
+function f1(x){return (Math.round((+x||0)*10)/10).toFixed(1);}
+function FullInspection(props){
+  var id=props.id,cfg=props.config||{};
+  var st=uS({loading:true}),d=st[0],setD=st[1];var pal=uS('all');var lb=uS(null);
+  React.useEffect(function(){var live=true;
+    Promise.all([
+      supabase.from('inspections').select('id,season_id,product_id,packhouse_id,variety_id,client_id,sub_client_id,country_id,farm_id,plot,lot_number,container_number,date,packing,labelling,wax,carton_type_id,carton_color,carton_company,trace_codes,trace_code,sticker_image_url,decision,status,review_state,avg_total_defect,has_critical').eq('id',id).single(),
+      supabase.from('inspection_clearance').select('item_index,status').eq('inspection_id',id),
+      supabase.from('inspection_sticker_checks').select('field_key,confirmed').eq('inspection_id',id),
+      supabase.from('pallets').select('id,pallet_number,container_number').eq('inspection_id',id),
+      supabase.from('sample_rows').select('id,pallet_id,sample_number,size,carton_weight,brix,brix_v2,sample_result,extra_fields,notes,sample_defect_readings(value,defects(key,name_en,name_ar,severity,display_order))').eq('inspection_id',id).order('sample_number')
+    ]).then(function(rs){if(!live)return;if(rs[0].error){setD({loading:false,err:rs[0].error.message});return;}
+      setD({loading:false,i:rs[0].data,clear:rs[1].data||[],stick:rs[2].data||[],pallets:rs[3].data||[],samples:rs[4].data||[]});},
+      function(e){if(live)setD({loading:false,err:String(e&&e.message||e)});});
+    return function(){live=false;};},[id]);
+  if(d.loading)return h('div',{className:'vr-card'},'Loading the full inspection…');
+  if(d.err)return h('div',{className:'vr-card'},h('div',{style:{color:'var(--red)'}},'Could not load: '+d.err),h('button',{type:'button',className:'btn btn-sm',onClick:props.onBack},'Back'));
+  var i=d.i,k=kindOf(i),locked=(k==='aw'||k==='conf');
+  var nm=function(map,key){return key?((cfg[map]||{})[key]||''):'';};
+  var ph=(cfg.packhouses||[]).find(function(p){return p.id===i.packhouse_id;});var prod=(cfg.products||[]).find(function(p){return p.id===i.product_id;});
+  var client=(i.sub_client_id&&nm('subClientsIdToName',i.sub_client_id))||nm('clientsIdToName',i.client_id);
+  var palNo={};d.pallets.forEach(function(p){palNo[p.id]=p.pallet_number;});
+  var defMeta={};
+  var samples=d.samples.map(function(r){var vals={};(r.sample_defect_readings||[]).forEach(function(x){var df=x.defects;if(!df)return;var v=parseFloat(x.value)||0;vals[df.key]=(vals[df.key]||0)+v;if(!defMeta[df.key])defMeta[df.key]=df;});
+    var tot=Object.keys(vals).reduce(function(a,kk){return a+vals[kk];},0);var crit=Object.keys(vals).some(function(kk){return vals[kk]>0&&defMeta[kk]&&defMeta[kk].severity==='Critical';});
+    var ef=r.extra_fields||{};var pass=r.sample_result===true?true:r.sample_result===false?false:(tot<=10&&!crit);
+    return {id:r.id,no:r.sample_number,pallet:palNo[r.pallet_id]||'—',size:r.size||ef.grape_size||'',brix:r.brix,cw:r.carton_weight,wax:ef.sampleWax||i.wax||'',farm:ef.sampleFarm||'',plot:ef.samplePlot||'',notes:r.notes||'',vals:vals,tot:tot,pass:pass};});
+  var palList=[];samples.forEach(function(s){if(palList.indexOf(s.pallet)<0)palList.push(s.pallet);});
+  palList.sort(function(a,b){return String(a).localeCompare(String(b),undefined,{numeric:true});});
+  var cur=pal[0]==='all'?samples:samples.filter(function(s){return s.pallet===pal[0];});
+  function avgOf(list,fn){return list.length?list.reduce(function(a,x){return a+fn(x);},0)/list.length:0;}
+  var defKeys=Object.keys(defMeta).filter(function(kk){return samples.some(function(s){return (s.vals[kk]||0)>0;});})
+    .sort(function(a,b){return avgOf(samples,function(s){return s.vals[b]||0;})-avgOf(samples,function(s){return s.vals[a]||0;});});
+  var failN=samples.filter(function(s){return !s.pass;}).length;
+  var clrOk=d.clear.filter(function(c){return c.status==='Compliant';}).length;
+  var stMap={};d.stick.forEach(function(x){stMap[x.field_key]=x.confirmed;});var stOk=STICK.filter(function(x){return stMap[x[0]];}).length;
+  var trace=(Array.isArray(i.trace_codes)?i.trace_codes.map(function(t){return typeof t==='string'?t:(t&&t.code);}):[]).filter(Boolean);if(!trace.length&&i.trace_code)trace=String(i.trace_code).split(',');
+  function jump(key){var el=document.getElementById('vrf-'+key);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
+  function dot(c){return h('span',{style:{display:'inline-block',width:7,height:7,borderRadius:'50%',background:c,marginRight:5}});}
+  function card(key,barc,title,body){return h('div',{className:'vr-card',id:'vrf-'+key},h('div',{className:'vr-st'},h('div',{className:'vr-stb',style:{background:barc}}),title),body);}
+  function kvs(rows){return h('div',{className:'vr-kv'},rows.filter(function(r){return r[1]!=null&&r[1]!=='';}).map(function(r,ix){return h('div',{key:ix},h('div',{className:'k'},r[0]),h('div',null,r[1]));}));}
+  function bar(v,max){return h('span',{style:{display:'block',height:6,background:'var(--bg2)',borderRadius:3,overflow:'hidden'}},h('i',{style:{display:'block',height:'100%',width:Math.min(100,v/(max||1)*100)+'%',background:'var(--red)',opacity:.75}}));}
+  var maxAvg=Math.max.apply(null,[1].concat(defKeys.map(function(kk){return avgOf(samples,function(s){return s.vals[kk]||0;});})));
+  var th={fontSize:10,textTransform:'uppercase',color:'var(--text3)',textAlign:'left',padding:'6px',borderBottom:'2px solid var(--border2)',whiteSpace:'nowrap'};
+  var td={fontSize:13,padding:'7px 6px',borderBottom:'1px solid var(--border)'};var mono=Object.assign({},td,{fontFamily:'var(--font-mono)'});var num=Object.assign({},mono,{textAlign:'right'});
+  var allAvg=avgOf(samples,function(s){return s.tot;}),curAvg=avgOf(cur,function(s){return s.tot;});
+  var GRID='minmax(0,1.4fr) 1fr 56px';
+  return h('div',{style:{maxWidth:1100,margin:'0 auto'}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:10,flexWrap:'wrap'}},
+      h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:props.onBack},'← Back to review'),
+      h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1}},'Full inspection ',h('span',{style:{fontFamily:'var(--font-mono)',fontSize:16}},id)),
+      locked?h('span',{className:'vr-badge vr-b-aw'},'🔒 View only'):(props.onEdit?h('button',{type:'button',className:'btn btn-sm',onClick:function(){props.onEdit(i);}},'✎ Edit'):null)),
+    h('div',{className:locked?'vr-warn':'vr-info',style:{marginTop:0,marginBottom:10}},locked?'🔒 Locked during QC review — decide on the review page first.':'✓ Review done — normal edit rights apply. Any change to the decision is written to the log.'),
+    h('div',{className:'vr-pchips',style:{position:'sticky',top:0,zIndex:5,background:'var(--bg)',padding:'6px 0'}},
+      [['hdr','Inspection header',null],['clr','Traceability & line clearance',clrOk<4?'var(--amber)':null],['stk','Label sticker',stOk<STICK.length?'var(--amber)':null],['smp','Samples',failN?'var(--red)':null],['dfx','Defects',defKeys.length?'var(--red)':null],['dec','Decision',null]]
+        .map(function(j){return h('button',{key:j[0],type:'button',className:'vr-pchip',onClick:function(){jump(j[0]);}},j[2]?dot(j[2]):null,j[1]);})),
+    card('hdr','#5a7ab0','Inspection header',kvs([['Inspection',h('span',{className:'vr-lot'},i.id)],['Lot No',i.lot_number?h('span',{className:'vr-lot'},i.lot_number):null],['Product',(prod&&prod.name)||i.product_id],['Variety',nm('varietiesIdToName',i.variety_id)],
+      ['Farm',nm('farmsIdToName',i.farm_id)],['Plot',i.plot],['Client',client],['Country',nm('countriesIdToName',i.country_id)],['Packhouse',(ph&&ph.name)||i.packhouse_id],['Date',i.date],
+      ['Container',i.container_number?h('span',{className:'vr-lot'},i.container_number):null],['Packing',i.packing],['Labelling & coding',i.labelling],['Carton type',nm('cartonTypesIdToName',i.carton_type_id)],['Carton company',i.carton_company],['Carton color',i.carton_color],['Wax — التشميع',i.wax]])),
+    card('clr','#3a7a4a','Traceability & line clearance',h('div',null,
+      h('div',{className:'vr-lbl',style:{marginTop:0}},'Trace codes'),
+      trace.length?h('div',{className:'vr-chips',style:{marginBottom:12}},trace.map(function(t,ix){return h('span',{key:ix,className:'vr-lot'},t);})):h('div',{className:'vr-sub',style:{marginBottom:12}},'None recorded'),
+      h('div',{style:{display:'flex',gap:8,alignItems:'center'}},h('b',{style:{flex:1,fontSize:13}},'Line clearance'),h('span',{className:'vr-badge '+(clrOk<4?'vr-b-aw':'vr-b-exc')},clrOk+' of 4 compliant')),
+      CLEAR_LABELS.map(function(t,ix){var c=d.clear.find(function(x){return x.item_index===ix;});var v=c?c.status:'Not recorded';
+        return h('div',{key:ix,style:{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',padding:'8px 0',borderBottom:ix<3?'1px solid var(--border)':'none',fontSize:13}},h('span',null,t),
+          h('span',{className:'vr-badge '+(v==='Compliant'?'vr-b-exc':v==='Non-Compliant'?'vr-b-sr':'vr-b-aw')},(v==='Compliant'?'✓ ':v==='Non-Compliant'?'✕ ':'')+v));}))),
+    card('stk','#5a3a8a','Label sticker — اللصقة',h('div',{style:{display:'flex',gap:14,flexWrap:'wrap',alignItems:'flex-start'}},
+      h('div',null,i.sticker_image_url?h('div',{className:'vr-th',style:{width:180,height:130,backgroundImage:'url('+i.sticker_image_url+')'},onClick:function(){lb[1]({items:[{url:i.sticker_image_url,name:'Sticker · '+i.id}],index:0});}}):h('div',{className:'vr-th',style:{width:180,height:130,cursor:'default'}},'No photo'),
+        h('div',{className:'vr-sub',style:{marginTop:4}},'Sticker photo')),
+      h('div',{style:{flex:1,minWidth:240}},h('span',{className:'vr-badge '+(stOk<STICK.length?'vr-b-aw':'vr-b-exc')},stOk+' of '+STICK.length+' confirmed'),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))',gap:'4px 10px',marginTop:8}},STICK.map(function(x){var ok=!!stMap[x[0]];
+          return h('div',{key:x[0],title:x[2],style:{display:'flex',alignItems:'center',gap:6,fontSize:12,color:ok?'var(--text2)':'var(--amber)',fontWeight:ok?400:600}},
+            h('span',{style:{width:16,height:16,borderRadius:4,background:ok?'var(--green)':'#fff',border:ok?'none':'1.5px solid var(--amber)',color:'#fff',fontSize:11,display:'flex',alignItems:'center',justifyContent:'center',flex:'none'}},ok?'✓':''),x[1]);})),
+        h('div',{className:'vr-sub',style:{marginTop:6}},'Fields ticked by the inspector as confirmed on the physical label.')))),
+    card('smp','var(--sidebar)','Samples · '+samples.length+' ('+failN+' fail)',h('div',null,
+      h('div',{className:'vr-pchips'},[h('button',{key:'all',type:'button',className:'vr-pchip'+(pal[0]==='all'?' on':''),onClick:function(){pal[1]('all');}},'All pallets')].concat(palList.map(function(p){var ps=samples.filter(function(s){return s.pallet===p;});var bad=ps.some(function(s){return !s.pass;});
+        return h('button',{key:p,type:'button',className:'vr-pchip'+(pal[0]===p?' on':''),onClick:function(){pal[1](p);}},dot(bad?'var(--red)':'var(--green)'),h('span',{style:{fontFamily:'var(--font-mono)'}},p+' '),h('span',{style:{opacity:.75,fontFamily:'var(--font-mono)'}},f1(avgOf(ps,function(s){return s.tot;}))+'%'));}))),
+      pal[0]==='all'?h('div',{className:'vr-sub',style:{marginBottom:8}},'Pick a pallet to see its samples and their defect readings.'):
+        h('div',{style:{display:'flex',flexWrap:'wrap',gap:'4px 10px',alignItems:'baseline',background:'var(--bg)',borderRadius:8,padding:'8px 10px',marginBottom:8,fontSize:13}},h('b',null,'Pallet ',h('span',{style:{fontFamily:'var(--font-mono)'}},pal[0])),h('span',{className:'vr-sub'},cur.length+' samples'),h('span',{style:{flex:1}}),h('span',{className:'vr-sub'},'Pallet avg'),h('b',{style:{fontFamily:'var(--font-mono)',color:curAvg>10?'var(--red)':'var(--green)'}},f1(curAvg)+'%')),
+      h('div',{style:{overflowX:'auto'}},h('table',{style:{width:'100%',borderCollapse:'collapse',minWidth:560}},
+        h('thead',null,h('tr',null,['Sample','Pallet','Farm / plot','Size','Brix','Carton wt','Wax','Total defect','Result'].map(function(t){return h('th',{key:t,style:th},t);}))),
+        h('tbody',null,cur.map(function(s){return h('tr',{key:s.id,style:{cursor:'pointer'},onClick:function(){pal[1](s.pallet);},title:s.notes||null},
+          h('td',{style:mono},'S'+s.no),h('td',{style:mono},s.pallet),h('td',{style:td},[s.farm,s.plot].filter(Boolean).join(' · ')||'—'),h('td',{style:mono},s.size||'—'),
+          h('td',{style:mono},s.brix!=null?(+s.brix).toFixed(1):'—'),h('td',{style:mono},s.cw!=null?(+s.cw).toFixed(1):'—'),h('td',{style:mono},s.wax||'—'),
+          h('td',{style:Object.assign({},mono,{color:s.pass?'var(--text2)':'var(--red)'})},f1(s.tot)+'%'),
+          h('td',{style:td},h('span',{className:'vr-badge '+(s.pass?'vr-b-exc':'vr-b-sr')},s.pass?'Pass':'Fail')));})))))),
+    card('dfx','var(--red)',pal[0]==='all'?'All defect readings (average of all samples)':'Defect readings by sample · pallet '+pal[0],
+      !defKeys.length?h('div',{className:'vr-sub'},'No defects recorded.'):
+      pal[0]==='all'?h('div',null,defKeys.map(function(kk){var v=avgOf(samples,function(s){return s.vals[kk]||0;});var m=defMeta[kk];
+          return h('div',{key:kk,style:{display:'grid',gridTemplateColumns:GRID,gap:8,alignItems:'center',fontSize:13,padding:'4px 0'}},
+            h('span',null,m.name_en,m.severity==='Critical'?h('span',{className:'vr-badge vr-b-sr',style:{fontSize:9,padding:'0 5px',marginLeft:5}},'critical'):null),bar(v,maxAvg),h('span',{style:{fontFamily:'var(--font-mono)',textAlign:'right'}},f1(v)+'%'));}),
+        h('div',{style:{display:'grid',gridTemplateColumns:GRID,gap:8,borderTop:'1px solid var(--border2)',marginTop:6,paddingTop:8,fontSize:13}},h('b',null,'Avg total defect'),h('span'),
+          h('b',{style:{fontFamily:'var(--font-mono)',textAlign:'right',color:allAvg>10?'var(--red)':'var(--text)'}},f1(allAvg)+'%'))):
+      h('div',{style:{overflowX:'auto'}},h('table',{style:{width:'100%',borderCollapse:'collapse'}},
+        h('thead',null,h('tr',null,h('th',{style:th},'Defect'),cur.map(function(s){return h('th',{key:s.id,style:Object.assign({},th,{textAlign:'right'})},'S'+s.no);}),h('th',{style:Object.assign({},th,{textAlign:'right'})},'Avg'))),
+        h('tbody',null,defKeys.map(function(kk){var m=defMeta[kk],crit=m.severity==='Critical';
+            return h('tr',{key:kk},h('td',{style:td},m.name_en,crit?h('span',{className:'vr-badge vr-b-sr',style:{fontSize:9,padding:'0 5px',marginLeft:5}},'critical'):null),
+              cur.map(function(s){var v=s.vals[kk]||0;return h('td',{key:s.id,style:Object.assign({},num,v===0?{color:'var(--border2)'}:{},crit&&v>0?{color:'var(--red)',fontWeight:600,background:'var(--red-bg)'}:{})},f1(v));}),
+              h('td',{style:num},h('b',null,f1(avgOf(cur,function(s){return s.vals[kk]||0;})))));}),
+          h('tr',null,h('td',{style:Object.assign({},td,{borderTop:'2px solid var(--border2)'})},h('b',null,'Total defect')),cur.map(function(s){return h('td',{key:s.id,style:Object.assign({},num,{borderTop:'2px solid var(--border2)',color:s.pass?'var(--green)':'var(--red)'})},h('b',null,f1(s.tot)+'%'));}),
+            h('td',{style:Object.assign({},num,{borderTop:'2px solid var(--border2)'})},h('b',null,f1(curAvg)+'%'))))))),
+    card('dec','var(--sidebar)','Decision — القرار',h('div',null,
+      h('div',{style:{display:'flex',gap:10,flexWrap:'wrap',opacity:locked?.6:1}},
+        h('div',{className:'decision-btn decision-a'+(i.decision==='A'?' sel':''),style:{flex:1,minWidth:160}},'A — Accept'),
+        h('div',{className:'decision-btn decision-r'+(i.decision==='R'||i.decision==='SR'?' sel':''),style:{flex:1,minWidth:160}},'R — Reject')),
+      h('div',{className:'vr-sub',style:{marginTop:8}},'Saved status: '+(i.status||'—')+(locked?' · 🔒 the decision can’t be changed while the QC review is pending.':'')))),
+    h('button',{type:'button',className:'btn btn-secondary',onClick:props.onBack},'← Back to review'),
+    lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
+}
+
 /* append-only log */
 var EV={rejected:['red','Rejected'],evidence_added:['','Evidence added'],notified:['','Emailed'],qc_confirmed:['br','Rejection confirmed'],qc_exception:['green','Exception granted'],
   sent_to_board:['blue','Sent to the Senior Board'],escalated:['blue','Escalated to the board'],board_special_accept:['pur','Special Accept (board)'],board_special_reject:['br','Special Reject (board)'],
   legacy_confirmed:['','Rejected before the new flow'],outcome_emailed:['','Outcome emailed'],decision_changed:['br','Decision changed on edit'],note:['','Note']};
+function emailWho(meta){
+  function who(list){return (list||[]).map(function(r){var v=String(r.via||'');var lab=v==='test'?'test inbox':v==='inspector'?'inspector':v.indexOf('role:')===0?v.slice(5).replace('_',' '):v.indexOf('user:')===0?'named user':v;return (r.name||'—')+' ('+lab+')';}).join(', ');}
+  if(meta.skipped)return h('span',null,'Not sent \u2014 test mode (real-season lot).',meta.recipients&&meta.recipients.length?h('span',null,' Would go to '+meta.recipients.length+' people.'):null);
+  var out=[];
+  if(meta.count)out.push(h('div',{key:'to'},h('b',null,'To: '),who(meta.recipients)+(meta.delivered===false?' \u2014 delivery failed':'')));
+  else out.push(h('div',{key:'none'},'No recipients on the notify list.'));
+  if(meta.would_send&&meta.would_send.length)out.push(h('div',{key:'would'},h('b',null,'Live list (gets it after go-live): '),who(meta.would_send)));
+  return h('div',null,out);
+}
 function LogCard(props){
   var log=props.log||[],names=props.names||{};
   function who(l){if(l.source==='system')return 'DalOS Vision · System';if(l.source==='backfill'&&!l.actor_id)return 'History import';return (names[l.actor_id]||'—')+(l.actor_role?' · '+l.actor_role.replace('_',' '):'');}
@@ -590,7 +714,7 @@ function LogCard(props){
     log.length?h('div',{className:'vr-log'},log.map(function(l){var e=EV[l.event]||['',l.event],sub=null,meta=l.meta||{};
       if(l.event==='rejected')sub=h('span',null,h('b',null,'Reason: '),reasonLabel(props.productId,l.reason_key,meta));
       else if(l.event==='evidence_added')sub=nFiles((l.files||[]).length);
-      else if(l.event==='notified'||l.event==='outcome_emailed')sub=meta.skipped?'Email skipped (test mode)':(meta.count?(meta.count+' '+(meta.count===1?'person':'people')+(meta.delivered===false?' — delivery failed':'')):'No recipients on the list');
+      else if(l.event==='notified'||l.event==='outcome_emailed')sub=emailWho(meta);
       else if(l.event==='qc_exception')sub=h('span',null,h('b',null,'Exception reason: '),EXC[l.exception_reason]||l.exception_reason||'—');
       else if(l.event==='decision_changed')sub=(meta.from_status||'?')+' → '+(meta.to_status||'?');
       var title=e[1]+(l.event==='notified'&&meta.count?' '+meta.count+' '+(meta.count===1?'person':'people'):'');
