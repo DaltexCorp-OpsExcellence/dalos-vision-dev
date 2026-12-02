@@ -366,6 +366,25 @@ button.lg-panel:focus-visible,.lg-stp button:focus-visible,.lg-back:focus-visibl
   html.vmf .vf-def-row .defect-en{word-break:normal!important;overflow-wrap:break-word;hyphens:auto}
   html.vf-nz .vf-def-row[data-zero="1"]{display:none!important}
 }
+/* ── Pixel review 2026-12-02 (v1.7.142): 44px tap targets on phone/tablet, list toolbar fits the screen, tablet form title ── */
+@media(max-width:1023px){
+  html.vmf .form-topbar .btn{min-height:44px}
+}
+@media(min-width:768px) and (max-width:1023px){
+  html.vmf .form-topbar-title{flex-shrink:0}
+  html.vmf .form-topbar .vcr-form{min-width:0;overflow:hidden}
+}
+@media(max-width:767px){
+  html.vmf .page .tabs{flex-wrap:wrap;overflow:visible;row-gap:4px}
+  html.vmf .page .tab{min-height:44px}
+  html.vmf .page [style*="position: sticky"][style*="top: 50px"][style*="justify-content: space-between"] > :last-child > div:has(> input.form-input){flex:1 1 0;min-width:0}
+  html.vmf .page [style*="position: sticky"][style*="top: 50px"][style*="justify-content: space-between"] input.form-input{width:100%!important;min-height:44px;font-size:16px!important}
+  html.vmf #dalos-view-toggle button{min-height:44px}
+}
+@media(max-width:600px){
+  html.vmf .dh-tb-r select{max-width:160px!important}
+  html.vmf .dh-season-lbl{display:none}
+}
 /* ── Phone inspection list: the table rows become 3-line cards (same rows, same clicks) ── */
 .vfg-stats-btn{display:none}
 @media(max-width:767px){
@@ -918,7 +937,7 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;box-sizing:border-b
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.8"></script>
 <!-- Pivots line (Potatoes) lives in pivots.js so potato fixes never touch this file -->
-<script src="pivots.js?v=9c388ae5a2"></script>
+<script src="pivots.js?v=00934eb729"></script>
 <script src="shipments_lists.js?v=a0ef2e6a7d"></script>
 <script src="shipments_lists_config.js?v=ad984fb18b"></script>
 <script src="shipments_lists_queue.js?v=f1411a24b7"></script>
@@ -963,9 +982,9 @@ var SV2_SALES_REGION_ENABLED=VISION_IS_DEV;
 <script>/* Rejection flow (rejection.js, 2026-12-02): reject with reason + evidence → email → QC manager review → append-only log.
    ON on the staging host only. Prod sets REJECT_FLOW_ENABLED=true at promotion (and flips the notify-rejection edge fn out of test mode). */
 var REJECT_FLOW_ENABLED=VISION_IS_DEV;</script>
-<script src="rejection.js?v=ac3c8b4a5c"></script>
+<script src="rejection.js?v=e12ca302df"></script>
 <script src="viewas.js?v=5bdc011462"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
-<script src="vision.js?v=db9fba8221"></script>
+<script src="vision.js?v=30e181a257"></script>
 <script>
 /* Fade the entry splash once the app shell first paints (React commits to #root),
    with a hard fallback so it can never stick. */

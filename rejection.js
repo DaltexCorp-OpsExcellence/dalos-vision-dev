@@ -61,12 +61,14 @@ function rid(){try{return crypto.randomUUID();}catch(e){return Date.now().toStri
 .vr-up{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .vr-up .btn{padding:8px 4px;font-size:12px;min-height:38px}
 .vr-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.vr-th{width:80px;height:80px;border-radius:8px;border:1px solid var(--border);position:relative;background:var(--bg2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font:11px var(--font-mono);color:var(--text2);text-align:center;padding:4px;overflow:hidden;cursor:pointer}
+.vr-th{width:80px;height:80px;border-radius:8px;border:1px solid var(--border);position:relative;background:var(--bg2) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font:11px var(--font-mono);color:var(--text2);text-align:center;padding:4px;overflow:hidden;cursor:pointer}
 .vr-th .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:0;cursor:pointer;font-size:12px;line-height:22px;padding:0}
 .vr-th .ok{position:absolute;bottom:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--green);color:#fff;font-size:11px;line-height:18px;text-align:center}
 .vr-th .spin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.55)}
 .vr-th .spin:after{content:'';width:26px;height:26px;border-radius:50%;border:3px solid var(--border2);border-top-color:var(--accent);animation:vr-rot .8s linear infinite}
 @keyframes vr-rot{to{transform:rotate(360deg)}}
+.vr-th.ld{background-image:linear-gradient(100deg,var(--bg2) 30%,#fff 50%,var(--bg2) 70%)!important;background-size:220% 100%!important;animation:vr-shim 1.2s linear infinite;color:var(--text3)}
+@keyframes vr-shim{to{background-position:-120% 0}}
 .vr-fail{width:100%;border:1px solid var(--red-border);background:var(--red-bg);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--red);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .vr-in{width:100%;background:#fff;border:1px solid var(--border2);border-radius:6px;padding:8px 10px;font:14px var(--font-body);color:var(--text);box-sizing:border-box}
 .vr-in:focus{outline:none;border-color:var(--accent)}
@@ -116,7 +118,8 @@ function rid(){try{return crypto.randomUUID();}catch(e){return Date.now().toStri
 .vr-le.red:before{border-color:var(--red)}.vr-le.green:before{border-color:var(--green)}.vr-le.blue:before{border-color:#2a50c0}.vr-le.br:before{border-color:#b04010}.vr-le.pur:before{border-color:#6a10b0}
 .vr-le .w{font-size:11px;color:var(--text3)}
 .vr-le .n{margin-top:4px;background:var(--bg);border-radius:6px;padding:6px 8px;color:var(--text2);font-size:12px;white-space:pre-wrap}
-.vr-tabs{display:flex;gap:18px;border-bottom:2px solid var(--border);margin:12px 0;overflow-x:auto}
+.vr-tabs{display:flex;gap:18px;border-bottom:2px solid var(--border);margin:12px 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.vr-tabs::-webkit-scrollbar{display:none}
 .vr-tab{padding:6px 0;font-size:13px;color:var(--text3);cursor:pointer;margin-bottom:-2px;border-bottom:2px solid transparent;white-space:nowrap}
 .vr-tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
 .vr-tab .n{margin-left:5px;background:var(--bg2);padding:1px 6px;border-radius:8px;font-size:10px}
@@ -129,6 +132,12 @@ function rid(){try{return crypto.randomUUID();}catch(e){return Date.now().toStri
 .vr-pchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .vr-pchip{border:1px solid var(--border2);border-radius:20px;padding:4px 12px;font:500 12px var(--font-body);background:#fff;cursor:pointer;color:var(--text2)}
 .vr-pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (max-width:1023px),(pointer:coarse){
+.vr-chip,.vr-up .btn,.vr-pchip,.vr-acts .btn,.vr-tap,.vr-fail .btn,.vr-card>div>.btn{min-height:44px}
+.vr-pchip,.vr-tap,.vr-acts .btn{display:inline-flex;align-items:center;justify-content:center}
+.vr-tab{min-height:44px;display:inline-flex;align-items:center}
+}
+@media (max-width:600px){.vr-tabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}}
 .vr-cfg{display:grid;grid-template-columns:1.4fr 1fr 1fr 90px 40px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
 .vr-cfg.h{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:600;border-bottom:2px solid var(--border2)}
 @media (max-width:700px){.vr-cfg{grid-template-columns:1fr 1fr}.vr-cfg.h{display:none}}
@@ -264,12 +273,14 @@ VR.panelErrors=function(v,product){
   return e;
 };
 
-function useNotifyPreview(product,packhouse){
-  var s=uS(null);
-  React.useEffect(function(){if(!product||!packhouse)return;var live=true;
-    supabase.rpc('rejection_notify_preview',{p_product_id:product,p_packhouse_id:packhouse}).then(function(r){if(live&&!r.error)s[1](r.data);});
-    return function(){live=false;};},[product,packhouse]);
-  return s[0];
+function useNotifyPreview(product,packhouse,withState){
+  var s=uS(null),st=uS('loading'),tr=uS(0);
+  React.useEffect(function(){if(!product||!packhouse)return;var live=true;st[1]('loading');
+    var to=new Promise(function(res){setTimeout(function(){res({error:{message:'timeout'}});},15000);});
+    Promise.race([supabase.rpc('rejection_notify_preview',{p_product_id:product,p_packhouse_id:packhouse}),to])
+      .then(function(r){if(!live)return;if(r&&!r.error){s[1](r.data);st[1]('ok');}else st[1]('err');},function(){if(live)st[1]('err');});
+    return function(){live=false;};},[product,packhouse,tr[0]]);
+  return withState?{data:s[0],state:st[0],retry:function(){tr[1](function(x){return x+1;});}}:s[0];
 }
 function viaLabel(g){if(g.kind==='role'){var m={qc_manager:'QC Manager',admin:'Admin',power_user:'Power User',ph_manager:'Packhouse Manager',qc_supervisor:'QC Supervisor',commercial:'Commercial / Export',executive:'Executive',board:'Senior Board',inspector:'Inspector'};return (m[g.label]||g.label)+' · '+g.n;}return g.label;}
 
@@ -277,7 +288,7 @@ VR.RejectPanel=function(props){return h(RejectPanel,props);};
 function RejectPanel(props){
   var v=props.value,set=props.onChange,product=props.cropId,ph=props.packhouseId;
   var reasons=useReasons(product);
-  var preview=useNotifyPreview(product,ph);
+  var np=useNotifyPreview(product,ph,true),preview=np.data;
   var camRef=React.useRef(null),galRef=React.useRef(null),pdfRef=React.useRef(null);
   var lb=uS(null);
   function patchFile(key,patch){set(function(prev){return Object.assign({},prev,{files:prev.files.map(function(f){return f.key===key?Object.assign({},f,patch):f;})});});}
@@ -331,6 +342,8 @@ function RejectPanel(props){
     h('textarea',{className:'vr-in',rows:3,value:v.note,placeholder:'Anything the QC manager should know…',onChange:function(e){var t=e.target.value;set(function(p){return Object.assign({},p,{note:t});});if(props.onDirty)props.onDirty();}}),
     h('div',{className:'vr-notify'},
       h('div',{className:'vr-st',style:{margin:0}},h('div',{className:'vr-stb',style:{background:'var(--amber)'}}),'Will be emailed'+(preview?' · '+preview.total:'')),
+      np.state==='loading'&&!preview?h('div',{className:'vr-sub',style:{margin:'6px 0'}},'Loading who gets the email…'):null,
+      np.state==='err'&&!preview?h('div',{style:{margin:'6px 0',fontSize:12,color:'var(--amber)',display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},'⚠ Could not load the list (slow connection). Saving still works and the email still goes out.',h('button',{type:'button',className:'btn btn-sm vr-tap',onClick:np.retry},'Try again')):null,
       preview&&preview.groups&&preview.groups.length?h('div',{className:'vr-chips',style:{margin:'6px 0'}},preview.groups.map(function(g,i){return h('span',{key:i,className:'vr-badge vr-b-board'},viaLabel(g));})):null,
       h('div',{className:'vr-sub'},'The email has the lot, container, client, reason, your note and the file count — no photos. Admins set this list.')),
     errs.length?h('div',{className:'vr-why'},errs.map(function(x,i){return h('div',{key:i},'⚠ '+x);})):null,
@@ -520,9 +533,9 @@ function ReviewPage(props){
     h('div',{className:'vr-ban'+BAN[0]},h('div',{className:'i'},BAN[1]),h('div',null,h('b',null,BAN[2]),h('span',null,banSub))),
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb',style:{background:'var(--red)'}}),'Photos and files'),
       files.length?h('div',{className:'vr-thumbs',style:{marginTop:0}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||'');
-        return h('div',{key:f.path,className:'vr-th',style:u&&!pdf?{backgroundImage:'url('+u+')'}:null,title:f.name,
+        return h('div',{key:f.path,className:'vr-th'+(!u?' ld':''),style:u&&!pdf?{backgroundImage:'url('+u+')'}:null,title:f.name,
           onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lbS[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name,caption:lastEv?nm(lastEv.actor_id)+' · '+fmtWhen(lastEv.created_at):''};}),index:ix<0?0:ix});}},
-          pdf?'PDF':(u?null:'…'));})):h('div',{className:'vr-sub'},'No evidence on file.')),
+          pdf?'PDF':null);})):h('div',{className:'vr-sub'},'No evidence on file.')),
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb'}),'Lot details'),
       h('div',{className:'vr-kv'},[['Inspection',h('span',{className:'vr-lot'},i.id)],['Lot No',i.lot_number?h('span',{className:'vr-lot'},i.lot_number):'—'],['Product',(product&&product.name)||i.product_id],['Variety',vName||'—'],['Packhouse',(ph&&ph.name)||i.packhouse_id],['Client',client||'—'],['Farm',farm||'—'],['Date',i.date||'—'],['Container',i.container_number||'—']]
         .map(function(x,ix){return h('div',{key:ix},h('div',{className:'k'},x[0]),h('div',null,x[1]));})),
@@ -551,7 +564,7 @@ function ReviewPage(props){
       Q.choice?h('div',null,h('label',{className:'vr-lbl'},Q.choice==='exception'?'Why is this lot allowed? ':Q.choice==='board'?'What should the board decide? ':'Note (optional)',Q.choice!=='confirm'?h('span',{className:'vr-req'},'*'):null),
         h('textarea',{className:'vr-in',rows:3,value:Q.note,onChange:function(e){var t=e.target.value;setQ(function(p){return Object.assign({},p,{note:t});});}})):null,
       w.length?h('div',{className:'vr-why'},w.map(function(x,ix){return h('div',{key:ix},'⚠ '+x);})):null,
-      h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-primary',onClick:decideQc},'Save decision')));
+      h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-primary vr-tap',onClick:decideQc},'Save decision')));
   } else if(canBoard){
     var bw=B.tried&&!B.choice?['Choose Special Accept or Special Reject.']:[];
     action=h('div',{className:'vr-card',style:{border:'2px solid #a0b4e8'}},
@@ -589,8 +602,8 @@ function ReviewPage(props){
 
   return h('div',{style:{maxWidth:1100,margin:'0 auto'}},
     h('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:10,flexWrap:'wrap'}},
-      h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:props.onBack},'← Back'),
-      h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1}},'Inspection ',h('span',{style:{fontFamily:'var(--font-mono)',fontSize:16}},id)),
+      h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.onBack},'← Back'),
+      h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1,minWidth:0}},'Inspection ',h('span',{style:{fontFamily:'var(--font-mono)',fontSize:16,whiteSpace:'nowrap'}},id)),
       h(VR.Pill,{kind:k})),
     h('div',{className:'vr-two'},left,right),
     lbS[0]?h(Lightbox,{items:lbS[0].items,index:lbS[0].index,onClose:function(){lbS[1](null);}}):null,Qdlg);
@@ -648,7 +661,7 @@ function FullInspection(props){
   var GRID='minmax(0,1.4fr) 1fr 56px';
   return h('div',{style:{maxWidth:1100,margin:'0 auto'}},
     h('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:10,flexWrap:'wrap'}},
-      h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:props.onBack},'← Back to review'),
+      h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.onBack},'← Back to review'),
       h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1}},'Full inspection ',h('span',{style:{fontFamily:'var(--font-mono)',fontSize:16}},id)),
       locked?h('span',{className:'vr-badge vr-b-aw'},'🔒 View only'):(props.onEdit?h('button',{type:'button',className:'btn btn-sm',onClick:function(){props.onEdit(i);}},'✎ Edit'):null)),
     h('div',{className:locked?'vr-warn':'vr-info',style:{marginTop:0,marginBottom:10}},locked?(k==='conf'?'🔒 The QC manager confirmed this rejection — the decision stays locked.':'🔒 Locked during QC review — decide on the review page first.'):'✓ Review done — normal edit rights apply. Any change to the decision is written to the log.'),
@@ -705,7 +718,7 @@ function FullInspection(props){
         h('div',{className:'decision-btn decision-a'+(i.decision==='A'?' sel':''),style:{flex:1,minWidth:160}},'A — Accept'),
         h('div',{className:'decision-btn decision-r'+(i.decision==='R'||i.decision==='SR'?' sel':''),style:{flex:1,minWidth:160}},'R — Reject')),
       h('div',{className:'vr-sub',style:{marginTop:8}},'Saved status: '+(i.status||'—')+(locked?(k==='conf'?' · 🔒 locked: the rejection was confirmed by the QC manager.':' · 🔒 the decision can’t be changed while the QC review is pending.'):'')))),
-    h('button',{type:'button',className:'btn btn-secondary',onClick:props.onBack},'← Back to review'),
+    h('button',{type:'button',className:'btn btn-secondary vr-tap',onClick:props.onBack},'← Back to review'),
     lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
 }
 
@@ -869,8 +882,8 @@ function DetailCard(props){
       h('div',{style:lbl},'Inspector’s note'),h('div',{style:noteBox},lastRej.note||'—'),
       h('div',{style:lbl},'Evidence · '+nFiles(files.length)),
       files.length?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||'');
-        return h('div',{key:f.path,className:'vr-th',style:Object.assign({width:56,height:56},u&&!pdf?{backgroundImage:'url('+u+')'}:{}),title:f.name,
-          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lb[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name};}),index:ix<0?0:ix});}},pdf?'PDF':(u?null:'…'));})):h('div',{className:'vr-sub'},'No evidence on file.')
+        return h('div',{key:f.path,className:'vr-th'+(!u?' ld':''),style:Object.assign({width:56,height:56},u&&!pdf?{backgroundImage:'url('+u+')'}:{}),title:f.name,
+          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lb[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name};}),index:ix<0?0:ix});}},pdf?'PDF':null);})):h('div',{className:'vr-sub'},'No evidence on file.')
     ):(k==='miss'?h('div',{className:'vr-sub',style:{color:'var(--amber)'}},'Saved as R, but no reason or evidence was recorded.'):null),
     h('div',{style:Object.assign({},lbl,{marginTop:10})},'Review result'),
     after.length?after.map(function(l){var o=OUTCOME[l.event]||['vr-b-leg',l.event,''];var m=l.meta||{};
