@@ -371,7 +371,8 @@ VR.submitAfterSave=function(inspectionId,v){
 VR.needsPanel=function(batch,decision){
   if(!on()||decision!=='R')return false;
   var r=batch&&store.rows[batch.id];var k=kindOf(r);
-  return !(k==='aw'||k==='conf'||k==='board');
+  /* already open, reviewed, or decided by the board (a later edit is logged as decision_changed instead) */
+  return !(k==='aw'||k==='conf'||k==='board'||k==='sa'||k==='sr');
 };
 /* inspector edit of a lot in review: decision locked (DB enforces it too) */
 VR.decisionLock=function(batch){if(!on()||!batch)return null;var k=kindOf(store.rows[batch.id]);
