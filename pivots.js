@@ -436,6 +436,10 @@ function PivotsInspectionForm(props){
   /* a recovered NEW-inspection draft brings its header trace codes back too (was always reset to one empty code) */
   var strace=useState((function(){var r=normTC(batch&&batch.traceCodes?batch.traceCodes:(batch&&batch.traceCode?[batch.traceCode]:(_d.traceCodes||[])));return r.length?r:[{code:'',variety:null}];})()); var traceCodes=strace[0]; var setTraceCodes=strace[1];
   var sdec=useState(batch?batch.decision:(_d.decision||'')); var decision=sdec[0]; var setDecision=sdec[1];
+  /* Rejection flow (rejection.js; staging flag) — same hooks as the orchards form in vision.js */
+  var sRejVal=useState(function(){return vrOn()?window.VisionReject.emptyValue():null;}); var rejVal=sRejVal[0]; var setRejVal=sRejVal[1];
+  var sRejAsk=useState(false); var rejAsk=sRejAsk[0]; var setRejAsk=sRejAsk[1];
+  var rejConfirmedRef=React.useRef(false); var rejPendingRef=React.useRef(null);
   /* A board decision (SA / SR) and a pending escalation survive an inspector edit — only an A or R
      the inspector picks changes the status (was: anything but R saved as 'Accepted'). */
   function decisionStatus(){if(decision==='SA')return 'Special Accept';if(decision==='SR')return 'Special Reject';if(decision==='R'&&batch&&batch.status==='Escalated')return 'Escalated';return decision==='R'?'Rejected':'Accepted';}
@@ -476,6 +480,7 @@ function PivotsInspectionForm(props){
   /* Upload a sticker image file to Supabase Storage and return the public URL */
   function uploadStickerToStorage(file, inspectionId, callback) {
     setStickerUploading(true);
+    if(vrOn()&&file&&!file.__vrDone){window.VisionReject.compress(file,window.VisionReject.STICKER).then(function(f){try{f.__vrDone=true;}catch(e){}uploadStickerToStorage(f,inspectionId,callback);});return;}
     var ext = (file.type||'').split('/')[1]||'jpg';
     ext = ext.replace('jpeg','jpg');
     /* Use inspectionId if available, otherwise a timestamp-based name */
@@ -787,6 +792,9 @@ function PivotsInspectionForm(props){
        nothing to validate here (no typed label). */
     if(!variety.trim()) errs.push('Variety');
     if(!decision) errs.push('Decision \u2014 Accept or Reject must be selected');
+    var _rejId=batch?batch.id:(sGrpSession[0]||null);
+    var _needRej=vrOn()&&window.VisionReject.needsPanel(_rejId?{id:_rejId}:null,decision);
+    if(_needRej) window.VisionReject.panelErrors(rejVal,'potatoes').forEach(function(e){errs.push(e);});
     /* Line clearance must be answered explicitly — unanswered items used to be saved as 'Compliant'. */
     if((varietyType==='mixed')&&!variety2) errs.push('Variety 2');
     {
@@ -832,7 +840,7 @@ function PivotsInspectionForm(props){
         var fieldKeyMap={'Line clearance \u2014 mark every item Compliant or Non-Compliant':'clearance','LOT No':'lot','Variety':'variety','Decision \u2014 Accept or Reject must be selected':'decision','Pallet label required for all pallets (e.g. P-4471)':'__pallet__','All trace codes must be assigned V1, V2 or Both in a mixed variety session':'traceCodes'};
         var isDupErr=errs[0].indexOf('Duplicate pallet number')===0;
         var isStaleBag=/^Bags? B\d/.test(errs[0])||errs[0].indexOf('Mark PASS or FAIL')===0;
-        var firstKey=isDupErr?'__dup__':isStaleBag?'__stale__':(fieldKeyMap[errs[0]]||'');
+        var firstKey=isDupErr?'__dup__':isStaleBag?'__stale__':(errs[0].indexOf('Rejection')===0?'rejection':(fieldKeyMap[errs[0]]||''));
         if(firstKey){
           var el=null;
           if(firstKey==='__stale__'){
@@ -861,6 +869,7 @@ function PivotsInspectionForm(props){
       } catch(e){ /* DOM access shouldn't block validation */ }
       return;
     }
+    if(_needRej&&!rejConfirmedRef.current){setRejAsk(true);return;}
     /* Season guard — saving into a season that isn't the current active one prompts once.
        (Saves follow the VIEWED season; this catches an accidental wrong-season save.) */
     var _vSeasonId=config.activeSeasonId,_aSeasonId=config.trueActiveSeasonId;
@@ -871,6 +880,8 @@ function PivotsInspectionForm(props){
       return;
     }
     seasonConfirmedRef.current=false;
+    rejConfirmedRef.current=false;
+    rejPendingRef.current=_needRej?rejVal:null;
     var defSectionsForSave=(function(){var ds=config.defectSections;if(!ds)return [];if(!Array.isArray(ds))return ds[cropId]||[];return ds;})();
     var defectAvgs={};
     defSectionsForSave.forEach(function(sec){sec.items.forEach(function(d){defectAvgs[d.key]=avgDefect(d.key);});});
@@ -1012,6 +1023,8 @@ function PivotsInspectionForm(props){
       var ts=new Date();
       setSavedAtTime(String(ts.getHours()).padStart(2,'0')+':'+String(ts.getMinutes()).padStart(2,'0'));
       setSaveStatus('saved');
+      try{var _rp=rejPendingRef.current;rejPendingRef.current=null;var _rid=realId||(batch&&batch.id);
+        if(_rp&&_rid&&vrOn()) window.VisionReject.submitAfterSave(_rid,_rp).then(function(res){if(res&&!res.error)setRejVal(window.VisionReject.emptyValue());});}catch(e){console.warn('[Reject] submit hook',e);}
       setIsDirty(false); /* stop autosave from re-creating the draft after cleanup */
       /* Broadcast to other tabs so their listing refreshes automatically */
       try{
@@ -2605,12 +2618,15 @@ function PivotsInspectionForm(props){
         ce('div',{style:{fontSize:12,color:'var(--text3)',marginBottom:10}},'Auto-suggested: ',ce('strong',{style:{color:autoDec==='A'?'var(--green)':'var(--red)'}},autoDec==='A'?'Accept (A)':'Reject (R)')),
         (decision==='SA'||decision==='SR')&&ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--bg2)',color:decision==='SA'?'#6a10b0':'var(--red)'}},
           '\u2605 Board decision: '+decisionText()+' \u2014 kept when you save. Pick A or R only to override it.'),
-        ce('div',{className:'decision-bar'},
+        (function(){var _lk=vrOn()?window.VisionReject.decisionLock(batch):null;return _lk?ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'#7a4a10'}},'\uD83D\uDD12 '+_lk):null;})(),
+        ce('div',{className:'decision-bar',style:(vrOn()&&window.VisionReject.decisionLock(batch))?{opacity:.55,pointerEvents:'none'}:null},
           ce('button',{className:'decision-btn decision-a'+(decision==='A'?' sel':''),onClick:function(){setDecision('A');setIsDirty(true);}},
             'A — Accept',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Grade A/B, no tuber moth')),
           ce('button',{className:'decision-btn decision-r'+(decision==='R'?' sel':''),onClick:function(){setDecision('R');setIsDirty(true);}},
             'R — Reject',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Grade C or tuber moth found'))
         ),
+        vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')&&ce('div',{style:{marginTop:12}},window.VisionReject.RejectPanel({value:rejVal,onChange:setRejVal,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,showErrors:validErrs.length>0,onDirty:function(){setIsDirty(true);}})),
+        rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
         ce('div',{style:{marginTop:12}},
           ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}},'Outcome — ماذا حدث للوط'),
           ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},PT_OUTCOMES.map(function(o){var on=outcome===o;

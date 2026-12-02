@@ -918,7 +918,7 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;box-sizing:border-b
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.8"></script>
 <!-- Pivots line (Potatoes) lives in pivots.js so potato fixes never touch this file -->
-<script src="pivots.js?v=b3ac275641"></script>
+<script src="pivots.js?v=cf077ad19e"></script>
 <script src="shipments_lists.js?v=a0ef2e6a7d"></script>
 <script src="shipments_lists_config.js?v=ad984fb18b"></script>
 <script src="shipments_lists_queue.js?v=f1411a24b7"></script>
@@ -960,8 +960,12 @@ var SV2_PT_SUGGEST_ENABLED=VISION_IS_DEV;
    staging host only; shipments_v2.js checks VISION_IS_DEV again and keeps the field hidden until DB step B01 adds the list values. */
 var SV2_SALES_REGION_ENABLED=VISION_IS_DEV;
 </script>
+<script>/* Rejection flow (rejection.js, 2026-12-02): reject with reason + evidence → email → QC manager review → append-only log.
+   ON on the staging host only. Prod sets REJECT_FLOW_ENABLED=true at promotion (and flips the notify-rejection edge fn out of test mode). */
+var REJECT_FLOW_ENABLED=VISION_IS_DEV;</script>
+<script src="rejection.js?v=3ec2be172d"></script>
 <script src="viewas.js?v=5bdc011462"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
-<script src="vision.js?v=ee53345705"></script>
+<script src="vision.js?v=3c9b0d350e"></script>
 <script>
 /* Fade the entry splash once the app shell first paints (React commits to #root),
    with a hard fallback so it can never stick. */
