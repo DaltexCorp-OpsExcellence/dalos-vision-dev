@@ -59,7 +59,7 @@ function rid(){try{return crypto.randomUUID();}catch(e){return Date.now().toStri
 .vr-chip.sel{background:var(--red);border-color:var(--red);color:#fff}
 .vr-chip.selg{background:#6a10b0;border-color:#6a10b0;color:#fff}
 .vr-up{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.vr-up .btn{padding:8px 4px;font-size:12px;min-height:38px}
+.vr-up .btn{padding:8px 4px;font-size:12px;min-height:38px;display:flex;align-items:center;justify-content:center;gap:4px;line-height:1.2}
 .vr-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .vr-th{width:80px;height:80px;border-radius:8px;border:1px solid var(--border);position:relative;background:var(--bg2) center/contain no-repeat;display:flex;align-items:center;justify-content:center;font:11px var(--font-mono);color:var(--text2);text-align:center;padding:4px;overflow:hidden;cursor:pointer}
 .vr-th .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:0;cursor:pointer;font-size:12px;line-height:22px;padding:0}
@@ -756,14 +756,14 @@ function LogCard(props){
 VR.QueuePage=function(props){return h(QueuePage,props);};
 function QueuePage(props){
   var rows=VR.useStore(),cfg=props.config||{};
-  var tab=uS('aw'),prod=uS('all'),info=uS({});
+  var tab=uS('aw'),prod=uS('all'),info=uS({}),infoOk=uS(false);
   React.useEffect(function(){VR.refresh();},[]);
   var list=Object.keys(rows).map(function(k){return rows[k];});
   function tabOf(r){var t=kindOf(r);return t==='aw'||t==='miss'?'aw':t==='board'?'board':(t==='conf'||t==='exc'||t==='sa'||t==='sr')?'done':null;}
   var awIds=list.filter(function(r){return tabOf(r)==='aw';}).map(function(r){return r.id;}).join(',');
   React.useEffect(function(){var ids=list.filter(function(r){return tabOf(r);}).map(function(r){return r.id;});if(!ids.length)return;
     supabase.from('inspection_decision_log').select('inspection_id,event,reason_key,meta,files,created_at,seq').in('inspection_id',ids.slice(0,300)).in('event',['rejected','evidence_added']).order('seq',{ascending:true}).then(function(r){
-      if(r.error)return;var m={};(r.data||[]).forEach(function(l){var x=m[l.inspection_id]=m[l.inspection_id]||{};if(l.event==='rejected'){x.rej=l;x.files=0;}else if(x.rej)x.files=(l.files||[]).length;});info[1](m);});
+      infoOk[1](true);if(r.error)return;var m={};(r.data||[]).forEach(function(l){var x=m[l.inspection_id]=m[l.inspection_id]||{};if(l.event==='rejected'){x.rej=l;x.files=0;}else if(x.rej)x.files=(l.files||[]).length;});info[1](m);});
   },[Object.keys(rows).length,awIds]);
   var counts={aw:0,board:0,done:0};list.forEach(function(r){var t=tabOf(r);if(t)counts[t]++;});
   var shown=list.filter(function(r){return tabOf(r)===tab[0]&&(prod[0]==='all'||r.product_id===prod[0]);})
@@ -777,7 +777,7 @@ function QueuePage(props){
     h('div',{style:{fontFamily:'var(--font-display)',fontSize:24}},'Rejection Review'),
     h('div',{className:'vr-sub'},'Rejected lots waiting for a QC manager decision · escalations waiting for the Senior Board'),
     h('div',{className:'vr-kpis'},
-      h('div',{className:'vr-card vr-kpi',style:{margin:0}},h('div',{className:'l'},'Awaiting QC review'),h('div',{className:'v',style:{color:'var(--amber)'}},counts.aw),h('div',{className:'l'},oldest?'oldest '+ago(oldest):' ')),
+      h('div',{className:'vr-card vr-kpi',style:{margin:0}},h('div',{className:'l'},'Awaiting QC review'),h('div',{className:'v',style:{color:'var(--amber)'}},counts.aw),h('div',{className:'l'},oldest?'oldest '+ago(oldest):(counts.aw&&!infoOk[0]?'loading…':' '))),
       h('div',{className:'vr-card vr-kpi',style:{margin:0}},h('div',{className:'l'},'With the board'),h('div',{className:'v',style:{color:'#2a50c0'}},counts.board),h('div',{className:'l'},'Senior Board')),
       h('div',{className:'vr-card vr-kpi',style:{margin:0}},h('div',{className:'l'},'Exceptions granted'),h('div',{className:'v'},exc),h('div',{className:'l'},'note on every one')),
       h('div',{className:'vr-card vr-kpi',style:{margin:0}},h('div',{className:'l'},'Proof missing'),h('div',{className:'v',style:{color:miss?'var(--amber)':'var(--text)'}},miss),h('div',{className:'l'},'saved R, no reason/evidence'))),
@@ -788,7 +788,7 @@ function QueuePage(props){
       return h('div',{key:r.id,className:'vr-row',onClick:function(){props.onOpen&&props.onOpen(r.id);}},
         h('div',{className:'m'},h('div',null,h('span',{className:'vr-lot'},r.id),' ',h('span',{className:'vr-sub'},[(p&&p.name)||r.product_id,r.packhouse_id,r.lot_number?'LOT '+r.lot_number:null,r.container_number,(r.sub_client_id&&(cfg.subClientsIdToName||{})[r.sub_client_id])||(cfg.clientsIdToName||{})[r.client_id],r.date].filter(Boolean).join(' · '))),
           h('div',{style:{fontSize:13,marginTop:3}},t==='miss'?h('span',{style:{color:'var(--amber)'}},'Saved as R, but the reason and proof never arrived.'):
-            x.rej?h('span',null,reasonLabel(r.product_id,x.rej.reason_key,x.rej.meta),h('span',{className:'vr-sub'},' · '+nFiles(x.files||0))):h('span',{className:'vr-sub'},r.status))),
+            x.rej?h('span',null,reasonLabel(r.product_id,x.rej.reason_key,x.rej.meta),h('span',{className:'vr-sub'},' · '+nFiles(x.files||0))):!infoOk[0]?h('span',{className:'vr-sub',style:{display:'inline-block',width:140,height:12,borderRadius:4,background:'var(--bg2)'}},' '):h('span',{className:'vr-sub'},r.status))),
         h('div',{style:{textAlign:'right'}},h(VR.Pill,{kind:t}),x.rej&&tab[0]!=='done'?h('div',{className:'vr-sub',style:{marginTop:3}},'waiting '+ago(x.rej.created_at)):null));
     }):h('div',{className:'vr-card vr-sub',style:{textAlign:'center',padding:30}},tab[0]==='aw'?'No rejected lots waiting for review.':'Nothing here.'));
 }

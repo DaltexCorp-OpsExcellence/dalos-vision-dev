@@ -4273,7 +4273,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
             ce('div',{style:{fontSize:12,opacity:.85}},'Tick ✓ beside Container, Variety, Class and Farm to confirm they are correct for this unit. Click Save again to proceed.')
           )
         ),
-        ce('button',{className:'btn btn-primary',style:{minWidth:140,padding:'11px 28px',fontSize:15,opacity:isSaving?.7:1,display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8},onClick:handleSave,disabled:isSaving},isSaving&&ce('span',{className:'dalos-spinner'}),isSaving?'Saving\u2026':(vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')?'Save rejection':'Save inspection'))
+        ce('button',{className:'btn btn-primary',style:{minWidth:140,minHeight:44,padding:'11px 28px',fontSize:15,opacity:isSaving?.7:1,display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8},onClick:handleSave,disabled:isSaving},isSaving&&ce('span',{className:'dalos-spinner'}),isSaving?'Saving\u2026':(vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')?'Save rejection':'Save inspection'))
       )
     )
   );
@@ -5170,7 +5170,7 @@ function FGView(props){
             onChange:function(e){setSearchQ(e.target.value);setSel(null);},
             onFocus:function(){setSearchFocus(true);},
             onBlur:function(){setTimeout(function(){setSearchFocus(false);},200);},
-            placeholder:cropId==='grapes'?'Search session, pallet, container, client, variety...':'Search LOT or Container...',
+            placeholder:cropId==='grapes'?'Search session, pallet, container, client, variety...':'Search LOT or container',
             style:{width:210,fontSize:12,padding:'5px 26px 5px 10px',height:30}
           }),
           searchQ&&ce('button',{onClick:function(){setSearchQ('');},style:{position:'absolute',right:7,top:'50%',transform:'translateY(-50%)',background:'none',border:'none',cursor:'pointer',fontSize:13,color:'var(--text3)',lineHeight:1,padding:0}},'\u00d7'),
