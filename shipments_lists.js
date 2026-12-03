@@ -21,7 +21,7 @@
 var LIST_LABELS={brand:'Brands',packing_type:'Packing types',count_size:'Counts/Sizes',caliber:'Calibers',source_type:'Source types',
   raw_source:'Raw sources',departure_port:'Departure ports',agent:'Agents',shipping_line:'Shipping lines',client_class:'Client classes',
   shipping_status:'Shipping statuses',receiving_country:'Countries',daltex_class:'Daltex classes',
-  receiving_port:'Receiving ports',shipper:'Shippers',sales_region:'Regions (sales)',
+  receiving_port:'Destination ports',shipper:'Shippers',sales_region:'Regions (sales)',
   /* Potatoes + Other crops (ref_options, shared keys of potato-lists A; 'brand' above is shared): queue labels only */
   sector:'Sectors',crop_season:'Crop seasons',pivot:'Pivots',grade:'Grades',size:'Sizes (Size 2)',crop_type:'Crop types',
   bag_colour:'Jumbo / sack colours',operation:'Operations',condition:'Conditions'};
@@ -91,14 +91,17 @@ function loadAll(sb,product){
   function soft(p){try{return q(p).then(function(d){return d;},function(){return null;});}catch(_e){return Promise.resolve(null);}}
   return Promise.all([
     soft(sb.rpc('get_shipment_list_rights')),
-    q(sb.from('shipment_list_values').select('list_key,value,label,sort_order').eq('product_id',product).eq('active',true).order('sort_order').order('value')),
+    /* 2026-12-03 shared_dest_ports: + the company-wide lists (product_id NULL; today only Destination ports) */
+    q(sb.from('shipment_list_values').select('list_key,product_id,value,label,sort_order').or('product_id.eq.'+product+',product_id.is.null').eq('active',true).order('sort_order').order('value')),
     soft(sb.from('shipment_list_aliases').select('list_key,product_id,alias,canonical').eq('active',true)),
     soft(sb.from('countries').select('name').eq('active',true).order('name')),
     soft(sb.from('classes').select('name').eq('active',true).order('name')),
     soft(sb.from('farms').select('name,raw_names').eq('active',true).order('name'))
   ]).then(function(r){
     var rights=r[0]||{},lists={},aliases={},labels={};
-    (r[1]||[]).forEach(function(x){(lists[x.list_key]=lists[x.list_key]||[]).push(x.value);
+    var sharedKeys={};(r[1]||[]).forEach(function(x){if(!x.product_id)sharedKeys[x.list_key]=1;});
+    (r[1]||[]).forEach(function(x){if(sharedKeys[x.list_key]&&x.product_id)return;   /* a shared list replaces the product's own */
+      (lists[x.list_key]=lists[x.list_key]||[]).push(x.value);
       var lb=norm(x.label);if(lb)(labels[x.list_key]=labels[x.list_key]||{})[x.value]=lb;});
     lists.receiving_country=(r[3]||[]).map(function(x){return x.name;});
     var seen={};lists.daltex_class=(r[4]||[]).map(function(x){return x.name;}).filter(function(n){var k=low(n);if(seen[k])return false;seen[k]=1;return true;});
@@ -115,7 +118,7 @@ function loadAll(sb,product){
     /* 2026-11-26 shipment_list_editors_v1: can_manage = full list admin (admin / power user) OR a scoped list editor for THIS
        product (manage_products). full / can_manage_jde stay admin-only. Older DB (no manage_products) = unchanged behaviour. */
     var full=rights.can_manage===true,mp=Array.isArray(rights.manage_products)?rights.manage_products.filter(function(x){return typeof x==='string';}):[];
-    return {rights:{can_suggest:rights.can_suggest===true,can_manage:full||mp.indexOf(product)>=0,full:full,
+    return {rights:{can_suggest:rights.can_suggest===true,can_manage:full||mp.indexOf(product)>=0,full:full,shared:full||mp.length>0,
       can_manage_jde:full&&rights.can_manage_jde!==false,manage_products:full?['citrus','grapes','mango','pomegranate']:mp},lists:lists,aliases:aliases,labels:labels};
   });
 }

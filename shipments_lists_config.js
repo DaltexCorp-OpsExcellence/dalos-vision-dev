@@ -62,13 +62,16 @@ function errText(e){
   return 'Couldn’t save. Try again.';
 }
 
+/* 2026-12-03 shared_dest_ports: company-wide lists (product_id NULL) — any list editor or admin edits them, from any product */
+var SHARED={receiving_port:1};
 function mount(body,ctx){
   css();
   var mk=ctx.mk,clear=ctx.clear,sb=ctx.sb,L=ctx.labels,dirty=false;
   /* 2026-11-26 shipment_list_editors_v1: scoped editors see only their products, no JDE / Other crops / all-products matches */
   var R=ctx.rights||{},MP=R.full?null:(R.manage_products||[]);
   function prodOk(p){return !MP||MP.indexOf(p)>=0;}
-  var st={key:(ctx.args.listKey&&ctx.queueKeys[ctx.args.listKey])?ctx.args.listKey:'brand',prod:(MP&&!prodOk(ctx.product))?(MP[0]||''):(ctx.product||''),q:'',rows:[],aliases:[],editing:null,msg:null};
+  var ONLY=ctx.args&&ctx.args.sharedOnly?ctx.args.listKey:null;   /* opened from a Pivots page: just that shared list */
+  var st={key:(ctx.args.listKey&&(ctx.queueKeys[ctx.args.listKey]||ONLY))?ctx.args.listKey:'brand',prod:(MP&&!prodOk(ctx.product))?(MP[0]||''):(ctx.product||''),q:'',rows:[],aliases:[],editing:null,msg:null};
   var root=mk('div','sv2c');body.appendChild(root);
   var note=mk('div','sv2c-note');
   note.appendChild(mk('b',null,MP?('You can add, rename or turn off values for '+MP.map(function(p){return PNAME[p]||p;}).join(', ')+'. JDE codes stay with admins; a rename carries its JDE code over. '):'Admins and power users add, rename or turn off values. '));
@@ -79,7 +82,7 @@ function mount(body,ctx){
 
   function drawGroups(){
     clear(groups);
-    GROUPS.filter(function(g){return !(g.keys[0]==='@jde'&&!R.can_manage_jde)&&!(g.keys[0]==='@oc'&&!R.full);}).forEach(function(g){
+    GROUPS.map(function(g){return ONLY?{t:g.t,keys:g.keys.filter(function(k){return k===ONLY;})}:g;}).filter(function(g){return g.keys.length&&!(g.keys[0]==='@jde'&&!R.can_manage_jde)&&!(g.keys[0]==='@oc'&&!R.full);}).forEach(function(g){
       var box=mk('div');box.appendChild(mk('div','sv2c-gt',g.t));var chips=mk('div','sv2c-chips');
       g.keys.forEach(function(k){
         var c=mk('button','sv2c-chip',k==='@aliases'?'Spelling matches':k==='@jde'?'JDE codes (citrus)':k==='@oc'?'Other crops lists':(L[k]||k));c.type='button';
@@ -104,6 +107,7 @@ function mount(body,ctx){
     if(st.key==='@oc'){clear(card);window.SV2Ref.mountEditor(card,{sb:sb});return;}
     var p=st.key==='@aliases'
       ?sb.from('shipment_list_aliases').select('id,list_key,product_id,alias,canonical,note,active').order('list_key').order('alias')
+      :SHARED[st.key]?sb.from('shipment_list_values').select('id,list_key,product_id,value,label,sort_order,active').eq('list_key',st.key).is('product_id',null).order('sort_order').order('value')
       :sb.from('shipment_list_values').select('id,list_key,product_id,value,label,sort_order,active').eq('list_key',st.key).order('product_id').order('sort_order').order('value');
     Promise.resolve(p).then(function(r){
       if(r.error)throw r.error;
@@ -224,13 +228,15 @@ function mount(body,ctx){
   function draw(){
     clear(card);
     var isA=st.key==='@aliases';
-    card.appendChild(mk('h3',null,isA?'Spelling matches':(L[st.key]||st.key)));
+    var shared=!isA&&!!SHARED[st.key];
+    card.appendChild(mk('h3',null,isA?'Spelling matches':(L[st.key]||st.key)+(shared?' · all products':'')));
+    if(shared)card.appendChild(mk('div','sv2c-note','One list for every product (Citrus, Grapes, Mango, Pomegranate, Potatoes, Other crops). Admins, power users and every list editor can add, rename or turn off ports here, whichever product this was opened from. Shipments keep their saved values.'));
     card.appendChild(mk('div','sv2c-count',isA?'Sheet spelling → DalOS name. Used to suggest the DalOS name in the intake form and by the one-time cleanup.':'Used in: New intake → '+(L[st.key]||st.key)+' (product-filtered, active values only)'));
     var bar=mk('div','sv2c-bar');
     var q=mk('input');q.type='search';q.placeholder='Search values…';q.setAttribute('aria-label','Search values');q.value=st.q;
     q.addEventListener('input',function(){st.q=q.value;drawTable();});
     var ps=productSelect(st.prod,true,'Filter by product');ps.addEventListener('change',function(){st.prod=ps.value;drawTable();});
-    bar.appendChild(q);bar.appendChild(ps);
+    bar.appendChild(q);if(!shared)bar.appendChild(ps);
     var add=mk('button','sv2-btn sm',isA?'+ Add spelling match':'+ Add value');add.type='button';
     add.addEventListener('click',function(){st.editing={id:null};drawTable();});
     bar.appendChild(add);card.appendChild(bar);
@@ -244,7 +250,7 @@ function mount(body,ctx){
       if(st.editing&&!st.editing.id)tb.appendChild(isA?aliasForm(null):valueForm(null));
       var ql=st.q.trim().toLowerCase(),n=0;
       (isA?st.aliases:st.rows).forEach(function(r){
-        if(st.prod&&r.product_id&&r.product_id!==st.prod)return;
+        if(!shared&&st.prod&&r.product_id&&r.product_id!==st.prod)return;
         if(st.prod&&isA&&!r.product_id){/* all-product alias: keep */}
         var hay=(isA?(r.alias+' '+r.canonical+' '+r.list_key):(r.value+' '+(r.label||''))).toLowerCase();
         if(ql&&hay.indexOf(ql)<0)return;n++;
@@ -257,7 +263,7 @@ function mount(body,ctx){
           row.appendChild(v);}
         var pt=mk('td');pt.appendChild(mk('span','sv2c-pill',r.product_id?(PNAME[r.product_id]||r.product_id):'All products'));row.appendChild(pt);
         /* scoped editor: another product's row or an all-products match is shown read-only (the DB refuses the write anyway) */
-        if(MP&&!(r.product_id&&prodOk(r.product_id))){row.appendChild(mk('td',null,r.active?'Active':'Off'));row.appendChild(mk('td','sv2c-count','Admins'));tb.appendChild(row);return;}
+        if(MP&&!(r.product_id&&prodOk(r.product_id))&&!(shared&&!r.product_id)){row.appendChild(mk('td',null,r.active?'Active':'Off'));row.appendChild(mk('td','sv2c-count','Admins'));tb.appendChild(row);return;}
         var at=mk('td'),lab=mk('label','sv2c-sw'),cb=mk('input');cb.type='checkbox';cb.checked=!!r.active;
         cb.setAttribute('aria-label',(r.active?'Turn off ':'Turn on ')+(isA?r.alias:r.value));
         cb.addEventListener('change',function(){save(isA?'shipment_list_aliases':'shipment_list_values',r.id,{active:cb.checked});});
@@ -274,13 +280,13 @@ function mount(body,ctx){
       var lin=mk('input');lin.maxLength=120;lin.value=r&&r.label?r.label:'';lin.placeholder='Label (optional)';lin.setAttribute('aria-label','Label');lin.setAttribute('dir','auto');
       var w1=mk('div'),w2=mk('div');w2.style.marginTop='4px';w1.appendChild(inp);w2.appendChild(lin);
       td1.appendChild(w1);td1.appendChild(w2);row.appendChild(td1);
-      var td2=mk('td');var ps2=productSelect(r?r.product_id:(st.prod||(prodOk(ctx.product)?ctx.product:'')||(MP?MP[0]:'')||'citrus'),false,'Product');if(r)ps2.disabled=true;td2.appendChild(ps2);row.appendChild(td2);
+      var td2=mk('td');if(shared){td2.appendChild(mk('span','sv2c-pill','All products'));}var ps2=productSelect(r?r.product_id:(st.prod||(prodOk(ctx.product)?ctx.product:'')||(MP?MP[0]:'')||'citrus'),false,'Product');if(r)ps2.disabled=true;if(!shared)td2.appendChild(ps2);row.appendChild(td2);
       row.appendChild(mk('td',null,r?(r.active?'Active':'Off'):'Active'));
       var td4=mk('td'),ok=mk('button','sv2-btn sm',r?'Save':'Add');ok.type='button';var cx=mk('button','sv2c-link','Cancel');cx.type='button';
       ok.addEventListener('click',function(){var v=inp.value.trim();if(!v){st.msg={ok:false,text:'Enter a value.'};drawTable();return;}
         var lt=lin.value.trim()||null;
         if(r)save('shipment_list_values',r.id,{value:v,label:lt},v!==r.value?'Renamed. The old spelling “'+r.value+'” is kept as a spelling match automatically. Shipments keep their saved values.':null);
-        else insert('shipment_list_values',{list_key:st.key,product_id:ps2.value,value:v,label:lt});});
+        else insert('shipment_list_values',{list_key:st.key,product_id:shared?null:ps2.value,value:v,label:lt});});
       cx.addEventListener('click',function(){st.editing=null;drawTable();});
       td4.appendChild(ok);td4.appendChild(cx);row.appendChild(td4);setTimeout(function(){inp.focus();},0);return row;
     }

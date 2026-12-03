@@ -22,10 +22,10 @@ var LINE={grade:'grade',size2:'size',crop_type:'crop_type',brand:'brand',jumbo_c
 var PRODUCTS={potatoes:1,other_crops:1};
 var NIL='__sv2_nil__',MAXLEN=120,cssDone=false;
 /* 2026-11-25 (Pixel P2-1): Arabic next to the English, same words as the form's own labels */
-var LABELS_AR={sector:'القطاع',crop_season:'الموسم',pivot:'البيفوت',grade:'التصنيف',size:'الحجم2',crop_type:'محصول',brand:'براند',bag_colour:'لون الجامب / الشكاره',operation:'نوع تشغيل',condition:'الحاله'};
+var LABELS_AR={receiving_port:'ميناء الوصول',sector:'القطاع',crop_season:'الموسم',pivot:'البيفوت',grade:'التصنيف',size:'الحجم2',crop_type:'محصول',brand:'براند',bag_colour:'لون الجامب / الشكاره',operation:'نوع تشغيل',condition:'الحاله'};
 var AR_NIL='غير موجود في القائمة',AR_KEEP='احتفظ وأرسل للمراجعة',AR_CANCEL='إلغاء',
     NOTE_EN='We’ll save this on this shipment. An admin can add it to the list.',NOTE_AR='سنحفظ هذه القيمة في هذه الشحنة، ويمكن للمسؤول إضافتها إلى القائمة.';
-var LABELS={sector:'Sector',crop_season:'Crop season',pivot:'Pivot',grade:'Grade',size:'Size 2',crop_type:'Crop type',brand:'Brand',bag_colour:'Jumbo / sack colour',operation:'Operation',condition:'Condition'};
+var LABELS={receiving_port:'Destination port',sector:'Sector',crop_season:'Crop season',pivot:'Pivot',grade:'Grade',size:'Size 2',crop_type:'Crop type',brand:'Brand',bag_colour:'Jumbo / sack colour',operation:'Operation',condition:'Condition'};
 var CSS=[
 '.sv2n-pop{position:fixed;z-index:2147482000;background:#fff;border:1px solid var(--border2,#ccd);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:10px;display:grid;gap:8px;width:min(320px,calc(100vw - 16px));font:13px var(--font-body,inherit);color:var(--text,#222)}',
 '.sv2n-pop label{font-weight:600;font-size:12.5px}',
@@ -71,6 +71,7 @@ function errText(e){
 function keyOf(t){
   if(!t||!t.getAttribute||!t.closest||!t.closest('#sv2-vform'))return null;
   if(t.tagName==='SELECT'&&t.id&&t.id.indexOf('sv2-')===0&&HDR[t.id.slice(4)])return HDR[t.id.slice(4)];
+  if(t.tagName==='INPUT'&&t.id==='sv2-dport')return 'receiving_port';   /* 2026-12-03: shared Destination ports list */
   var k=t.getAttribute('data-k');
   return k&&LINE[k]&&t.closest('[data-line]')?LINE[k]:null;
 }
@@ -173,25 +174,30 @@ function attach(host,opts){
 
   /* ---- review queue button (admins / power users), Potatoes + Other crops rows only */
   function addToolbar(){
-    if(!rights||!rights.can_manage||!window.SV2Lists||typeof window.SV2Lists.screen!=='function'||!window.SV2Lists.screen('queue'))return;
+    if(!rights||!window.SV2Lists||typeof window.SV2Lists.screen!=='function')return;
     var tb=host.querySelector('#sv2-vlist .sv2-toolbar');if(!tb)return;
-    var anchor=tb.querySelector('[data-act="openCreate"]');
-    tbBtn=mk('button','sv2-btn sec','Review queue');tbBtn.type='button';tbBtn.setAttribute('data-sv2n-queue','1');
-    tbBtn.addEventListener('click',openQueue);tb.insertBefore(tbBtn,anchor||null);
+    var anchor=tb.querySelector('[data-act="openCreate"]');tbBtn=mk('span');tbBtn.style.display='inline-flex';tbBtn.style.gap='6px';
+    /* 2026-12-03 shared_dest_ports: the company-wide Destination ports list, editable from Pivots too */
+    if(rights.shared&&window.SV2Lists.screen('lists')){var d=mk('button','sv2-btn sec','Destination ports');d.type='button';d.setAttribute('data-sv2n-ports','1');
+      d.addEventListener('click',function(){openScr('lists','Destination ports',{listKey:'receiving_port',sharedOnly:true});});tbBtn.appendChild(d);}
+    if((rights.can_manage||rights.shared)&&window.SV2Lists.screen('queue')){var b=mk('button','sv2-btn sec','Review queue');b.type='button';b.setAttribute('data-sv2n-queue','1');
+      b.addEventListener('click',openQueue);tbBtn.appendChild(b);}
+    if(tbBtn.firstChild)tb.insertBefore(tbBtn,anchor||null);else tbBtn=null;
   }
   function closeQueue(){if(scrApi&&scrApi.destroy){try{scrApi.destroy();}catch(_e){}}scrApi=null;if(scr){scr.remove();scr=null;}
     document.removeEventListener('keydown',scrKey,true);if(lastFocus&&lastFocus.focus){try{lastFocus.focus();}catch(_e){}}}
   function scrKey(e){if(e.key==='Escape'&&scr){e.preventDefault();closeQueue();}}
-  function openQueue(){
-    var S=window.SV2Lists&&window.SV2Lists.screen&&window.SV2Lists.screen('queue');if(!S||dead)return;
+  function openQueue(){openScr('queue',null,{product:product});}
+  function openScr(name,title,args){
+    var S=window.SV2Lists&&window.SV2Lists.screen&&window.SV2Lists.screen(name);if(!S||dead)return;
     closeQueue();lastFocus=document.activeElement;
     scr=mk('div','sv2n-scr');var panel=mk('div','sv2n-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
-    var head=mk('div','sv2n-ph'),h=mk('h2',null,(S.title||'Review queue')+' · '+(opts.productName||product)),x=mk('button','sv2n-x','✕');x.type='button';x.setAttribute('aria-label','Close');
+    var head=mk('div','sv2n-ph'),h=mk('h2',null,title||((S.title||'Review queue')+' · '+(opts.productName||product))),x=mk('button','sv2n-x','✕');x.type='button';x.setAttribute('aria-label','Close');
     h.id='sv2n-scr-title';panel.setAttribute('aria-labelledby','sv2n-scr-title');x.addEventListener('click',closeQueue);head.appendChild(h);head.appendChild(x);
     var body=mk('div','sv2n-pb');panel.appendChild(head);panel.appendChild(body);scr.appendChild(panel);
     scr.addEventListener('mousedown',function(e){if(e.target===scr)closeQueue();});host.appendChild(scr);document.addEventListener('keydown',scrKey,true);x.focus();
     try{scrApi=S.mount(body,{sb:sb,product:product,productName:opts.productName||product,rights:rights,labels:(window.SV2Lists&&window.SV2Lists.labels)||{},
-      args:{product:product},mk:mk,clear:clear,close:closeQueue,refresh:function(){return Promise.resolve();},open:function(){}})||null;}
+      args:args||{product:product},queueKeys:{receiving_port:1},mk:mk,clear:clear,close:closeQueue,refresh:function(){return Promise.resolve();},open:function(){}})||null;}
     catch(_e){clear(body);body.appendChild(mk('div','sv2-banner err','This screen could not open. Reload and try again.'));}
   }
 
@@ -199,8 +205,9 @@ function attach(host,opts){
     if(dead)return;if(!r||r.error||!r.data)throw (r&&r.error)||new Error('rights');
     /* 2026-11-26 shipment_list_editors_v1b: a Potatoes / Other crops list editor (manage_products) also gets the review queue */
     var mp=Array.isArray(r.data.manage_products)?r.data.manage_products:[];
-    rights={can_suggest:r.data.can_suggest===true,can_manage:r.data.can_manage===true||mp.indexOf(product)>=0};
-    if(!rights.can_suggest&&!rights.can_manage)return;
+    rights={can_suggest:r.data.can_suggest===true,can_manage:r.data.can_manage===true||mp.indexOf(product)>=0,
+      full:r.data.can_manage===true,manage_products:mp,can_manage_jde:false,shared:r.data.can_manage===true||mp.length>0};
+    if(!rights.can_suggest&&!rights.can_manage&&!rights.shared)return;
     host.addEventListener('focusin',onFocus,true);host.addEventListener('mousedown',onFocus,true);host.addEventListener('change',onChange,true);
     window.addEventListener('scroll',onScroll,true);window.addEventListener('resize',onScroll);
     if(typeof MutationObserver==='function'){mo=new MutationObserver(schedule);mo.observe(host,{childList:true,subtree:true});}

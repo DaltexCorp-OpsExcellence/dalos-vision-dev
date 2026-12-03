@@ -899,10 +899,15 @@ function createInstance(host,O){
   /* Potatoes' counterpart of ocLists(): PT_LISTS itself unless the managed lists are on and loaded */
   function ptLists(){return ptListsFrom(PTM?REF.pt:null);}
   /* potato suggestions = the sheet's defaults + whatever is already in this product's list */
+  /* 2026-12-03 shared_dest_ports: Destination Port suggestions = the company-wide Destination ports list (read once per page) */
+  var DEST=[],DEST_ASKED=false;
+  function loadDest(){if(DEST_ASKED)return;DEST_ASKED=true;
+    Promise.resolve(sb.from('shipment_list_values').select('value').eq('list_key','receiving_port').is('product_id',null).eq('active',true).order('value')).then(function(r){
+      if(dead||!r||r.error)return;DEST=(r.data||[]).map(function(x){return x.value;});ptFillDatalists();},function(){});}
   function ptFillDatalists(){
     var L=OC?ocLists():ptLists(),hd=function(k){return DATA.map(function(c){return c.hdr[k];});},ln=function(k){return [].concat.apply([],DATA.map(function(c){return c.lines.map(function(l){return l[k];});}));};
     fillDatalist('sv2-dl-client',L.clients.concat(hd('client')));fillDatalist('sv2-dl-country',L.countries.concat(hd('region'),hd('country2')));
-    fillDatalist('sv2-dl-port',L.ports.concat(hd('port')));fillDatalist('sv2-dl-dport',hd('dest'));fillDatalist('sv2-dl-pivot',L.pivots.concat(ln('pivot')));fillDatalist('sv2-dl-farm',L.farms.concat(ln('farm')));
+    fillDatalist('sv2-dl-port',L.ports.concat(hd('port')));fillDatalist('sv2-dl-dport',DEST.concat(hd('dest')));if(PV2)loadDest();fillDatalist('sv2-dl-pivot',L.pivots.concat(ln('pivot')));fillDatalist('sv2-dl-farm',L.farms.concat(ln('farm')));
     if(OC)fillDatalist('sv2-dl-variety',varNames().concat(ln('v').map(ocVarShow)));
   }
   function fillAllDatalists(){var o=REF.ref||{};
