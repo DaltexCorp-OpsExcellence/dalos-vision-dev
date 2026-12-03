@@ -64,7 +64,7 @@ function rightsFor(u,editor,listProducts){
   return {can_suggest:on&&u.role!=='client_qc'&&(u.role==='admin'||u.role==='power_user'||u.role==='commercial'||editor),
           can_manage:full,can_manage_jde:full,manage_products:mp};
 }
-var ALL_ACCESS={admin:1,qc_manager:1,board:1,commercial:1,executive:1};   /* as vision.js sign-in */
+var ALL_ACCESS={admin:1,qc_manager:1,board:1,commercial:1,executive:1,power_user:1};   /* as vision.js sign-in */
 var VIEW_PERM={fg:'viewFG',clientqc:'viewClientQC',shipments:'viewShipments',analytics:'viewAnalytics',escalation:'viewEscalation',admin:'viewAdmin',export:'viewExport'};
 
 function sb(){return window.supabase&&window.supabase.from?window.supabase:null;}

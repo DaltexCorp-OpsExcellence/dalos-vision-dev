@@ -8747,7 +8747,7 @@ function AdminCenter(props){
         if(!newPhs.length) newPhs=['All'];
       }
       /* Save to DB */
-      var isAllAccess=['admin','qc_manager','board','commercial','executive'].indexOf(u.role)>=0;
+      var isAllAccess=['admin','qc_manager','board','commercial','executive','power_user'].indexOf(u.role)>=0;
       supabase.from('user_packhouse_access').delete().eq('user_id',uid).then(function(){
         if(newPhs[0]==='All'&&!isAllAccess){
           /* Non-admin selecting All — insert all active packhouses */
@@ -16655,7 +16655,7 @@ function LoginScreen(props){
         if(!pr.data.active){setErr('Account deactivated. Contact your administrator.');supabase.auth.signOut();return;}
         /* Update last_login timestamp — fire and forget, don't block sign-in */
         supabase.from('users').update({last_login:new Date().toISOString()}).eq('id',pr.data.id).then(function(){});
-        var isAllAccess=['admin','qc_manager','board','commercial','executive'].indexOf(pr.data.role)>=0;
+        var isAllAccess=['admin','qc_manager','board','commercial','executive','power_user'].indexOf(pr.data.role)>=0;
         var userObj={id:pr.data.id,name:pr.data.full_name,email:pr.data.email,role:pr.data.role,active:pr.data.active,packhouses:isAllAccess?['All']:[]};
         if(!isAllAccess){
           supabase.from('user_packhouse_access').select('packhouse_id').eq('user_id',pr.data.id).then(function(phr){
@@ -17582,7 +17582,7 @@ function App(){
         supabase.from('users').select('*').eq('id',authUser.id).single()
           .then(function(profileRes){
             if(profileRes.data&&profileRes.data.active){
-              var isAllAccess=profileRes.data.role==='admin'||profileRes.data.role==='qc_manager'||profileRes.data.role==='board'||profileRes.data.role==='commercial'||profileRes.data.role==='executive';
+              var isAllAccess=profileRes.data.role==='admin'||profileRes.data.role==='qc_manager'||profileRes.data.role==='board'||profileRes.data.role==='commercial'||profileRes.data.role==='executive'||profileRes.data.role==='power_user';
               var userObj={
                 id:profileRes.data.id,
                 name:profileRes.data.full_name,
