@@ -122,6 +122,7 @@ function mount(body,ctx){
       dirty=true;delete st.lists[it.list_key+'|'+it.product_id];
       var d=(r&&r.data)||{},n=+d.lines_updated||0,cn=d.container||it.container_number||'';
       var upd=n>0?' Updated '+n+' line'+(n===1?'':'s')+' on container '+cn+'.':'';   /* 2026-11-26: Potatoes / Other crops too (DB pt_oc) */
+      if(action==='approve'&&it.list_key==='receiving_port'){st.msg={ok:true,text:'Added to the shared Destination ports list (all products)'+(d.value?' as “'+d.value+'”':'')+'.'+upd};load();return;}
       if(action==='approve'&&REFP[it.product_id]){st.msg={ok:true,text:'Added to the '+(PNAME[it.product_id]||it.product_id)+' list'+(d.value?' as “'+d.value+'”':'')+'.'+upd};load();return;}
       st.msg={ok:true,text:(action==='approve'?(value?'Added to the list as “'+value+'”. The typed spelling is kept as a spelling match.':'Added to the list.'):action==='merge'?'Merged as another spelling.':'Rejected.')+upd};load();
       if(action==='approve')jdeNote(it,value||it.value);
