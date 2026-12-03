@@ -14600,8 +14600,8 @@ function sv2lOpenRowWhenListed(ref,loaded){
   tryOpen();
 }
 function sv2lEnsureCss(){
-  if(document.getElementById('sv2l-css'))return;
-  var s=document.createElement('style');s.id='sv2l-css';
+  if(document.getElementById('sv2l-landing-css'))return;
+  var s=document.createElement('style');s.id='sv2l-landing-css';
   s.textContent=[
 '.sv2l{--sv2l-ink:var(--text,#1a1a17);padding:6px 28px 16px;max-width:1360px;margin:0 auto;color:var(--sv2l-ink)}',
 '.sv2l :focus-visible{outline:3px solid #1b6ef3;outline-offset:3px}',
@@ -14638,8 +14638,8 @@ function sv2lEnsureCss(){
 '.sv2l-ring{--p:0;width:88px;height:88px;border-radius:50%;padding:5px;background:conic-gradient(var(--c) calc(var(--p)*1%),rgba(0,0,0,.09) 0);display:grid;place-items:center;transition:transform .2s,padding .2s;position:relative;box-sizing:border-box}',
 '.sv2l-in{width:100%;height:100%;border-radius:50%;border:3px solid #fbf6ec;background:radial-gradient(circle at 35% 30%,#fff,color-mix(in srgb,var(--c) 22%,#fff));display:grid;place-items:center;box-sizing:border-box}',
 '.sv2l-in svg{width:62%;height:62%}',
-'.sv2l-cnt{position:absolute;bottom:-4px;right:-2px;background:var(--d);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 7px;border:2px solid #fbf6ec;font-variant-numeric:tabular-nums}',
-'.sv2l-cnt.sk{width:26px;height:14px;padding:0;background:#e2dccf;animation:dalos-pulse 1.4s ease-in-out infinite}',
+'.sv2l-bcnt{position:absolute;bottom:-4px;right:-2px;background:var(--d);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 7px;border:2px solid #fbf6ec;font-variant-numeric:tabular-nums}',
+'.sv2l-bcnt.sk{width:26px;height:14px;padding:0;background:#e2dccf;animation:dalos-pulse 1.4s ease-in-out infinite}',
 '.sv2l-chip b{font-size:13.5px;font-weight:600}.sv2l-ar{font-family:"Noto Naskh Arabic","Amiri","Cairo",serif;color:var(--text2)}',
 '.sv2l-chip .sv2l-ar{font-size:13px;line-height:1.1}',
 '.sv2l-chip:hover .sv2l-ring{transform:scale(1.04)}',
@@ -14652,7 +14652,7 @@ function sv2lEnsureCss(){
 '.sv2l-chip.empty b{color:var(--text2)}',
 '.sv2l-more{display:none;position:absolute;right:0;top:0;bottom:14px;width:44px;align-items:center;justify-content:flex-end;padding-right:2px;font-size:26px;color:var(--text2);pointer-events:none;background:linear-gradient(90deg,rgba(240,237,230,0),var(--bg,#f0ede6) 70%)}',
 '.sv2l-stripw.more .sv2l-more{display:flex}',
-'.sv2l-panel{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}',
+'.sv2l-ovpanel{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}',
 '.sv2l-card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:18px 20px;box-shadow:0 2px 10px rgba(60,50,20,.06);min-width:0}',
 '.sv2l-ov{position:relative;overflow:hidden;border-top:6px solid var(--c)}',
 '.sv2l-ttl{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}',
@@ -14689,7 +14689,7 @@ function sv2lEnsureCss(){
 /* same look as shipments_v2.js .sv2-banner.err + Retry (that CSS is only injected once Manage loads) */
 '.sv2l-banner{display:flex;gap:10px;align-items:center;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.5;background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);margin:12px 0}',
 '.sv2l-banner button{margin-left:auto;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--border2);background:#fff;color:var(--text);font-family:inherit;font-weight:600;cursor:pointer}',
-'@media(max-width:900px){.sv2l-panel{grid-template-columns:minmax(0,1fr)}}',
+'@media(max-width:900px){.sv2l-ovpanel{grid-template-columns:minmax(0,1fr)}}',
 '@media(max-width:760px){.sv2l{padding:14px 12px calc(var(--sv2l-pad,0px) + 32px)}',
 ' .sv2l-hd h1{font-size:24px}.sv2l-hd p{font-size:12.5px;flex-basis:100%}',
 ' .sv2l-strip{gap:4px;margin:0 -12px;padding:6px 12px 12px}',
@@ -14701,7 +14701,7 @@ function sv2lEnsureCss(){
 ' .sv2l-ttl h2{font-size:24px}.sv2l-ttl .sv2l-ar{font-size:16px}.sv2l-live{margin-left:0;flex-basis:100%}',
 ' .sv2l-kpis{grid-template-columns:1fr 1fr;gap:8px}.sv2l-kpi b{font-size:22px}',
 ' .sv2l-cta{width:100%}}',
-'@media(prefers-reduced-motion:reduce){.sv2l-lcard,.sv2l-enter{animation:none}.sv2l-ring{transition:none}.sv2l-sk,.sv2l-cnt.sk{animation:none}}'
+'@media(prefers-reduced-motion:reduce){.sv2l-lcard,.sv2l-enter{animation:none}.sv2l-ring{transition:none}.sv2l-sk,.sv2l-bcnt.sk{animation:none}}'
   ].join('\n');
   document.head.appendChild(s);
 }
@@ -14791,12 +14791,12 @@ function ShipLanding(props){
   function isPivot(id){return id==='potatoes'||id==='other_crops'||isOcCrop(id);}
   function chip(p){
         var n=counts[p.id],has=+n>0,on=p.id===cur,ar=SV2L_AR[p.id]||p.ar||'';
-        return ce('button',{key:p.id,id:'sv2l-tab-'+p.id,type:'button',role:'tab','aria-selected':on?'true':'false','aria-controls':'sv2l-panel',tabIndex:p.id===tabStop?0:-1,
+        return ce('button',{key:p.id,id:'sv2l-tab-'+p.id,type:'button',role:'tab','aria-selected':on?'true':'false','aria-controls':'sv2l-ovpanel',tabIndex:p.id===tabStop?0:-1,
             className:'sv2l-chip'+(n===0?' empty':''),style:colors(p),onClick:function(){setFocusId(p.id);pick(p.id);},onFocus:function(){setFocusId(p.id);},
             'aria-label':(p.name||p.id)+(n===undefined?', loading':n===null?', count not loaded':has?', '+n+' shipment'+(n===1?'':'s')+' this season':', no shipments yet')},
           ce('span',{className:'sv2l-ring',style:{'--p':has&&mx?Math.max(4,Math.round(n/mx*100)):0}},
             ce('span',{className:'sv2l-in',dangerouslySetInnerHTML:{__html:sv2lFruit(p.id)}}),
-            n===undefined?ce('span',{className:'sv2l-cnt sk','aria-hidden':'true'}):has?ce('span',{className:'sv2l-cnt','aria-hidden':'true'},String(n)):null),
+            n===undefined?ce('span',{className:'sv2l-bcnt sk','aria-hidden':'true'}):has?ce('span',{className:'sv2l-bcnt','aria-hidden':'true'},String(n)):null),
           ce('b',null,p.name||p.id),
           ar&&ce('span',{className:'sv2l-ar',lang:'ar',dir:'rtl','aria-hidden':'true'},ar));
   }
@@ -14893,7 +14893,7 @@ function ShipLanding(props){
     ce('div',{className:'sv2l-stepw'},stepTabs),
     ce('div',{key:'in-'+line,className:'sv2l-enter'},
     strip,
-    ce('section',{className:'sv2l-panel',id:'sv2l-panel',role:'tabpanel','aria-labelledby':cur?'sv2l-tab-'+cur:undefined,style:curP?colors(curP):undefined},panel)));
+    ce('section',{className:'sv2l-ovpanel',id:'sv2l-ovpanel',role:'tabpanel','aria-labelledby':cur?'sv2l-tab-'+cur:undefined,style:curP?colors(curP):undefined},panel)));
 }
 function ShipmentsMgmt(props){
 
