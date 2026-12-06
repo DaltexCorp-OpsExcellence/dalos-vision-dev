@@ -62,7 +62,7 @@ function rightsFor(u,editor,listProducts){
   var mp=!on?[]:u.role==='admin'?['citrus','grapes','mango','pomegranate','potatoes','other_crops']
         :u.role==='power_user'?['citrus','grapes','mango','pomegranate']:(listProducts||[]).slice().sort();
   return {can_suggest:on&&u.role!=='client_qc'&&(u.role==='admin'||u.role==='power_user'||u.role==='commercial'||editor),
-          can_manage:full,can_manage_jde:full,manage_products:mp};
+          can_manage:full,can_manage_jde:full||mp.indexOf('citrus')>=0,manage_products:mp};   /* 2026-12-06: + citrus list editors */
 }
 var ALL_ACCESS={admin:1,qc_manager:1,board:1,commercial:1,executive:1,power_user:1};   /* as vision.js sign-in */
 var VIEW_PERM={fg:'viewFG',clientqc:'viewClientQC',shipments:'viewShipments',analytics:'viewAnalytics',escalation:'viewEscalation',admin:'viewAdmin',export:'viewExport'};

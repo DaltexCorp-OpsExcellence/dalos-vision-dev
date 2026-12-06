@@ -74,7 +74,7 @@ function mount(body,ctx){
   var st={key:(ctx.args.listKey&&(ctx.queueKeys[ctx.args.listKey]||ONLY))?ctx.args.listKey:'brand',prod:(MP&&!prodOk(ctx.product))?(MP[0]||''):(ctx.product||''),q:'',rows:[],aliases:[],editing:null,msg:null};
   var root=mk('div','sv2c');body.appendChild(root);
   var note=mk('div','sv2c-note');
-  note.appendChild(mk('b',null,MP?('You can add, rename or turn off values for '+MP.map(function(p){return PNAME[p]||p;}).join(', ')+'. JDE codes stay with admins; a rename carries its JDE code over. '):'Admins and power users add, rename or turn off values. '));
+  note.appendChild(mk('b',null,MP?('You can add, rename or turn off values for '+MP.map(function(p){return PNAME[p]||p;}).join(', ')+'. '+(R.can_manage_jde?'You can also manage the citrus JDE codes. ':'JDE codes stay with admins; ')+'A rename carries its JDE code over. '):'Admins and power users add, rename or turn off values. '));
   note.appendChild(document.createTextNode('Intake editors pick values only. Renaming or turning off a value never changes shipments that already have it saved.'));
   root.appendChild(note);
   var groups=mk('div','sv2c-groups');root.appendChild(groups);
@@ -187,7 +187,7 @@ function mount(body,ctx){
         var call=r?sb.from('jde_codes').update({value:v,code:c}).eq('id',r.id).select('id'):sb.from('jde_codes').insert({product_id:'citrus',part:st.jpart,value:v,code:c}).select('id');
         Promise.resolve(call).then(function(res){
           if(res&&!res.error&&(!res.data||!res.data.length))res={error:{code:'42501'}};
-          if(res.error){st.msg={ok:false,text:res.error.code==='23505'?'That value already has a code in this part.':res.error.code==='42501'?'Only admins and power users can change JDE codes.':'Couldn’t save. Try again.'};tbl();return;}
+          if(res.error){st.msg={ok:false,text:res.error.code==='23505'?'That value already has a code in this part.':res.error.code==='42501'?'You don’t have permission to change JDE codes.':'Couldn’t save. Try again.'};tbl();return;}
           st.editing=null;st.msg={ok:true,text:r?'Saved.':'Added.'};dirty=true;loadJde();
         },function(){st.msg={ok:false,text:'Couldn’t save. Try again.'};tbl();});});
       cx.addEventListener('click',function(){st.editing=null;tbl();});
@@ -215,7 +215,7 @@ function mount(body,ctx){
         var at=mk('td'),lab=mk('label','sv2c-sw'),cb=mk('input');cb.type='checkbox';cb.checked=!!r.active;cb.setAttribute('aria-label',(r.active?'Turn off ':'Turn on ')+r.value);
         cb.addEventListener('change',function(){Promise.resolve(sb.from('jde_codes').update({active:cb.checked}).eq('id',r.id).select('id')).then(function(res){
           if(res&&!res.error&&(!res.data||!res.data.length))res={error:{code:'42501'}};
-          st.msg=res.error?{ok:false,text:'Only admins and power users can change JDE codes.'}:{ok:true,text:'Saved.'};if(!res.error)dirty=true;loadJde();});});
+          st.msg=res.error?{ok:false,text:'You don’t have permission to change JDE codes.'}:{ok:true,text:'Saved.'};if(!res.error)dirty=true;loadJde();});});
         lab.appendChild(cb);lab.appendChild(mk('span',null,r.active?'Active':'Off'));at.appendChild(lab);row.appendChild(at);
         var et=mk('td'),eb=mk('button','sv2c-link','Edit');eb.type='button';eb.addEventListener('click',function(){st.editing={id:r.id};st.msg=null;tbl();});et.appendChild(eb);row.appendChild(et);
         tb.appendChild(row);

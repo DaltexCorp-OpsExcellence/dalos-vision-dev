@@ -119,7 +119,8 @@ function loadAll(sb,product){
        product (manage_products). full / can_manage_jde stay admin-only. Older DB (no manage_products) = unchanged behaviour. */
     var full=rights.can_manage===true,mp=Array.isArray(rights.manage_products)?rights.manage_products.filter(function(x){return typeof x==='string';}):[];
     return {rights:{can_suggest:rights.can_suggest===true,can_manage:full||mp.indexOf(product)>=0,full:full,shared:full||mp.length>0,
-      can_manage_jde:full&&rights.can_manage_jde!==false,manage_products:full?['citrus','grapes','mango','pomegranate']:mp},lists:lists,aliases:aliases,labels:labels};
+      can_manage_jde:(full&&rights.can_manage_jde!==false)||rights.can_manage_jde===true,   /* 2026-12-06: + citrus list editors (DB jde_citrus_editors_20261206) */
+      manage_products:full?['citrus','grapes','mango','pomegranate']:mp},lists:lists,aliases:aliases,labels:labels};
   });
 }
 
