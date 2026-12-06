@@ -4,8 +4,8 @@
 // Emails carry the notes (Tarek 2026-12-02) but NO photos — recipients sign in to see the evidence.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-// 'dummy_only' until prod promotion: real-season events are logged as skipped, never mailed.
-const NOTIFY_MODE: 'dummy_only' | 'all' = 'dummy_only'
+// 'all' since prod promotion 2026-12-06 (Tarek). 'dummy_only' = real-season events are logged as skipped, never mailed.
+const NOTIFY_MODE: 'dummy_only' | 'all' = 'all'
 const BUCKET = 'inspection-rejection-evidence'
 const PROD_URL = 'https://daloshq.com/vision/'
 const STAGING_URL = 'https://daloshq.com/dalos-vision-dev/'
