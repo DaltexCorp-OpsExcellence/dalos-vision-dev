@@ -727,7 +727,7 @@ var EV={rejected:['red','Rejected'],evidence_added:['','Evidence added'],notifie
   sent_to_board:['blue','Sent to the Senior Board'],escalated:['blue','Escalated to the board'],board_special_accept:['pur','Special Accept (board)'],board_special_reject:['br','Special Reject (board)'],
   legacy_confirmed:['','Rejected before the new flow'],outcome_emailed:['','Outcome emailed'],decision_changed:['br','Decision changed on edit'],note:['','Note']};
 function emailWho(meta){
-  function who(list){return (list||[]).map(function(r){var v=String(r.via||'');var lab=v==='test'?'test inbox':v==='inspector'?'inspector':v.indexOf('role:')===0?v.slice(5).replace('_',' '):v.indexOf('user:')===0?'named user':v;return (r.name||'—')+' ('+lab+')';}).join(', ');}
+  function who(list){return (list||[]).map(function(r){var v=String(r.via||'');var lab=v==='test'?'test inbox':v==='inspector'?'inspector':v.indexOf('role:')===0?v.slice(5).replace('_',' '):v.indexOf('board:')===0?'Senior Board':v.indexOf('user:')===0?'named user':v;return (r.name||'—')+' ('+lab+')';}).join(', ');}
   if(meta.skipped)return h('span',null,'Not sent \u2014 test mode (real-season lot).',meta.recipients&&meta.recipients.length?h('span',null,' Would go to '+meta.recipients.length+' people.'):null);
   var out=[];
   if(meta.count)out.push(h('div',{key:'to'},h('b',null,'To: '),who(meta.recipients)+(meta.delivered===false?' \u2014 delivery failed':'')));
@@ -799,7 +799,7 @@ var ROLE_OPTS=[['qc_manager','QC Manager'],['qc_supervisor','QC Supervisor'],['p
 function AdminConfig(props){
   var cfg=props.config||{};
   var nl=uS(null),users=uS([]),reasons=uS(null),prod=uS('citrus');
-  var add=uS({kind:'role',role:'qc_manager',user_id:'',product_id:'',packhouse_id:''});
+  var add=uS({kind:'role',role:'qc_manager',user_id:'',product_id:'',packhouse_id:'',audience:'all'});
   var nr=uS({label_en:'',label_ar:'',note_required:false});
   function loadNl(){supabase.from('rejection_notify_list').select('*').order('created_at').then(function(r){nl[1](r.error?[]:(r.data||[]));if(r.error)VR.toast(r.error.message,true);});}
   function loadReasons(){supabase.from('rejection_reasons').select('*').eq('product_id',prod[0]).order('sort_order').then(function(r){reasons[1](r.error?[]:(r.data||[]));});}
@@ -811,7 +811,7 @@ function AdminConfig(props){
   function roleName(r){var o=ROLE_OPTS.find(function(x){return x[0]===r;});return o?o[1]:r;}
   function roleCount(row){return users[0].filter(function(u){return u.role===row.role;}).length;}
   function addRow(){var a=add[0];if(a.kind==='user'&&!a.user_id){VR.toast('Pick a user',true);return;}
-    supabase.from('rejection_notify_list').insert([{kind:a.kind,role:a.kind==='role'?a.role:null,user_id:a.kind==='user'?a.user_id:null,product_id:a.product_id||null,packhouse_id:a.packhouse_id||null}]).then(function(r){if(r.error){VR.toast(r.error.message,true);return;}loadNl();});}
+    supabase.from('rejection_notify_list').insert([{kind:a.kind,role:a.kind==='role'?a.role:null,user_id:a.kind==='user'?a.user_id:null,product_id:a.product_id||null,packhouse_id:a.packhouse_id||null,audience:a.audience==='board'?'board':'all'}]).then(function(r){if(r.error){VR.toast(r.error.message,true);return;}loadNl();});}
   function delRow(id){if(!window.confirm('Remove this recipient from the notify list?'))return;supabase.from('rejection_notify_list').delete().eq('id',id).then(function(r){if(r.error){VR.toast(r.error.message,true);return;}loadNl();});}
   function addReason(){var x=nr[0];if(!x.label_en.trim()||!x.label_ar.trim()){VR.toast('Add the reason in English and Arabic',true);return;}
     var key=x.label_en.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)||('r'+Date.now());
@@ -826,7 +826,7 @@ function AdminConfig(props){
         return h('div',{key:r.id,className:'vr-cfg'},
           h('div',null,r.kind==='role'?h('b',null,roleName(r.role)):uName(r.user_id),r.kind==='role'?h('div',{className:'vr-sub'},'everyone with this role who can open the lot · '+roleCount(r)+' today'):null),
           h('div',null,p?p.name:'All products'),h('div',null,q?q.name:'All'),
-          h('div',null,h('span',{className:'vr-badge '+(r.kind==='role'?'vr-b-board':'vr-b-leg')},r.kind==='role'?'Role':'User')),
+          h('div',null,h('span',{className:'vr-badge '+(r.kind==='role'?'vr-b-board':'vr-b-leg')},r.kind==='role'?'Role':'User'),r.audience==='board'?h('div',{style:{marginTop:4}},h('span',{className:'vr-badge vr-b-board'},'Board emails only')):null),
           h('div',null,h('button',{type:'button',className:'btn btn-sm',onClick:function(){delRow(r.id);}},'✕')));}),
       h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',marginTop:10}},
         h('select',Object.assign({},sel,{value:add[0].kind,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{kind:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:'role'},'Role'),h('option',{value:'user'},'User')),
@@ -834,8 +834,9 @@ function AdminConfig(props){
           h('select',Object.assign({},sel,{value:add[0].user_id,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{user_id:v});});},style:{width:'auto',maxWidth:220,padding:'6px 8px',fontSize:13}}),h('option',{value:''},'Pick a DalOS user…'),users[0].map(function(u){return h('option',{key:u.id,value:u.id},u.full_name+' ('+u.role+')');})),
         h('select',Object.assign({},sel,{value:add[0].product_id,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{product_id:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:''},'All products'),products.map(function(p){return h('option',{key:p.id,value:p.id},p.name);})),
         h('select',Object.assign({},sel,{value:add[0].packhouse_id,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{packhouse_id:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:''},'All packhouses'),phs.map(function(p){return h('option',{key:p.id,value:p.id},p.name);})),
+        h('select',Object.assign({},sel,{value:add[0].audience,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{audience:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:'all'},'Every rejection email'),h('option',{value:'board'},'Sent-to-board email only')),
         h('button',{type:'button',className:'btn btn-sm btn-primary',onClick:addRow},'+ Add recipient')),
-      h('div',{className:'vr-info'},'A Role row reaches everyone with that role who can open the lot’s packhouse, checked when the email is sent. One email per person per event. No outside email addresses: the email asks people to sign in.')),
+      h('div',{className:'vr-info'},'A Role row reaches everyone with that role who can open the lot’s packhouse, checked when the email is sent. One email per person per event. No outside email addresses: the email asks people to sign in. \u201cBoard emails only\u201d rows (the Senior Board) get only the email when a QC manager sends a lot to the board.')),
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb'}),'Rejection reasons'),
       h('div',{className:'vr-pchips'},products.map(function(p){return h('button',{key:p.id,type:'button',className:'vr-pchip'+(prod[0]===p.id?' on':''),onClick:function(){prod[1](p.id);}},p.name);})),
       reasons[0]===null?h('div',{className:'vr-sub'},'Loading…'):reasons[0].map(function(r){return h('div',{key:r.id,style:{display:'flex',gap:10,alignItems:'center',padding:'8px 0',borderBottom:'1px solid var(--border)',fontSize:13,opacity:r.is_active?1:.5}},
