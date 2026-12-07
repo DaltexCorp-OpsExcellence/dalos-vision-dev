@@ -1,0 +1,47 @@
+/* ── Vision Glass: carries the start-page look to every view. Scope: .layout.lg-layout ── */
+.lg-layout{
+  --card:rgba(255,255,255,.66);
+  --bg:rgba(255,255,255,.42);
+  --bg2:rgba(236,232,222,.55);
+  --bg3:rgba(221,216,204,.6);
+  --border:rgba(30,45,34,.10);
+  --border2:rgba(30,45,34,.16);
+}
+/* top bar: a floating frosted strip instead of a flat beige band */
+.lg-layout .topbar{background:rgba(255,255,255,.5);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.7);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 6px 18px rgba(30,45,34,.07);margin:10px 10px 0;border-radius:14px;top:10px}
+.lg-layout .page{padding:14px 10px 16px}
+/* panels */
+.lg-layout .card,.lg-layout .scroll-card,.lg-layout .dp{background:rgba(255,255,255,.6);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.75);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 8px 24px rgba(30,45,34,.08);border-radius:16px}
+.lg-layout .kpi{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.75);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 6px 18px rgba(30,45,34,.07);border-radius:16px}
+.lg-layout .dp-hdr{background:rgba(255,255,255,.45);border-radius:16px 16px 0 0}
+/* tables sit on glass: no hard rules, soft hover */
+.lg-layout th{border-bottom:1px solid rgba(30,45,34,.14)}
+.lg-layout td{border-bottom:1px solid rgba(30,45,34,.07)}
+.lg-layout tr.click:hover td{background:rgba(255,255,255,.7)}
+/* tabs become a segmented glass control */
+.lg-layout .tabs{border-bottom:none;gap:4px;padding:4px;background:rgba(255,255,255,.38);border:1px solid rgba(255,255,255,.6);border-radius:14px;width:fit-content;max-width:100%}
+.lg-layout .tab{border-bottom:none;margin-bottom:0;border-radius:10px;padding:6px 14px}
+.lg-layout .tab.active{background:rgba(255,255,255,.88);color:var(--accent);box-shadow:0 1px 0 #fff inset,0 3px 10px rgba(30,45,34,.08)}
+/* buttons + inputs */
+.lg-layout .btn{border-radius:10px}
+.lg-layout .btn-primary{background:linear-gradient(180deg,#356d4b,#2b5c3f);border-color:rgba(255,255,255,.2);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 4px 12px rgba(43,92,63,.25)}
+.lg-layout .btn-secondary{background:rgba(255,255,255,.62);border-color:rgba(255,255,255,.8);box-shadow:0 1px 0 #fff inset,0 2px 8px rgba(30,45,34,.06)}
+.lg-layout .btn-secondary:hover{background:rgba(255,255,255,.9)}
+.lg-layout .form-input,.lg-layout .form-select,.lg-layout .currency-select,.lg-layout .defect-input{background:rgba(255,255,255,.78);border-color:rgba(30,45,34,.14);border-radius:10px}
+.lg-layout .form-input:focus,.lg-layout .form-select:focus{background:#fff;box-shadow:0 0 0 3px rgba(74,140,98,.18)}
+.lg-layout .badge{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+/* modals (inline fixed overlays): keep the panel near-opaque frosted so text stays readable */
+.lg-layout [style*="position: fixed"] [style*="background: var(--card)"]{background:rgba(255,255,255,.9)!important;-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);border-radius:18px}
+@media(prefers-reduced-transparency:reduce){.lg-layout{--card:#fff;--bg:#f6f3ec;--bg2:#ece8de}.lg-layout .card,.lg-layout .kpi,.lg-layout .topbar,.lg-layout .scroll-card,.lg-layout .dp{background:rgba(255,255,255,.96);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* sticky bars inside pages (filter rows etc.): denser frost so content doesn't show through */
+.lg-layout .page [style*="position: sticky"]:not(.dp){background:rgba(247,244,238,.86)!important;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border-radius:14px;padding-left:8px!important;padding-right:8px!important}
+.lg-layout .topbar{background:rgba(255,255,255,.78)}
+/* listing container bands: dark glass, echoing the floating sidebar */
+.lg-layout tr[style*="background: rgb(30, 45, 37)"]{background:rgba(24,38,28,.84)!important}
+/* top bar hangs from the top edge (no gap for scrolled content to peek through) */
+.lg-layout .topbar{top:0;margin:0 10px;border-top:none;border-radius:0 0 14px 14px}
+/* the side detail panel is for reading: brighter frost */
+.lg-layout .dp{background:rgba(255,255,255,.8)}
+/* the floating sidebar still scrolls on short screens, but its bar no longer cuts through the rounded corners */
+.lg-layout .sidebar{scrollbar-width:none}
+.lg-layout .sidebar::-webkit-scrollbar{display:none}

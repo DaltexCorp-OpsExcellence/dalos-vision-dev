@@ -11072,10 +11072,8 @@ function ClientQCMgmt(props){
       if(res.error){console.error('[DalOS] Inspection lookup error:',res.error.message);return;}
       setInspLookupResults(res.data||[]);
       /* Also lookup shipment for load_date, client, subclient */
-      var sq=supabase.from('shipments').select('loading_date,client,subclient,receiving_country')
-        .ilike('container_number',val)
-        .eq('product_id',selCqcProd||'grapes')
-        .limit(1);
+      /* Reads Shipments v2 (the old shipments table stopped updating on 18 Nov 2026) */
+      var sq=supabase.rpc('sv2_cqc_container_lookup',{p_container:val,p_product:selCqcProd||'grapes'});
       sq.then(function(sr){
         if(sr.error||!sr.data||sr.data.length===0) return;
         var s=sr.data[0];
@@ -13069,7 +13067,8 @@ function ClientQCMgmt(props){
       };
       var cont=(row.container_number||'').trim();
       if(!cont){fallback();return;}
-      supabase.from('shipments').select('product_id').ilike('container_number',cont).not('product_id','is',null).limit(1).then(function(sr){
+      /* Crop from Shipments v2 (the old shipments table stopped updating on 18 Nov 2026) */
+      supabase.rpc('sv2_cqc_container_lookup',{p_container:cont}).then(function(sr){
         var pid=(sr&&sr.data&&sr.data[0]&&sr.data[0].product_id)||null;
         if(isKnownProd(pid)){startWith(pid);}
         else{fallback();}
