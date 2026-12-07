@@ -132,16 +132,16 @@ function attach(host,opts){
   }
   function codeKey(key){return !!(opts.codeKeys&&opts.codeKeys[key]);}
   function optionByText(s,v){var f=fold(v),hit=null;Array.prototype.forEach.call(s.options,function(o){if(!hit&&o.value!==NIL&&o.value!==''&&!o.getAttribute('data-nil')&&fold(o.textContent)===f)hit=o;});return hit;}
-  function sendCode(key,v,m){
+  function sendCode(key,v,m,onErr){
     var cn='';try{cn=typeof opts.container==='function'?norm(opts.container()):'';}catch(_e){}
     show(m,true,'Sending for review…');
     Promise.resolve(sb.rpc('submit_shipment_list_suggestion',{p_product_id:product,p_list_key:key,p_value:v,p_container_number:cn||null})).then(function(r){
       if(dead)return;
-      if(r&&r.error){var e=r.error;show(m,false,(e.code==='42501'?'You can’t send list suggestions for this product.':e.code==='54000'?'Too many suggestions are waiting for review. Ask an admin to review the queue.':((e.message||'Couldn’t send it for review.')))+' Nothing was changed on this line.');return;}
+      if(r&&r.error){var e=r.error;show(m,false,(e.code==='42501'?'You can’t send list suggestions for this product.':e.code==='54000'?'Too many suggestions are waiting for review. Ask an admin to review the queue.':((e.message||'Couldn’t send it for review.')))+' Nothing was changed on this line.');if(onErr)onErr();return;}
       var st=r&&r.data&&r.data.status;
       show(m,true,st==='in_list'?'“'+v+'” is already in the list. Pick it from the list.':'Sent for review. Leave '+(LABELS[key]||key)+' as it is for now and pick “'+v+'” here once it’s approved.');
       setTimeout(function(){if(pop&&popFor&&!popFor.isConnected)closePop();},2500);
-    },function(){if(!dead)show(m,false,'Couldn’t send it for review. Nothing was changed on this line.');});
+    },function(){if(!dead){show(m,false,'Couldn’t send it for review. Nothing was changed on this line.');if(onErr)onErr();}});
   }
   function askFor(s,key){
     var p=openPop(s),lab=bi(mk('label'),'Not in list? '+(LABELS[key]||key),AR_NIL+(LABELS_AR[key]?'؟ '+LABELS_AR[key]:'؟'));
@@ -156,7 +156,7 @@ function attach(host,opts){
       if(codeKey(key)){   /* 2026-12-07: Other crops Farm / Packaging hold codes: pick a matching option by its text, else send for review and leave the field as it was */
         var hit=optionByText(s,v);
         if(hit){s.value=hit.value;s.dispatchEvent(new Event('change',{bubbles:true}));show(m,true,'“'+v+'” is already in the list. Picked it.');setTimeout(closePop,1200);return;}
-        ok.disabled=true;inp.disabled=true;sendCode(key,v,m);return;
+        ok.disabled=true;inp.disabled=true;sendCode(key,v,m,function(){ok.disabled=false;inp.disabled=false;});return;
       }
       var had=keepOnSelect(s,v);
       if(had){show(m,true,'“'+v+'” is already in the list. Picked it.');setTimeout(closePop,1200);return;}
