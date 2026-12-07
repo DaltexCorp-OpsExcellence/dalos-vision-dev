@@ -18,14 +18,14 @@
 (function(){
 'use strict';
 var HDR={sector:'sector',pseason:'crop_season'};   /* header select id (without sv2-) -> list key */
-var LINE={grade:'grade',size2:'size',crop_type:'crop_type',brand:'brand',jumbo_colour:'bag_colour',sack_colour:'bag_colour',op_type:'operation',condition:'condition',pivot:'pivot'};
+var LINE={grade:'grade',size2:'size',crop_type:'crop_type',brand:'brand',jumbo_colour:'bag_colour',sack_colour:'bag_colour',op_type:'operation',condition:'condition',pivot:'pivot',farm:'farm',packaging:'packing_type'};   /* 2026-12-07 + Farm name, Packaging type */
 var PRODUCTS={potatoes:1,other_crops:1};
 var NIL='__sv2_nil__',MAXLEN=120,cssDone=false;
 /* 2026-11-25 (Pixel P2-1): Arabic next to the English, same words as the form's own labels */
-var LABELS_AR={receiving_port:'ميناء الوصول',sector:'القطاع',crop_season:'الموسم',pivot:'البيفوت',grade:'التصنيف',size:'الحجم2',crop_type:'محصول',brand:'براند',bag_colour:'لون الجامب / الشكاره',operation:'نوع تشغيل',condition:'الحاله'};
+var LABELS_AR={farm:'المزرعه',packing_type:'نوع العبوة',receiving_port:'ميناء الوصول',sector:'القطاع',crop_season:'الموسم',pivot:'البيفوت',grade:'التصنيف',size:'الحجم2',crop_type:'محصول',brand:'براند',bag_colour:'لون الجامب / الشكاره',operation:'نوع تشغيل',condition:'الحاله'};
 var AR_NIL='غير موجود في القائمة',AR_KEEP='احتفظ وأرسل للمراجعة',AR_CANCEL='إلغاء',
     NOTE_EN='We’ll save this on this shipment. An admin can add it to the list.',NOTE_AR='سنحفظ هذه القيمة في هذه الشحنة، ويمكن للمسؤول إضافتها إلى القائمة.';
-var LABELS={receiving_port:'Destination port',sector:'Sector',crop_season:'Crop season',pivot:'Pivot',grade:'Grade',size:'Size 2',crop_type:'Crop type',brand:'Brand',bag_colour:'Jumbo / sack colour',operation:'Operation',condition:'Condition'};
+var LABELS={farm:'Farm name',packing_type:'Packaging type',receiving_port:'Destination port',sector:'Sector',crop_season:'Crop season',pivot:'Pivot',grade:'Grade',size:'Size 2',crop_type:'Crop type',brand:'Brand',bag_colour:'Jumbo / sack colour',operation:'Operation',condition:'Condition'};
 var CSS=[
 '.sv2n-pop{position:fixed;z-index:2147482000;background:#fff;border:1px solid var(--border2,#ccd);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:10px;display:grid;gap:8px;width:min(320px,calc(100vw - 16px));font:13px var(--font-body,inherit);color:var(--text,#222)}',
 '.sv2n-pop label{font-weight:600;font-size:12.5px}',
@@ -130,16 +130,34 @@ function attach(host,opts){
       if(done)done(st);
     },function(e){if(!dead)show(m,false,errText(e));});
   }
+  function codeKey(key){return !!(opts.codeKeys&&opts.codeKeys[key]);}
+  function optionByText(s,v){var f=fold(v),hit=null;Array.prototype.forEach.call(s.options,function(o){if(!hit&&o.value!==NIL&&o.value!==''&&!o.getAttribute('data-nil')&&fold(o.textContent)===f)hit=o;});return hit;}
+  function sendCode(key,v,m){
+    var cn='';try{cn=typeof opts.container==='function'?norm(opts.container()):'';}catch(_e){}
+    show(m,true,'Sending for review…');
+    Promise.resolve(sb.rpc('submit_shipment_list_suggestion',{p_product_id:product,p_list_key:key,p_value:v,p_container_number:cn||null})).then(function(r){
+      if(dead)return;
+      if(r&&r.error){var e=r.error;show(m,false,(e.code==='42501'?'You can’t send list suggestions for this product.':e.code==='54000'?'Too many suggestions are waiting for review. Ask an admin to review the queue.':((e.message||'Couldn’t send it for review.')))+' Nothing was changed on this line.');return;}
+      var st=r&&r.data&&r.data.status;
+      show(m,true,st==='in_list'?'“'+v+'” is already in the list. Pick it from the list.':'Sent for review. Leave '+(LABELS[key]||key)+' as it is for now and pick “'+v+'” here once it’s approved.');
+      setTimeout(function(){if(pop&&popFor&&!popFor.isConnected)closePop();},2500);
+    },function(){if(!dead)show(m,false,'Couldn’t send it for review. Nothing was changed on this line.');});
+  }
   function askFor(s,key){
     var p=openPop(s),lab=bi(mk('label'),'Not in list? '+(LABELS[key]||key),AR_NIL+(LABELS_AR[key]?'؟ '+LABELS_AR[key]:'؟'));
     var inp=mk('input');inp.type='text';inp.maxLength=MAXLEN;inp.setAttribute('dir','auto');inp.setAttribute('autocomplete','off');
     var id='sv2n-in-'+Date.now();inp.id=id;lab.setAttribute('for',id);
-    var row=mk('div','sv2n-row'),ok=bi(mk('button','sv2-btn sm'),'Keep and send for review',AR_KEEP),no=bi(mk('button','sv2-btn sec sm'),'Cancel',AR_CANCEL);ok.type='button';no.type='button';
-    var hint=bi(mk('div','sv2n-hint'),NOTE_EN,NOTE_AR),m=msgEl();
+    var row=mk('div','sv2n-row'),ok=bi(mk('button','sv2-btn sm'),codeKey(key)?'Send for review':'Keep and send for review',codeKey(key)?'أرسل للمراجعة':AR_KEEP),no=bi(mk('button','sv2-btn sec sm'),'Cancel',AR_CANCEL);ok.type='button';no.type='button';
+    var hint=codeKey(key)?bi(mk('div','sv2n-hint'),'An admin or list editor adds it to the list; then you can pick it here.','يضيفها المسؤول إلى القائمة، ثم يمكنك اختيارها هنا.'):bi(mk('div','sv2n-hint'),NOTE_EN,NOTE_AR),m=msgEl();
     row.appendChild(ok);row.appendChild(no);p.appendChild(lab);p.appendChild(inp);p.appendChild(row);p.appendChild(hint);p.appendChild(m);
     place(s);inp.focus();
     function go(){
       var v=norm(inp.value),pr=textProblem(v);if(pr){show(m,false,pr);inp.focus();return;}
+      if(codeKey(key)){   /* 2026-12-07: Other crops Farm / Packaging hold codes: pick a matching option by its text, else send for review and leave the field as it was */
+        var hit=optionByText(s,v);
+        if(hit){s.value=hit.value;s.dispatchEvent(new Event('change',{bubbles:true}));show(m,true,'“'+v+'” is already in the list. Picked it.');setTimeout(closePop,1200);return;}
+        ok.disabled=true;inp.disabled=true;sendCode(key,v,m);return;
+      }
       var had=keepOnSelect(s,v);
       if(had){show(m,true,'“'+v+'” is already in the list. Picked it.');setTimeout(closePop,1200);return;}
       ok.disabled=true;inp.disabled=true;send(key,v,m,function(){setTimeout(function(){if(popFor===s)closePop();},2500);});

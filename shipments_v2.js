@@ -371,7 +371,7 @@ function newLinePT(){return {id:null,variety:'',pivot:'',farm:'',lot:'',size1:''
    - the 6 lists mc v0.4 links to masters for Potatoes: config_list_values('potatoes', key) (PT_MASTER_KEYS).
    Each list on its own keeps its PT_LISTS values when it is missing, has no active option, or its read fails.
    Saved value = the option's text, as before (no codes, no data change). */
-var PT_MASTER_KEYS={stations:'packing_station',clients:'client',countries:'country',ports:'port',farms:'farm',packs:'packing_type'};
+var PT_MASTER_KEYS={stations:'packing_station',clients:'client',countries:'country',ports:'port'};   /* 2026-12-07: farms + packs moved to Pivots-only ref_options lists (OC_PT_KEYS) */
 var PT_MASTER_EN={clients:1,countries:1};   /* English in the sheet: master name first, then name_ar */
 function ptListsEnabled(){return window.SV2_PT_LISTS_ENABLED===true;}   /* 2026-11-26 (Tarek): index.html decides (staging VISION_IS_DEV, prod explicit) */
 /* refRows = ref_options rows (null = read failed); refKeys = {PT_LISTS name: list_key}; masters = {PT_LISTS name: config_list_values
@@ -815,7 +815,7 @@ function createInstance(host,O){
   var PTS=null;
   function attachPtSuggest(){
     if(!PT||dead||PTS||(!OC&&!PTM)||!window.SV2PtSuggest||typeof window.SV2PtSuggest.attach!=='function')return;
-    try{PTS=window.SV2PtSuggest.attach(host,{sb:sb,product:PRODUCT,productName:PRODUCT_NAME,container:function(){return val('container');}});}catch(_e){PTS=null;}
+    try{PTS=window.SV2PtSuggest.attach(host,{sb:sb,product:PRODUCT,productName:PRODUCT_NAME,container:function(){return val('container');},codeKeys:OC?{farm:1,packing_type:1}:null});   /* 2026-12-07: Other crops Farm / Packaging hold codes */}catch(_e){PTS=null;}
   }
   /* Other crops: option rows by list and by code; labels come from the code, never stored */
   function ocSetRefs(rows){var bl={},bc={};PACK_BULK={};
@@ -827,7 +827,7 @@ function createInstance(host,O){
      ref_options key (masters, as on Potatoes) and keeps the potato list.
      Saved value = the option's Arabic label (free text on the server, as before). A key with no active option (DB step not
      applied yet) keeps the potato list, so nothing changes until then. */
-  var OC_PT_KEYS={sectors:'sector',cropSeasons:'crop_season',pivots:'pivot',grades:'grade',size2:'size',cropTypes:'crop_type',brands:'brand',colours:'bag_colour',ops:'operation',conditions:'condition'};
+  var OC_PT_KEYS={sectors:'sector',cropSeasons:'crop_season',pivots:'pivot',grades:'grade',size2:'size',cropTypes:'crop_type',brands:'brand',colours:'bag_colour',ops:'operation',conditions:'condition',farms:'farm',packs:'packing_type'};   /* 2026-12-07 + farm, packing_type (Pivots-only lists; Other crops keeps codes in the form via ocSel) */
   function ocLists(){var out={},k;for(k in PT_LISTS)out[k]=PT_LISTS[k];
     var bl=(REF.oc&&REF.oc.byList)||{};
     Object.keys(OC_PT_KEYS).forEach(function(pk){var arr=(bl[OC_PT_KEYS[pk]]||[]).filter(function(o){return o.active&&o.label_ar;}).map(function(o){return o.label_ar;});if(arr.length)out[pk]=arr;});
@@ -1148,10 +1148,12 @@ function createInstance(host,O){
      No. of packages (عدد), Package wt t (one package), Std wt t = packages x package wt (auto). Details: lot, size 1 (mm),
      size category, crop type, brand, operation, jumbo colour (type to search), sack colour. ---- */
   function pv2Var(d){return OC?cin(d.variety,'variety','','sv2-dl-variety'):csel(varNames(),d.variety,'variety');}
-  function pv2Farm(d){return OC?ocSel('farm',d.farm,'farm'):cin(d.farm,'farm','','sv2-dl-farm');}
+  /* 2026-12-07 (Tarek): Farm name + Pivot are dropdowns from the Pivots lists, like Grade (＋ Not in list… from shipments_pt_suggest.js) */
+  function pv2Farm(d){return OC?ocSel('farm',d.farm,'farm'):csel(pv2Lists().farms,d.farm,'farm');}
   function pv2Pack(d,L){return OC?ocSel('packing_type',d.packaging,'packaging'):csel(L.packs,d.packaging,'packaging');}
+  function pv2PivOpts(sup,cur){return sup?'<option value="">no pivot</option>':opts(pv2Lists().pivots,cur);}
   function pv2Piv(d){var sup=d.farm_type==='Supplier';
-    return '<input class="cin" data-k="pivot" list="sv2-dl-pivot" dir="auto" value="'+esc(sup?'':d.pivot)+'"'+(sup?' disabled placeholder="no pivot" title="Suppliers have no pivot"':'')+'>';}
+    return '<select class="csel" dir="auto" data-k="pivot"'+(sup?' disabled title="Suppliers have no pivot"':'')+'>'+pv2PivOpts(sup,d.pivot)+'</select>';}
   function pv2Std(d){return roIn(d.standard_weight,'standard_weight','No. of packages × Package wt (t)');}
   function pv2Pw(d,i){return cin(d.package_weight,'package_weight','num')+'<div class="sv2-echo" data-pecho="'+i+'"></div>';}
   function pv2Lists(){return OC?ocLists():ptLists();}
@@ -2125,8 +2127,8 @@ function createInstance(host,O){
       case 'tmode':if(MODE==='edit'||RO)break;setTmode(t.getAttribute('data-v'));setDirty(true);break;
       case 'addLine':syncLines();LINES.push(blankLine());if(OC&&isNarrow())openRows={};openRows[LINES.length-1]=PT?isNarrow():true;renderLines();setDirty(true);break;
       case 'dupLast':{syncLines();PAS_LIVE=true;var last=LINES[LINES.length-1];var c=last?Object.assign({},last):blankLine();c.id=null;
-        /* same pack, new lot: the fields that differ from line to line start empty */
-        (PV2?['lot','package_count','standard_weight']:PT?['lot','pallets','jumbo_count','sack_count','cartons_count','benz_count','standard_weight','pascol_weight']
+        /* same pack, new lot: the fields that differ from line to line start empty. 2026-12-07 (Tarek): Pivots form v2 keeps the Lot too */
+        (PV2?['package_count','standard_weight']:PT?['lot','pallets','jumbo_count','sack_count','cartons_count','benz_count','standard_weight','pascol_weight']
            :['lot','traceability_code','pallet_count','carton_count','net_weight','gross_weight','pascol_pct','packing_weight','pascol_net','weight_variance']).forEach(function(k){if(k in c)c[k]='';});
         LINES.push(c);var ni=LINES.length-1;if(OC&&isNarrow())openRows={};openRows[ni]=PT?isNarrow():true;renderLines();setDirty(true);
         var nf=q('[data-line="'+ni+'"] [data-k="'+(PV2?'package_count':PT?'pallets':'pallet_count')+'"]');if(nf)nf.focus();break;}
@@ -2144,7 +2146,8 @@ function createInstance(host,O){
       /* re-check carton counts: negative is fine only while the status is Returned */
       qa('[data-line] [data-k="carton_count"]').forEach(function(f){if(!String(f.value||'').trim())return;var pr=lineNumProblem('carton_count',f.value);f.classList.toggle('invalid',!!pr);f.setAttribute('aria-invalid',pr?'true':'false');f.title=pr?lineLabel('carton_count')+' '+pr:'';});}
     else if(c==='client')fillSubclients();
-    else if(c==='ftype'){var fl=t.closest('[data-line]');if(fl)qa('[data-line="'+fl.getAttribute('data-line')+'"] [data-k="pivot"]').forEach(function(pv){var sup=t.value==='Supplier';pv.disabled=sup;if(sup)pv.value='';pv.placeholder=sup?'no pivot':'';pv.title=sup?'Suppliers have no pivot':'';});}
+    else if(c==='ftype'){var fl=t.closest('[data-line]');if(fl)qa('[data-line="'+fl.getAttribute('data-line')+'"] [data-k="pivot"]').forEach(function(pv){var sup=t.value==='Supplier';pv.disabled=sup;
+      if(pv.tagName==='SELECT'){if(sup||pv.options.length<2)pv.innerHTML=pv2PivOpts(sup,sup?'':pv.value);}else{if(sup)pv.value='';pv.placeholder=sup?'no pivot':'';}pv.title=sup?'Suppliers have no pivot':'';});}
     else if(c==='ldate'){deriveDate();syncDep();}
     else if(c==='depdiff')syncDep();
     else if(!PT&&t.getAttribute&&t.getAttribute('data-k')==='carton_type'&&t.closest('[data-line]')){syncLines();paintWarns();}   /* gap 4: bin limit follows the carton type */
