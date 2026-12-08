@@ -14581,7 +14581,7 @@ function loadShipV2(){
   if(window.ShipV2)return Promise.resolve(window.ShipV2);
   if(_shipV2Load)return _shipV2Load;
   _shipV2Load=new Promise(function(res,rej){var s=document.createElement('script');
-    s.src='shipments_v2.js?v=1ab3ce353b';   /* ?v= = content hash, stamped by tools/stamp-assets.py */
+    s.src='shipments_v2.js?v=decdebc370';   /* ?v= = content hash, stamped by tools/stamp-assets.py */
     s.onload=function(){if(window.ShipV2)res(window.ShipV2);else{_shipV2Load=null;rej(new Error('The Manage tool did not start.'));}};
     s.onerror=function(){_shipV2Load=null;rej(new Error('Could not load the Manage tool. Check the connection.'));};
     document.head.appendChild(s);});
@@ -15026,7 +15026,9 @@ function ShipmentsMgmt(props){
   var shipCfgRef=React.useRef(config); shipCfgRef.current=config;
   React.useEffect(function(){
     window.openCqcPreviewGlobal=function(id){loadCqcPreview(id,sShipCqc[1],shipCfgRef.current);};
-    return function(){ window.openCqcPreviewGlobal=function(){}; sShipCqc[1](null); };
+    /* 2026-12-08: the Manage list's shipment popup opens inspection previews through this (same modal as the old side panel) */
+    window.openInspPreviewGlobal=function(id){loadInspPreview(id,setInspPopup,shipCfgRef.current);};
+    return function(){ window.openCqcPreviewGlobal=function(){}; window.openInspPreviewGlobal=function(){}; sShipCqc[1](null); };
   },[]);
   React.useEffect(function(){var st=props.initialShip;if(st&&st.prod){setSelProd(st.prod);if(typeof setAggMode==='function')setAggMode(st.agg!==false);if(st.container)setSelContainer(st.container);if(st.ship)setSelShip(st.ship);}},[]);
   var sLoading=useState(false); var loading=sLoading[0]; var setLoading=sLoading[1];

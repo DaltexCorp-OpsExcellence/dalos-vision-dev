@@ -227,6 +227,39 @@ var CSS=[
 '.sv2-spin{width:18px;height:18px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--accent);animation:sv2spin .8s linear infinite}',
 '@keyframes sv2spin{to{transform:rotate(360deg)}}',
 '.sv2-modal{position:fixed;inset:0;z-index:80;background:rgba(26,26,23,.42);display:flex;align-items:center;justify-content:center;padding:16px}',
+/* 2026-12-08: shipment popup view (Orchards list row click) — centered, read-only; Edit opens the form. Below the CQC/inspection previews (9000) */
+'.sv2pv-bg{position:fixed;inset:0;z-index:800;background:rgba(26,26,23,.36);display:flex;align-items:center;justify-content:center;padding:24px}',
+'.sv2pv{background:var(--card,#fff);color:var(--text,#1d1b16);border:1px solid var(--border,#ddd);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.24);width:min(960px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;font:14px var(--font-body,sans-serif);overflow:hidden}',
+'.sv2pv-h{padding:14px 18px 10px;border-bottom:1px solid var(--border,#ddd);display:flex;gap:8px;align-items:flex-start}.sv2pv-h .t{flex:1;min-width:0}',
+'.sv2pv-h h2{margin:0;font:500 19px var(--font-mono,monospace);display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text)}',
+'.sv2pv-h .meta{font-size:12px;color:var(--text3);margin-top:3px}',
+'.sv2pv-ib{width:30px;height:30px;border-radius:8px;border:1px solid var(--border2,#ccc);background:var(--card,#fff);color:var(--text2);display:inline-flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;flex:none}.sv2pv-ib:hover{background:var(--bg2)}.sv2pv-ib:disabled{opacity:.35;cursor:default}',
+'.sv2pv-cp{border:0;background:none;color:var(--text3);font-size:13px;padding:2px 4px;border-radius:4px;cursor:pointer}.sv2pv-cp:hover{background:var(--bg2);color:var(--text)}',
+'.sv2pv-chip{font:500 11px var(--font-body,sans-serif);padding:2px 9px;border-radius:20px;background:var(--bg2);color:var(--text2)}',
+'.sv2pv-a{display:flex;gap:8px;padding:10px 18px;border-bottom:1px solid var(--border,#ddd);flex-wrap:wrap;background:var(--bg,#faf9f5)}',
+'.sv2pv-b{overflow-y:auto;padding:14px 18px 18px;display:grid;gap:16px}',
+'.sv2pv-k{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.sv2pv-k>div{background:var(--bg,#faf9f5);border:1px solid var(--border,#ddd);border-radius:10px;padding:8px 10px;min-width:0}',
+'.sv2pv-k .l{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);font-weight:600}.sv2pv-k .v{font:20px/1.25 var(--font-display,serif);margin-top:2px;color:var(--text)}.sv2pv-k .v small{font:11px var(--font-body,sans-serif);color:var(--text3)}',
+'.sv2pv-sec h3{margin:0 0 6px;font:600 10.5px var(--font-body,sans-serif);text-transform:uppercase;letter-spacing:.08em;color:var(--text3);display:flex;align-items:center;gap:6px}.sv2pv-sec h3:before{content:"";width:14px;height:2px;background:var(--accent)}',
+'.sv2pv-route{display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0 10px;flex-wrap:wrap}.sv2pv-route b{font-weight:600}',
+'.sv2pv-tl{display:grid;grid-template-columns:repeat(4,1fr);position:relative}.sv2pv-tl:before{content:"";position:absolute;left:12.5%;right:12.5%;top:7px;height:2px;background:var(--border,#ddd)}',
+'.sv2pv-tl>div{text-align:center;position:relative;font-size:11px;color:var(--text3)}.sv2pv-tl i{display:block;width:12px;height:12px;border-radius:50%;margin:1px auto 4px;background:var(--card,#fff);border:2px solid var(--border2,#ccc);position:relative}.sv2pv-tl .d i{background:var(--accent);border-color:var(--accent)}',
+'.sv2pv-tl b{display:block;font:500 11.5px var(--font-mono,monospace);color:var(--text)}',
+'.sv2pv-c{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}',
+'.sv2pv dl{display:grid;grid-template-columns:auto 1fr;margin:0;font-size:12.5px}.sv2pv dt{color:var(--text3);padding:5px 12px 5px 0;border-bottom:1px solid var(--bg2);white-space:nowrap}.sv2pv dd{margin:0;color:var(--text);padding:5px 0;border-bottom:1px solid var(--bg2);text-align:right;word-break:break-word}.sv2pv dd.m{font:12px var(--font-mono,monospace)}',
+'.sv2pv-lw{overflow-x:auto;border:1px solid var(--border,#ddd);border-radius:10px}.sv2pv-ln{width:100%;border-collapse:collapse;font-size:12px}',
+'.sv2pv-ln th{font:600 10px var(--font-body,sans-serif);text-transform:uppercase;letter-spacing:.05em;color:var(--text3);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border2,#ccc);white-space:nowrap;background:var(--bg,#faf9f5)}',
+'.sv2pv-ln td{padding:6px 8px;border-bottom:1px solid var(--bg2);color:var(--text2);vertical-align:top}.sv2pv-ln .n{text-align:right;font-family:var(--font-mono,monospace);white-space:nowrap}.sv2pv-ln td small{display:block;font-size:11px;color:var(--text3)}',
+'.sv2pv-ln tfoot td{font-weight:600;color:var(--text);border-top:1px solid var(--border2,#ccc);border-bottom:0}',
+'.sv2pv-q{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sv2pv-q>div{border:1px solid var(--border,#ddd);border-radius:10px;padding:10px 12px}',
+'.sv2pv-q .hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:4px}',
+'.sv2pv-qr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bg2);font-size:12.5px;flex-wrap:wrap}.sv2pv-qr:first-of-type{border-top:0}.sv2pv-qr .id{font:500 12px var(--font-mono,monospace)}.sv2pv-qr .sp{flex:1;color:var(--text3);font-size:12px}',
+'.sv2pv-lk{border:0;background:none;color:var(--accent);font:500 12px var(--font-body,sans-serif);cursor:pointer;padding:2px 0}.sv2pv-lk:hover{text-decoration:underline}',
+'.sv2pv-e{font-size:12px;color:var(--text3);padding:4px 0}',
+'.sv2pv-f{padding:8px 18px;border-top:1px solid var(--border,#ddd);font-size:11.5px;color:var(--text3);display:flex;gap:10px}.sv2pv-f .sp{flex:1}',
+'.sv2pv-k.k5{grid-template-columns:repeat(5,1fr)}',
+'@media (max-width:860px){.sv2pv-k,.sv2pv-k.k5{grid-template-columns:repeat(3,1fr)}.sv2pv-c,.sv2pv-q{grid-template-columns:1fr}}',
+'@media (max-width:700px){.sv2pv-bg{padding:0}.sv2pv{width:100%;max-height:none;height:100%;border-radius:0;border:0}.sv2pv-hd{display:none}}',
 '.sv2-modal .box{background:var(--card,#fff);border:1px solid var(--border,#d0cbbe);border-radius:var(--r2,12px);width:100%;max-width:420px;padding:20px 22px;box-shadow:0 12px 40px rgba(26,26,23,.28);font:13px var(--font-body,sans-serif);color:var(--text2,#4a4840)}',
 '.sv2-modal h3{font-family:var(--font-display,serif);font-weight:400;font-size:19px;color:var(--text,#1a1a17);margin:0 0 10px}',
 '.sv2-modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}',
@@ -2202,13 +2235,13 @@ function createInstance(host,O){
   function loadQc(){
     if(PT||!SEASON)return;var seq=listSeq;
     Promise.all([
-      pageAll(function(){return sb.from('client_qc_reports').select('container_number,score').eq('product_id',PRODUCT).eq('season_id',SEASON).order('id');}),
-      pageAll(function(){return sb.from('inspections_with_aggregates').select('container_number,decision').eq('product_id',PRODUCT).eq('season_id',SEASON).order('id');})
+      pageAll(function(){return sb.from('client_qc_reports').select('id,container_number,score,qc_report_number,total_defect,client_decision,load_date').eq('product_id',PRODUCT).eq('season_id',SEASON).order('id');}),
+      pageAll(function(){return sb.from('inspections_with_aggregates').select('id,container_number,decision,status,date,avg_total_defect,live_avg_total_defect').eq('product_id',PRODUCT).eq('season_id',SEASON).order('id');})
     ]).then(function(r){
-      if(dead||seq!==listSeq)return;var cq={},ins={};
-      r[0].forEach(function(x){var k=normQC(x.container_number);if(!k)return;(cq[k]=cq[k]||[]).push(x.score);});
-      r[1].forEach(function(x){var k=normQC(x.container_number);if(!k)return;(ins[k]=ins[k]||[]).push(x.decision);});
-      QCM={loaded:true,cqc:cq,insp:ins};applyQc();rebuildFacetVals();renderList();
+      if(dead||seq!==listSeq)return;var cq={},ins={},cqR={},insR={};
+      r[0].forEach(function(x){var k=normQC(x.container_number);if(!k)return;(cq[k]=cq[k]||[]).push(x.score);(cqR[k]=cqR[k]||[]).push(x);});
+      r[1].forEach(function(x){var k=normQC(x.container_number);if(!k)return;(ins[k]=ins[k]||[]).push(x.decision);(insR[k]=insR[k]||[]).push(x);});
+      QCM={loaded:true,cqc:cq,insp:ins,cqcR:cqR,inspR:insR};applyQc();rebuildFacetVals();renderList();pvRefresh();
     },function(){/* QC links are extra: a failed read leaves the column showing '…' and the list usable */});
   }
   function applyQc(){if(PT)return;DATA.forEach(function(c){var k=normQC(c.ref);c._cqcS=QCM.cqc[k]||[];c._inspD=QCM.insp[k]||[];c._cqc=c._cqcS.length;c._insp=c._inspD.length;});}
@@ -2234,6 +2267,92 @@ function createInstance(host,O){
       deriveAll();if(QCM.loaded)applyQc();rebuildFacetVals();renderList();if(PT)ptFillDatalists();
       if(!QCM.loaded)loadQc();
     },function(){if(dead||my!==listSeq)return;if(OC){DATA=[];el('listbody').innerHTML='';el('cards').innerHTML='';el('countnote').textContent='No '+(CROP?PRODUCT_NAME.toLowerCase():'Other crops')+' shipments yet. '+OC_PENDING+'.';return;}setListBanner('Shipments didn’t load. Check the connection and try again.');el('listbody').innerHTML='';el('cards').innerHTML='';el('countnote').textContent='';});
+  }
+
+  /* ---------------------------------------------------------- 2026-12-08 (Tarek): shipment popup view — Orchards rows open a read-only
+     centered popup (mockup option A); "Edit shipment" / "Open shipment" (view-only users) opens the form as before.
+     Lives on document.body; ↑ ↓ step through the list as filtered and sorted; Esc / outside click closes. */
+  var PV={el:null,c:null,from:null};
+  function pvOrder(){return sortRows(filtered());}
+  function dmyIso(s){var m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:(/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))?String(s):'');}
+  function pvHTML(c){
+    var h=c.hdr,ord=pvOrder(),pos=ord.indexOf(c),k=normQC(c.ref),today=new Date().toISOString().slice(0,10);
+    var cqR=(QCM.cqcR||{})[k]||[],inR=(QCM.inspR||{})[k]||[];
+    var vars=uniq(c.lines.map(function(l){return l.v;})),farms=uniq(c.lines.map(function(l){return l.farm;})),lots=uniq(c.lines.map(function(l){return l.lot;}));
+    var pas=null;c.lines.some(function(l){var x=l.pas;if(x!=null&&x!=='—'&&String(x).trim()!==''&&isFinite(+x)){pas=+x;return true;}return false;});
+    var dd=function(lbl,v,m){return '<dt>'+lbl+'</dt><dd'+(m?' class="m"':'')+'>'+(v!=null&&String(v).trim()!==''?esc(v):'—')+'</dd>';};
+    var stp=[['Loaded',h.loaded],['ETD',dmyIso(h.etd)],['ETA',dmyIso(h.eta)],['Arrival',h.arrival]];
+    var sub=h.subclient&&h.subclient!==h.client;
+    var x='<div class="sv2pv-h"><div class="t"><h2 id="sv2pv-t">'+esc(c.ref||'—')+'<button type="button" class="sv2pv-cp" data-pv="copy" title="Copy container number" aria-label="Copy container number">⧉</button>'+
+        '<span class="sv2-pill '+statusClass(h.status)+'">'+esc(h.status||'—')+'</span><span class="sv2pv-chip">'+esc(PRODUCT_NAME)+(SEASON_NAME?' · '+esc(SEASON_NAME):'')+'</span></h2>'+
+        '<div class="meta">'+[h.vessel,h.line,h.booking?'Booking '+h.booking:''].filter(Boolean).map(esc).join(' · ')+'</div></div>'+
+        '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="-1" title="Previous shipment (↑)" aria-label="Previous shipment"'+(pos<=0?' disabled':'')+'>↑</button>'+
+        '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="1" title="Next shipment (↓)" aria-label="Next shipment"'+(pos<0||pos>=ord.length-1?' disabled':'')+'>↓</button>'+
+        '<button type="button" class="sv2pv-ib" data-pv="close" title="Close (Esc)" aria-label="Close">✕</button></div>'+
+      '<div class="sv2pv-a"><button type="button" class="sv2-btn sm" data-pv="edit">'+(RO?'Open shipment':'✎ Edit shipment')+'</button></div>'+
+      '<div class="sv2pv-b">'+
+        '<div class="sv2pv-k'+(isCitrus()?'':' k5')+'"><div><div class="l">Lines</div><div class="v">'+c.lines.length+'</div></div><div><div class="l">Pallets</div><div class="v">'+c._pal+'</div></div>'+
+          '<div><div class="l">Cartons</div><div class="v">'+c._ctn.toLocaleString()+'</div></div><div><div class="l">Net</div><div class="v">'+fmtT(c._net)+' <small>t</small></div></div>'+
+          '<div><div class="l">Gross</div><div class="v">'+fmtT(c._grs)+' <small>t</small></div></div>'+
+          (!isCitrus()?'':'<div><div class="l">Weighbridge</div>'+(pas!=null?'<div class="v">'+fmtT(pas)+' <small>t Pascol</small></div>':'')+'<div style="margin-top:4px" title="'+esc(wbLbl(c))+'">'+weighChip(c)+' <span class="sv2-sub" style="display:inline">'+esc(wbLbl(c))+'</span></div></div>')+'</div>'+
+        '<div class="sv2pv-sec"><h3>Route &amp; dates</h3><div class="sv2pv-route"><b>'+esc(h.port||'—')+'</b>'+(h.region?'<span class="sv2pv-chip">'+esc(h.region)+'</span>':'')+'</div>'+
+          '<div class="sv2pv-tl">'+stp.map(function(st){return '<div'+(st[1]&&st[1]<=today?' class="d"':'')+'><i></i>'+st[0]+'<b>'+fmtDate(st[1])+'</b></div>';}).join('')+'</div></div>'+
+        '<div class="sv2pv-c"><div class="sv2pv-sec"><h3>Commercial</h3><dl>'+dd('Client',h.client)+(sub?dd('Sub-client',h.subclient):'')+dd('Invoice',h.invoice,1)+dd('Carta',h.carta,1)+(h.po?dd('PO',h.po,1):'')+'</dl></div>'+
+          '<div class="sv2pv-sec"><h3>Logistics</h3><dl>'+dd('Shipping line',h.line)+dd('Vessel',h.vessel)+dd('Booking',h.booking,1)+dd('Agent',h.agent)+dd('Shipper',h.shipper)+'</dl></div>'+
+          '<div class="sv2pv-sec"><h3>Packing</h3><dl>'+dd('Pack house',h.pack)+dd('Farms',farms.join(', '))+dd('Varieties',vars.join(', '))+(hasLot()?dd('Lot',lots.join(', '),1):'')+'</dl></div></div>'+
+        '<div class="sv2pv-sec"><h3>Lines ('+c.lines.length+')</h3><div class="sv2pv-lw"><table class="sv2pv-ln"><thead><tr><th>#</th><th>Variety</th><th>Class</th><th>Packing</th><th>Caliber / count</th><th>Farm</th><th class="n">Pallets</th><th class="n">Cartons</th><th class="n">Net t</th><th class="n">Gross t</th></tr></thead><tbody>'+
+          c.lines.map(function(l,j){return '<tr><td>'+(j+1)+'</td><td>'+esc(l.v||'—')+(l.cat?'<small>'+esc(l.cat)+'</small>':'')+'</td><td>'+esc(l.cc||'—')+(l.dc?'<small>'+esc(l.dc)+'</small>':'')+'</td>'+
+            '<td>'+esc(l.pk||'—')+(l.ct?'<small>'+esc(l.ct)+'</small>':'')+'</td><td>'+esc(l.cal||'—')+(l.cnt?'<small>count '+esc(l.cnt)+'</small>':'')+'</td><td>'+esc(l.farm||'—')+(hasLot()&&l.lot?'<small>Lot '+esc(l.lot)+'</small>':'')+'</td>'+
+            '<td class="n">'+(+l.pal||0)+'</td><td class="n">'+(+l.ctn||0).toLocaleString()+'</td><td class="n">'+fmtT(l.net)+'</td><td class="n">'+fmtT(l.grs)+'</td></tr>';}).join('')+
+          '</tbody><tfoot><tr><td colspan="6">Total</td><td class="n">'+c._pal+'</td><td class="n">'+c._ctn.toLocaleString()+'</td><td class="n">'+fmtT(c._net)+'</td><td class="n">'+fmtT(c._grs)+'</td></tr></tfoot></table></div></div>'+
+        '<div class="sv2pv-sec"><h3>Quality</h3><div class="sv2pv-q">'+
+          '<div><div class="hd">Client QC reports <span class="sv2pv-chip">'+(QCM.loaded?cqR.length:'…')+'</span></div>'+
+            (!QCM.loaded?'<div class="sv2pv-e">Loading…</div>':cqR.length?cqR.map(function(r){var sk=String(r.score||'').toUpperCase().split(/[\s(]/)[0];
+              return '<div class="sv2pv-qr">'+(r.score?'<span class="sv2-gr"><i style="background:'+(GR_COL[sk]||'var(--text3)')+'"></i>'+esc(r.score)+'</span>':'<span class="sv2-sub" style="display:inline">No score</span>')+
+                '<span class="sp">'+[r.qc_report_number?'Report '+r.qc_report_number:'',r.total_defect!=null?'defect '+Number(r.total_defect).toFixed(1)+' %':'',r.client_decision||''].filter(Boolean).map(esc).join(' · ')+'</span>'+
+                (r.id?'<button type="button" class="sv2pv-lk" data-pv="cqc" data-id="'+esc(r.id)+'">Open →</button>':'')+'</div>';}).join(''):'<div class="sv2pv-e">No client QC report for this container.</div>')+'</div>'+
+          '<div><div class="hd">Export inspections <span class="sv2pv-chip">'+(QCM.loaded?inR.length:'…')+'</span></div>'+
+            (!QCM.loaded?'<div class="sv2pv-e">Loading…</div>':inR.length?inR.map(function(r){var td=r.live_avg_total_defect!=null?r.live_avg_total_defect:r.avg_total_defect,dec=r.decision||r.status;
+              return '<div class="sv2pv-qr"><span class="id">'+esc(r.id)+'</span>'+(dec?'<span class="sv2-pill '+(/reject/i.test(dec)?'amber':/accept|approv|^a$/i.test(dec)?'green':'neutral')+'">'+esc(dec)+'</span>':'')+
+                '<span class="sp">'+[r.date?fmtDate(r.date):'',td!=null?'avg defect '+Number(td).toFixed(1)+' %':''].filter(Boolean).join(' · ')+'</span>'+
+                '<button type="button" class="sv2pv-lk" data-pv="insp" data-id="'+esc(r.id)+'">Open →</button></div>';}).join(''):'<div class="sv2pv-e">No export inspection with this container number.</div>')+'</div>'+
+        '</div></div>'+
+      '</div>'+
+      '<div class="sv2pv-f"><span>'+(pos>=0?(pos+1).toLocaleString()+' of '+ord.length.toLocaleString()+' in the list':'Not in the filtered list')+'</span><span class="sp"></span><span class="sv2pv-hd">↑ ↓ next · Esc closes</span></div>';
+    return x;
+  }
+  function pvPaint(){if(!PV.el||!PV.c)return;var box=PV.el.querySelector('.sv2pv');box.innerHTML=pvHTML(PV.c);var b=box.querySelector('.sv2pv-b');if(b)b.scrollTop=0;}
+  function pvRefresh(){if(PV.el&&PV.c)pvPaint();}
+  function pvOpen(i){
+    var c=DATA[i];if(!c)return;
+    if(!PV.el){PV.from=document.activeElement;
+      PV.el=document.createElement('div');PV.el.className='sv2pv-bg';
+      PV.el.innerHTML='<div class="sv2pv" role="dialog" aria-modal="true" aria-labelledby="sv2pv-t" tabindex="-1"></div>';
+      PV.el.addEventListener('click',pvClick);PV.el.addEventListener('keydown',pvKey);document.body.appendChild(PV.el);}
+    PV.c=c;pvPaint();var cl=PV.el.querySelector('[data-pv="close"]');if(cl)cl.focus();
+  }
+  function pvClose(noFocus){if(!PV.el)return;PV.el.remove();PV.el=null;PV.c=null;var f=PV.from;PV.from=null;
+    if(!noFocus&&f&&f.focus&&document.contains(f))f.focus();}
+  function pvNav(d){var ord=pvOrder(),pos=ord.indexOf(PV.c),n=ord[pos+d];if(pos<0||!n)return;PV.c=n;pvPaint();
+    var f=PV.el.querySelector('[data-pv="nav"][data-d="'+d+'"]');if(f&&!f.disabled)f.focus();else{var cl=PV.el.querySelector('[data-pv="close"]');if(cl)cl.focus();}}
+  function pvCopy(t){var ok=function(){toast('Copied '+t);};
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){toast('Could not copy');});return;}}catch(_e){}
+    toast('Could not copy');}
+  function pvClick(e){
+    if(e.target===PV.el){pvClose();return;}
+    var b=e.target.closest('[data-pv]');if(!b)return;var a=b.getAttribute('data-pv');
+    if(a==='close')pvClose();
+    else if(a==='nav')pvNav(+b.getAttribute('data-d'));
+    else if(a==='copy')pvCopy(PV.c.ref);
+    else if(a==='edit'){var ix=DATA.indexOf(PV.c);pvClose(true);if(ix>=0)openContainer(ix);}
+    else if(a==='cqc'){if(typeof window.openCqcPreviewGlobal==='function')window.openCqcPreviewGlobal(b.getAttribute('data-id'));}
+    else if(a==='insp'){if(typeof window.openInspPreviewGlobal==='function')window.openInspPreviewGlobal(b.getAttribute('data-id'));}
+  }
+  function pvKey(e){
+    if(e.key==='Escape'){e.stopPropagation();pvClose();return;}
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();pvNav(e.key==='ArrowDown'?1:-1);return;}
+    if(e.key==='Tab'){var f=Array.prototype.slice.call(PV.el.querySelectorAll('button:not([disabled])'));if(!f.length)return;
+      var first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   }
 
   /* ---------------------------------------------------------- CSV export (Other crops): the shown shipments, one row per line */
@@ -2266,7 +2385,7 @@ function createInstance(host,O){
       case 'openCreate':openCreate();break;
       case 'ocCsv':if(OC)ocCsv();break;
       case 'ocConfig':if(OC)ocConfig();break;
-      case 'open':openContainer(i);break;
+      case 'open':if(PT)openContainer(i);else pvOpen(i);break;   /* 2026-12-08: Orchards open the popup view first */
       case 'leave':leaveForm();break;
       case 'save':SAVE_NEW=false;submitShip();break;
       case 'saveNew':SAVE_NEW=true;submitShip();break;
@@ -2465,7 +2584,7 @@ function createInstance(host,O){
       document.removeEventListener('mousedown',cfDocDown,true);window.removeEventListener('resize',cfWinMove);window.removeEventListener('scroll',cfWinMove,true);cfClose(false);
       if(PV2){host.removeEventListener('focusin',cbFocus);host.removeEventListener('mousedown',cbMouse);host.removeEventListener('input',cbInput);host.removeEventListener('keydown',cbKey);host.removeEventListener('focusout',cbBlur);host.removeEventListener('change',cbSync);window.removeEventListener('scroll',cbScroll,true);window.removeEventListener('resize',cbScroll);if(CB.pop&&CB.pop.parentNode)CB.pop.parentNode.removeChild(CB.pop);}
       host.removeEventListener('change',onChange);host.removeEventListener('input',onInput);host.removeEventListener('focusout',onBlur);host.removeEventListener('focusin',onFormFocus);
-      clearTimeout(searchT);clearTimeout(toastT);clearTimeout(undoT);closeModal();if(toastEl){toastEl.remove();toastEl=null;}if(undoEl){undoEl.remove();undoEl=null;}
+      clearTimeout(searchT);clearTimeout(toastT);clearTimeout(undoT);closeModal();pvClose(true);if(toastEl){toastEl.remove();toastEl=null;}if(undoEl){undoEl.remove();undoEl=null;}
       if(LISTS&&LISTS.detach){try{LISTS.detach();}catch(_e){}}LISTS=null;
       if(PTS&&PTS.detach){try{PTS.detach();}catch(_e){}}PTS=null;
       host.innerHTML='';if(CUR&&CUR.api===api)CUR=null;
