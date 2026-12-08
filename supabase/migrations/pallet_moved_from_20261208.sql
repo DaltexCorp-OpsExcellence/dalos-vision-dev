@@ -145,3 +145,14 @@ UPDATE public.pallets p SET pallet_number = m.new_no FROM m WHERE p.id = m.id;
 --   SELECT count(*) FROM pallets WHERE pallet_number LIKE inspection_id||'-%';            -- expect 0
 --   SELECT left(inspection_id,2), count(*) FROM pallets WHERE moved_from_inspection_id IS NOT NULL GROUP BY 1;
 --   SELECT pallet_number, moved_from_inspection_id, moved_from_pallet_number FROM pallets WHERE inspection_id='CT-2027-0035' AND moved_from_inspection_id IS NOT NULL;
+
+-- ============================================================================
+-- C) pallet_move_refresh_aggregates_v1 — APPLIED 2026-12-08 (Tarek "apply 1 and 2")
+-- move_pallet_to_inspection now ends with:
+--     PERFORM refresh_inspection_stored_aggregates(v_src);
+--     PERFORM refresh_inspection_stored_aggregates(p_target_inspection_id);
+-- so stored header aggregates (CRM voyages, citrus export, breeder extract,
+-- rejection emails) follow a move. One-off: refresh_inspection_stored_aggregates('CT-2026-0004')
+-- (stored 4.12% → 1.68%, now = live). Verified via rolled-back Dummy move (CT-DUMMY-0011 → 0010).
+-- Note: the refresh leaves an inspection's stored values unchanged when it has no samples left.
+-- ============================================================================
