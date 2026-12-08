@@ -1,5 +1,5 @@
 -- ============================================================================
--- pallet_deletions_v1  —  DRAFT, NOT APPLIED (shared project = PROD change)
+-- pallet_deletions_v1  —  APPLIED 2026-12-08 (Tarek "apply"); verified: backfill CT 29/33 GR 229 MN 8/193 PM 9/16, rolled-back Dummy trigger test OK
 -- Record every whole-pallet removal so Vision can show "Pallets 7, 9, 11
 -- removed (6 samples) · 28 Nov 13:32 · External Packhouse 1".
 -- Additive only: new table + trigger. No existing table/function changed.
