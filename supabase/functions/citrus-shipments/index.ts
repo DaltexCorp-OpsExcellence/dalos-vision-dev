@@ -1,19 +1,29 @@
 // DalOS Vision — Shipments v2 · live read. READ ONLY. Never writes public.shipments.
-// Product: ?product=citrus|grapes|mango|pomegranate|potatoes (default citrus). Optional ?season=<uuid> (v6) scopes to one season.
+// Product: ?product=citrus|grapes|mango|pomegranate|potatoes|other_crops (default citrus). Optional ?season=<uuid> (v6) scopes to one season.
 // Auth: verify_jwt=true + in-code getUser (anon key rejected) + _shipments_v2_can_read(product) as the caller (v5/v6, 2026-10-12). Group: (container_number, loading_date).
 //
-// SOURCE OF TRUTH: this file mirrors the DEPLOYED function (citrus-shipments v6,
-// deployed 2026-10-12 from this file). If you change it, deploy it — and
+// SOURCE OF TRUTH: this file mirrors the DEPLOYED function. If you change it, deploy it — and
 // re-sync here after any dashboard/MCP deploy — so a redeploy from the repo can
 // never silently roll back live behaviour (multi-product + potato fields).
 // 2026-11-17: + .is('deleted_at', null) (soft delete, fix package 04). Deployed as the next version after v14.
+// 2026-11-23 (Vera): + product other_crops (OC DB package oc_01): extra columns crop_code, transport_code,
+//   packing_type_code, pallet_qty are selected for that product only; header crop/vessel and line packing are CODES (the UI shows labels).
+// 2026-11-26 v17 (Tarek, Potatoes + Other crops form v2): additive fields only — header tmode/truck/pasTot
+//   (raw 'Shipment Type' / 'Truck No.' / 'Shipment Pascol'), line ft/pc/pw (raw 'Farm Type' / 'Package Count' / 'Package Weight').
+// 2026-12-03 (Tarek, DB pivot_dest_port_20261203): Potatoes + Other crops keep the SHIPPING port in departure_port and the
+//   DESTINATION in receiving_port. For those two products hdr.port = shipping port (departure_port, else the old receiving_port)
+//   and new hdr.dest = destination; orchards unchanged (hdr.port = receiving_port, hdr.dest null).
+// 2026-12-08 (Tarek, Manage list: old Shipments page columns back): additive only — + arrival_date column;
+//   header arrival = latest arrival_date on the container (old page's Arrival column), line arr = that line's arrival_date.
+//   (Repo copy re-synced to the deployed v21 first: it was behind.)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-const PRODUCTS = ['citrus', 'grapes', 'mango', 'pomegranate', 'potatoes'];
+const PRODUCTS = ['citrus', 'grapes', 'mango', 'pomegranate', 'potatoes', 'other_crops'];
+const PIVOT = ['potatoes', 'other_crops'];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
@@ -23,11 +33,13 @@ const J = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const COLS = [
   'container_number', 'carta', 'loading_date', 'invoice_no', 'booking_no',
-  'vessel', 'shipping_line', 'client', 'subclient', 'receiving_country', 'receiving_port',
+  'vessel', 'shipping_line', 'client', 'subclient', 'receiving_country', 'receiving_port', 'departure_port',
   'pack_house', 'agent', 'shipper', 'etd', 'eta', 'shipping_status',
   'matched_inspection_id', 'variety', 'daltex_class', 'carton_type', 'farm_source', 'size', 'brand',
-  'pallet_count', 'carton_count', 'net_weight', 'gross_weight', 'raw_data',
+  'pallet_count', 'carton_count', 'net_weight', 'gross_weight', 'raw_data', 'arrival_date',
 ].join(',');
+// other_crops only (these columns exist once oc_01 is applied)
+const OC_COLS = COLS + ',crop_code,transport_code,packing_type_code,pallet_qty';
 function num(v: any): number { const n = Number(v); return isNaN(n) ? 0 : n; }
 function toDMY(iso: any): string {
   const s = String(iso ?? '');
@@ -42,7 +54,7 @@ async function fetchAll(product: string, season: string | null) {
   while (true) {
     // .order('id') — stable paging; without it Postgres may skip/duplicate rows across pages
     // 2026-11-17 fixpkg 04: soft-deleted lines (deleted_at set) never appear in the Manage list
-    let q = db.from('shipments_v2').select(COLS).eq('product_id', product).is('deleted_at', null);
+    let q = db.from('shipments_v2').select(product === 'other_crops' ? OC_COLS : COLS).eq('product_id', product).is('deleted_at', null);
     if (season) q = q.eq('season_id', season);
     const { data, error } = await q.order('id').range(from, from + 999);
     if (error) throw new Error(error.message);
@@ -53,7 +65,8 @@ async function fetchAll(product: string, season: string | null) {
   }
   return out;
 }
-function buildContainers(rows: any[]) {
+function buildContainers(rows: any[], product: string) {
+  const pivot = PIVOT.indexOf(product) >= 0;
   const groups = new Map<string, any>();
   for (const r of rows) {
     const rd = r.raw_data || {};
@@ -64,9 +77,13 @@ function buildContainers(rows: any[]) {
         ref: r.container_number ?? '',
         hdr: {
           carta: r.carta ?? null, invoice: r.invoice_no ?? null, po: g(rd, 'PO Number'),
-          vessel: r.vessel ?? null, line: r.shipping_line ?? null, booking: r.booking_no ?? null,
+          vessel: r.vessel ?? r.transport_code ?? null, line: r.shipping_line ?? null, booking: r.booking_no ?? null,
           loaded: r.loading_date ?? null, etd: toDMY(r.etd), eta: toDMY(r.eta),
-          client: r.client ?? null, subclient: r.subclient ?? null, port: r.receiving_port ?? null,
+          arrival: null as string | null,   // 2026-12-08: latest line arrival_date (set below)
+          client: r.client ?? null, subclient: r.subclient ?? null,
+          // 2026-12-03: pivots — port = shipping port, dest = destination; orchards — port = receiving port
+          port: pivot ? (r.departure_port ?? r.receiving_port ?? null) : (r.receiving_port ?? null),
+          dest: pivot && r.departure_port != null ? (r.receiving_port ?? null) : null,
           region: r.receiving_country ?? g(rd, 'Region'), pack: r.pack_house ?? null,
           agent: r.agent ?? null, shipper: r.shipper ?? null, source: g(rd, 'Source Type'),
           status: r.shipping_status ?? null,
@@ -74,17 +91,22 @@ function buildContainers(rows: any[]) {
           // potato header extras (null for orchards)
           station: r.pack_house ?? g(rd, 'Station'), sector: g(rd, 'Sector'), season: g(rd, 'Season'),
           permit: g(rd, 'Permit No'), workOrder: g(rd, 'Work Order'), country2: g(rd, 'Country 2'),
+          // other crops: codes (null for other products)
+          crop: r.crop_code ?? null,
+          // 2026-11-26 form v2 (potatoes + other crops; null elsewhere)
+          tmode: g(rd, 'Shipment Type'), truck: g(rd, 'Truck No.'), pasTot: g(rd, 'Shipment Pascol'),
         },
         lines: [],
       };
       groups.set(key, c);
     }
     if ((r.matched_inspection_id ?? '') !== '') c.hdr.qc = 'Matched';
+    if (r.arrival_date && (!c.hdr.arrival || String(r.arrival_date) > String(c.hdr.arrival))) c.hdr.arrival = r.arrival_date;
     c.lines.push({
       cat: g(rd, 'Category'), v: r.variety ?? null, lot: g(rd, 'Lot #'),
       dc: r.daltex_class ?? null, cc: g(rd, 'Client Class'), ct: r.carton_type ?? null,
       pk: g(rd, 'Packaging Type'), cal: g(rd, 'Caliber'), cnt: g(rd, 'Count/Size'),
-      pal: num(r.pallet_count), ctn: num(r.carton_count), net: num(r.net_weight), grs: num(r.gross_weight),
+      pal: num(r.pallet_qty ?? r.pallet_count), ctn: num(r.carton_count), net: num(r.net_weight), grs: num(r.gross_weight),
       cnw: g(rd, 'Carton Net Weight'), cgw: g(rd, 'Carton Gross Weight'),
       pas: g(rd, 'Pascol Weight') ?? '—', paspct: g(rd, 'Pascol Weight Actual %'),
       packw: g(rd, 'Packing Weight'), pasnet: g(rd, 'Pascol Net Weight'), vr: g(rd, 'Weight Variance'),
@@ -93,6 +115,12 @@ function buildContainers(rows: any[]) {
       size1: g(rd, 'Size 1'), size2: r.size ?? g(rd, 'Size 2'), crop: g(rd, 'Crop Type'),
       jumboN: g(rd, 'Jumbo Count'), sackN: g(rd, 'Sack Count'), op: g(rd, 'Operation Type'),
       cond: g(rd, 'Condition'), brand: r.brand ?? g(rd, 'Brand Name'),
+      // other crops line extras (null for other products)
+      pt: r.packing_type_code ?? null, cartonsN: g(rd, 'Cartons Count'), benzN: g(rd, 'Benz Count'),
+      // 2026-11-26 form v2 (potatoes + other crops; null elsewhere)
+      ft: g(rd, 'Farm Type'), pc: g(rd, 'Package Count'), pw: g(rd, 'Package Weight'),
+      // 2026-12-08
+      arr: r.arrival_date ?? null,
     });
   }
   const containers = [...groups.values()];
@@ -127,12 +155,16 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: canRead, error: permErr } = await asUser.rpc('_shipments_v2_can_read', { p_product: product });
+  // Other crops has its own read gate (default closed; Ash N2): admin, an open row on the Other crops editor list, or an
+  // explicit other_crops permission entry. Legacy rows with no product list do not read Other crops.
+  const { data: canRead, error: permErr } = product === 'other_crops'
+    ? await asUser.rpc('_oc_can_read')
+    : await asUser.rpc('_shipments_v2_can_read', { p_product: product });
   if (permErr) { console.error('citrus-shipments perm check:', permErr.message); return J({ error: 'Internal error' }, 500); }
   if (canRead !== true) return J({ error: 'No access to ' + product + ' shipments' }, 403);
   try {
     const rows = await fetchAll(product, season);
-    const containers = buildContainers(rows);
+    const containers = buildContainers(rows, product);
     return J({ total: containers.length, generated_at: new Date().toISOString(), product, season, containers });
   } catch (err: any) {
     console.error('citrus-shipments error:', err?.message);
