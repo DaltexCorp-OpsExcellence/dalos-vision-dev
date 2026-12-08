@@ -1997,6 +1997,7 @@ function createInstance(host,O){
   function cfClose(re){if(CF.el&&CF.el.parentNode)CF.el.parentNode.removeChild(CF.el);CF.el=null;var had=CF.k;CF.k=null;if(re!==false&&had)renderHead();}
   function cfOpen(k,btn){
     cfClose(false);var d=CD[k];if(!d)return;CF.k=k;renderHead();
+    btn=el('thead').querySelector('.sv2-fb[data-k="'+k+'"]')||btn;   /* renderHead replaced the header: place the popup under the NEW funnel */
     var rowsMode=ST.view==='rows',cur=ST.cf[k]||{},cnt={};
     var base=DATA.filter(function(c){return passSearch(c)&&passFacets(c,null)&&passCF(c,k);});
     var lkO=cfLineKeys(k);
