@@ -2276,6 +2276,7 @@ function createInstance(host,O){
   function pvOrder(){return sortRows(filtered());}
   function dmyIso(s){var m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:(/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))?String(s):'');}
   function pvHTML(c){
+    if(PT)return pvHTML_PT(c);   /* 2026-12-08: Potatoes + Other crops have their own body (no QC, no weighbridge timeline) */
     var h=c.hdr,ord=pvOrder(),pos=ord.indexOf(c),k=normQC(c.ref),today=new Date().toISOString().slice(0,10);
     var cqR=(QCM.cqcR||{})[k]||[],inR=(QCM.inspR||{})[k]||[];
     var vars=uniq(c.lines.map(function(l){return l.v;})),farms=uniq(c.lines.map(function(l){return l.farm;})),lots=uniq(c.lines.map(function(l){return l.lot;}));
@@ -2319,6 +2320,51 @@ function createInstance(host,O){
         '</div></div>'+
       '</div>'+
       '<div class="sv2pv-f"><span>'+(pos>=0?(pos+1).toLocaleString()+' of '+ord.length.toLocaleString()+' in the list':'Not in the filtered list')+'</span><span class="sp"></span><span class="sv2pv-hd">↑ ↓ next · Esc closes</span></div>';
+    return x;
+  }
+  /* Pivots (Potatoes + Other crops) popup body — same frame, Pivots fields; OC values shown by label (…L), varieties via ocVarShow */
+  function pvHTML_PT(c){
+    var h=c.hdr,ord=pvOrder(),pos=ord.indexOf(c),vs=PV2&&h.tmode==='vessel';
+    var L=function(code,lbl){return OC?(lbl||code):code;};
+    var dd=function(lbl,v,m){return '<dt>'+lbl+'</dt><dd'+(m?' class="m"':'')+'>'+(v!=null&&String(v).trim()!==''?esc(v):'—')+'</dd>';};
+    var vname=function(l){return OC?ocVarShow(l.v):l.v;};
+    var vars=uniq(c.lines.map(vname)),farms=uniq(c.lines.map(function(l){return OC?l.farmL:l.farm;})),grades=c._grade||[];
+    var vessel=L(h.vessel,h.vesselL),meta=PV2?(vs?['Vessel shipment',vessel]:['Container',h.truck?'Truck '+h.truck:'']):[vessel,h.carta?'Carta '+h.carta:''];
+    var station=L(h.station,h.stationL),client=L(h.client,h.clientL),port=L(h.port,h.portL);
+    var nf=function(v){return v==null||v===''||v==='—'?'—':isFinite(+v)?fmtT(v):esc(v);};
+    var x='<div class="sv2pv-h"><div class="t"><h2 id="sv2pv-t">'+esc(c.ref||'—')+'<button type="button" class="sv2pv-cp" data-pv="copy" title="Copy shipment number" aria-label="Copy shipment number">⧉</button>'+
+        '<span class="sv2pv-chip">'+esc(OC&&!CROP&&h.cropL?h.cropL:PRODUCT_NAME)+(SEASON_NAME?' · '+esc(SEASON_NAME):'')+'</span></h2>'+
+        '<div class="meta">'+meta.filter(Boolean).map(esc).join(' · ')+'</div></div>'+
+        '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="-1" title="Previous shipment (↑)" aria-label="Previous shipment"'+(pos<=0?' disabled':'')+'>↑</button>'+
+        '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="1" title="Next shipment (↓)" aria-label="Next shipment"'+(pos<0||pos>=ord.length-1?' disabled':'')+'>↓</button>'+
+        '<button type="button" class="sv2pv-ib" data-pv="close" title="Close (Esc)" aria-label="Close">✕</button></div>'+
+      '<div class="sv2pv-a"><button type="button" class="sv2-btn sm" data-pv="edit">'+(RO?'Open shipment':'✎ Edit shipment')+'</button></div>'+
+      '<div class="sv2pv-b">';
+    if(PV2)x+='<div class="sv2pv-k k5"><div><div class="l">Lines</div><div class="v">'+c.lines.length+'</div></div><div><div class="l">Packages</div><div class="v">'+c._ctn.toLocaleString()+'</div></div>'+
+        '<div><div class="l">Std weight</div><div class="v">'+fmtT(c._net)+' <small>t</small></div></div>'+
+        '<div><div class="l">Pascol Wt</div><div class="v">'+(c._pas==null?'—':fmtT(c._pas)+' <small>t</small>')+'</div></div>'+
+        '<div><div class="l">Variance</div><div style="margin-top:6px">'+pv2VarChip(c)+'</div></div></div>';
+    else x+='<div class="sv2pv-k k5" style="grid-template-columns:repeat(4,1fr)"><div><div class="l">Lines</div><div class="v">'+c.lines.length+'</div></div><div><div class="l">Pallets</div><div class="v">'+(Math.round(c._pal*1000)/1000).toLocaleString()+'</div></div>'+
+        '<div><div class="l">'+(OC?'Cartons':'Packs')+'</div><div class="v">'+c._ctn.toLocaleString()+'</div></div><div><div class="l">Std weight</div><div class="v">'+fmtT(c._net)+' <small>t</small></div></div></div>';
+    x+='<div class="sv2pv-sec"><h3>Route</h3><div class="sv2pv-route"><b>'+esc(station||'—')+'</b><span style="color:var(--text3)">→</span><b>'+esc(port||'—')+'</b>'+
+        (h.dest?'<span style="color:var(--text3)">→</span><b>'+esc(h.dest)+'</b>':'')+(h.region?'<span class="sv2pv-chip">'+esc(h.region)+'</span>':'')+
+        '<span class="sv2pv-chip">Loaded '+fmtDate(h.loaded)+'</span></div></div>'+
+      '<div class="sv2pv-c"><div class="sv2pv-sec"><h3>Commercial</h3><dl>'+dd('Client',client)+dd('Country',h.region)+dd('Invoice',h.invoice,1)+dd('Carta',h.carta,1)+'</dl></div>'+
+        '<div class="sv2pv-sec"><h3>Shipment</h3><dl>'+(PV2?dd('Type',vs?'Vessel':'Container'):'')+dd(vs||!PV2?'Vessel':'Transport',vessel)+(PV2&&!vs?dd('Truck',h.truck,1):'')+
+          dd('Shipping port',port)+(h.dest||PV2?dd('Destination port',h.dest):'')+dd('Loaded',h.loaded?fmtDate(h.loaded).replace(/&[^;]+;/g,''):'')+'</dl></div>'+
+        '<div class="sv2pv-sec"><h3>Station</h3><dl>'+dd('Packing station',station)+dd('Sector',h.sector)+dd('Season',h.season)+(h.permit?dd('Permit',h.permit,1):'')+(h.workOrder?dd('Work order',h.workOrder,1):'')+
+          dd('Varieties',vars.join(', '))+dd('Farms',farms.join(', '))+dd('Grades',grades.join(', '))+'</dl></div></div>';
+    if(PV2)x+='<div class="sv2pv-sec"><h3>Lines ('+c.lines.length+')</h3><div class="sv2pv-lw"><table class="sv2pv-ln"><thead><tr><th>#</th><th>Variety</th><th>Farm</th><th>Grade</th><th>Packaging</th><th class="n">Packages</th><th class="n">Pkg wt t</th><th class="n">Std wt t</th><th class="n">Pascol t</th></tr></thead><tbody>'+
+        c.lines.map(function(l,j){return '<tr><td>'+(j+1)+'</td><td>'+esc(vname(l)||'—')+'</td><td>'+esc((OC?l.farmL:l.farm)||'—')+'<small>'+esc([l.ft,l.pivot?'pivot '+l.pivot:''].filter(Boolean).join(' · '))+'</small></td>'+
+          '<td>'+esc(l.grade||'—')+'</td><td>'+esc((OC?l.ptL:l.ct)||'—')+'</td><td class="n">'+(l.ctn?Number(l.ctn).toLocaleString():'—')+'</td><td class="n">'+(l.pw==null||l.pw===''?'—':esc(l.pw))+'</td>'+
+          '<td class="n">'+fmtT(l.net)+'</td><td class="n">'+nf(l.pas)+'</td></tr>';}).join('')+
+        '</tbody><tfoot><tr><td colspan="5">Total</td><td class="n">'+c._ctn.toLocaleString()+'</td><td></td><td class="n">'+fmtT(c._net)+'</td><td class="n">'+(c._pas==null?'—':fmtT(c._pas))+'</td></tr></tfoot></table></div></div>';
+    else x+='<div class="sv2pv-sec"><h3>Lines ('+c.lines.length+')</h3><div class="sv2pv-lw"><table class="sv2pv-ln"><thead><tr><th>#</th><th>Variety</th><th>Pivot / farm</th><th>Grade</th><th>Packaging</th><th class="n">Pallets</th><th class="n">'+(OC?'Cartons':'Jumbo / sack')+'</th><th class="n">Std wt t</th></tr></thead><tbody>'+
+        c.lines.map(function(l,j){return '<tr><td>'+(j+1)+'</td><td>'+esc(vname(l)||'—')+(l.size2?'<small>'+esc(l.size2)+'</small>':'')+'</td><td>'+esc(l.pivot||'—')+'<small>'+esc((OC?l.farmL:l.farm)||'')+'</small></td>'+
+          '<td>'+esc(l.grade||'—')+'</td><td>'+esc((OC?l.ptL:l.ct)||'—')+'</td><td class="n">'+(l.pal==null?'—':esc(l.pal))+'</td>'+
+          '<td class="n">'+(OC?(l.cartonsN==null?'—':esc(l.cartonsN)):esc((l.jumboN||0)+' / '+(l.sackN||0)))+'</td><td class="n">'+fmtT(l.net)+'</td></tr>';}).join('')+
+        '</tbody><tfoot><tr><td colspan="5">Total</td><td class="n">'+(Math.round(c._pal*1000)/1000).toLocaleString()+'</td><td></td><td class="n">'+fmtT(c._net)+'</td></tr></tfoot></table></div></div>';
+    x+='</div><div class="sv2pv-f"><span>'+(pos>=0?(pos+1).toLocaleString()+' of '+ord.length.toLocaleString()+' in the list':'Not in the filtered list')+'</span><span class="sp"></span><span class="sv2pv-hd">↑ ↓ next · Esc closes</span></div>';
     return x;
   }
   function pvPaint(){if(!PV.el||!PV.c)return;var box=PV.el.querySelector('.sv2pv');box.innerHTML=pvHTML(PV.c);var b=box.querySelector('.sv2pv-b');if(b)b.scrollTop=0;}
@@ -2385,7 +2431,7 @@ function createInstance(host,O){
       case 'openCreate':openCreate();break;
       case 'ocCsv':if(OC)ocCsv();break;
       case 'ocConfig':if(OC)ocConfig();break;
-      case 'open':if(PT)openContainer(i);else pvOpen(i);break;   /* 2026-12-08: Orchards open the popup view first */
+      case 'open':pvOpen(i);break;   /* 2026-12-08: every product opens the popup view first; Edit in it opens the form */
       case 'leave':leaveForm();break;
       case 'save':SAVE_NEW=false;submitShip();break;
       case 'saveNew':SAVE_NEW=true;submitShip();break;
