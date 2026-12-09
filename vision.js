@@ -3,6 +3,14 @@
    index.html loads it as vision.js?v=<hash>. After ANY change to this file run  python3 tools/stamp-assets.py
    (staging's deploy also runs it). This file must be byte-identical on staging and prod. */
 var useState = React.useState;
+/* Container numbers: inspectors often type the ISO check digit after a dash ("MNBU 422721-2").
+   Shipments stores "MNBU 4227212", so the dashed form never linked. Normalise to "ABCD 1234567"
+   when the value is a standard 4-letter + 7-digit container number; otherwise only trim/upper/collapse spaces. */
+function normContainerNo(v){
+  var s=String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');
+  var m=s.replace(/[\s\-\u2010-\u2015.\/]/g,'').match(/^([A-Z]{4})(\d{7})$/);
+  return m?m[1]+' '+m[2]:s;
+}
 var ce = React.createElement;
 /* Rejection flow (rejection.js): ON only when index.html sets REJECT_FLOW_ENABLED (staging). */
 function vrOn(){return !!(window.VisionReject&&window.VisionReject.on());}
@@ -1634,11 +1642,11 @@ function InspectionForm(props){
   function updatePalletContainer(pIdx,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){return i!==pIdx?p:Object.assign({},p,{palletContainer:val});});});}
   function updatePalletField(pIdx,field,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;var u={};u[field]=val;return Object.assign({},p,u);});});}
   function handleGrapesPalletSet(pIdx,pallet){
-    var val=(pallet.palletContainer||'').trim().toUpperCase();
+    var val=normContainerNo(pallet.palletContainer);
     if(!val) return;
-    if(container&&val===container.toUpperCase()) return; /* matches header — no action */
+    if(container&&val===normContainerNo(container)) return; /* matches header — no action */
     var existingMatch=allBatches.filter(function(b){
-      return (b.crop||b.cropId||'')===cropId&&b.id!==grpSessionId&&(b.container||'').toUpperCase()===val;
+      return (b.crop||b.cropId||'')===cropId&&b.id!==grpSessionId&&normContainerNo(b.container)===val;
     });
     if(existingMatch.length>0){
       setGrpPopup({pIdx:pIdx,palletId:pallet.palletId,containerVal:val,scenario:'existing',targetSession:existingMatch[0]});
@@ -1754,7 +1762,7 @@ function InspectionForm(props){
   function createSessionAndMovePallet(pIdx){
     var pallet=pallets[pIdx];
     if(!pallet){console.warn('[DalOS] createSessionAndMovePallet — no pallet at pIdx',pIdx);return;}
-    var containerVal=(pallet.palletContainer||'').trim().toUpperCase();
+    var containerVal=normContainerNo(pallet.palletContainer);
     if(!containerVal){window.alert('Please enter a container number for this pallet first.');return;}
     /* Guard: parent inspection must be saved (have a real DB id), and the pallet must have a UUID */
     if(!props.batch||!props.batch.id){
@@ -4856,7 +4864,7 @@ function FGView(props){
 
   function getContainer(b){return containerOverrides[b.id]!==undefined?containerOverrides[b.id]:b.container;}
   function saveContainer(batchId,val){
-    var cleaned=(val||'').trim().toUpperCase();
+    var cleaned=normContainerNo(val);
     /* Optimistic local update immediately */
     var n=Object.assign({},containerOverrides);
     n[batchId]=cleaned;
@@ -17780,7 +17788,7 @@ function App(){
       /* On edit, do not force submitted_at (RPC never touches it) */
       delete header.submitted_at;
     }
-    if(newBatch.container) header.container_number=newBatch.container;
+    if(newBatch.container) header.container_number=normContainerNo(newBatch.container);
     if(newBatch.wax) header.wax=newBatch.wax;
     if(newBatch.packing) header.packing=newBatch.packing;
     if(newBatch.labelling) header.labelling=newBatch.labelling;
@@ -17851,7 +17859,7 @@ function App(){
          edit RPCs match by id (stable numbering, never delete) instead of by the
          drifting pallet_number. New pallets have a numeric temp palletId -> omit. */
       if(p.palletId&&typeof p.palletId==='string') pr.pallet_id=p.palletId;
-      if(p.palletContainer) pr.container_number=p.palletContainer;
+      if(p.palletContainer) pr.container_number=normContainerNo(p.palletContainer);
       if(p.palletTraceCodes&&p.palletTraceCodes.length) pr.trace_codes=p.palletTraceCodes;
       if(p.actualTraceCode) pr.actual_trace_code=p.actualTraceCode;
       if(p.palletCartonCompany) pr.carton_company=p.palletCartonCompany;
@@ -18222,7 +18230,7 @@ function App(){
       season_id: ctx.seasonId||null
     };
     /* Optional fields */
-    if(newBatch.container) inspectionRow.container_number=newBatch.container;
+    if(newBatch.container) inspectionRow.container_number=normContainerNo(newBatch.container);
     if(newBatch.wax) inspectionRow.wax=newBatch.wax;
     if(newBatch.packing) inspectionRow.packing=newBatch.packing;
     if(newBatch.labelling) inspectionRow.labelling=newBatch.labelling;
@@ -18326,7 +18334,7 @@ function App(){
             var palletPfx=(newBatch.palletPrefix)||'';
             var rawLabel=p.palletLabel&&p.palletLabel.trim()?p.palletLabel.trim():String(p.palletNo);
             var palletUpdate={pallet_number:((isGrapesEdit||(newBatch&&(newBatch.crop||'').toLowerCase()==='mango'))&&palletPfx&&!rawLabel.startsWith(palletPfx))?palletPfx+rawLabel:rawLabel};
-            if(p.palletContainer) palletUpdate.container_number=p.palletContainer;
+            if(p.palletContainer) palletUpdate.container_number=normContainerNo(p.palletContainer);
             palletUpdate.trace_codes=p.palletTraceCodes||[];
             if(p.actualTraceCode!==undefined) palletUpdate.actual_trace_code=p.actualTraceCode||null;
             palletUpdate.carton_company=p.palletCartonCompany||null;
@@ -18458,7 +18466,7 @@ function App(){
               }
               var pr2={inspection_id:realId,pallet_number:palletNumE,actual_trace_code:p.actualTraceCode||null};
               if((isCropGrapesEdit||(newBatch&&(newBatch.crop||'').toLowerCase()==='mango'))&&p.palletTraceCodes&&p.palletTraceCodes.length) pr2.trace_codes=p.palletTraceCodes;
-              if((isCropGrapesEdit||(newBatch&&(newBatch.crop||'').toLowerCase()==='mango'))&&p.palletContainer) pr2.container_number=p.palletContainer;
+              if((isCropGrapesEdit||(newBatch&&(newBatch.crop||'').toLowerCase()==='mango'))&&p.palletContainer) pr2.container_number=normContainerNo(p.palletContainer);
               if(p.palletCartonCompany) pr2.carton_company=p.palletCartonCompany;
               newPalletObjs.push({pallet:p,row:pr2});
             }
@@ -18659,7 +18667,7 @@ function App(){
       var palletRows=palletsData.map(function(p){
         var palletPrefix=(newBatch.palletPrefix)||'';
         var _useLabelPN=(isCropGrapes||(newBatch.crop||'').toLowerCase()==='mango'); var row={inspection_id:realId, pallet_number:_useLabelPN?(p.palletLabel&&p.palletLabel.trim()?(palletPrefix&&!p.palletLabel.trim().startsWith(palletPrefix)?palletPrefix+p.palletLabel.trim():p.palletLabel.trim()):String(p.palletNo)):String(p.palletNo), actual_trace_code:p.actualTraceCode||null};
-        if((isCropGrapes||(newBatch.crop||'').toLowerCase()==='mango')&&p.palletContainer) row.container_number=p.palletContainer;
+        if((isCropGrapes||(newBatch.crop||'').toLowerCase()==='mango')&&p.palletContainer) row.container_number=normContainerNo(p.palletContainer);
         if((isCropGrapes||(newBatch.crop||'').toLowerCase()==='mango')&&p.palletTraceCodes&&p.palletTraceCodes.length) row.trace_codes=p.palletTraceCodes;
         if(p.palletCartonCompany) row.carton_company=p.palletCartonCompany;
         return row;
