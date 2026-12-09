@@ -151,6 +151,8 @@ var CSS=[
 '.sv2-st{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--text3)}',
 '.sv2-st::before{content:"";width:20px;height:2px;background:var(--accent)}',
 '.sv2-st small{font-size:12px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--text2)}',
+'.sv2-lkchg{border:0;background:none;padding:0 2px;font:inherit;font-weight:600;color:var(--accent,#2f6b4f);cursor:pointer;text-decoration:underline;text-underline-offset:2px}.sv2-lkchg:hover{opacity:.8}',
+'.sv2-modal .sv2-rvg{display:grid;grid-template-columns:1fr 150px;gap:10px;margin-top:12px}.sv2-modal .sv2-rvg label{display:block;font-size:12px;color:var(--text2)}.sv2-modal .sv2-rvg input{width:100%;margin-top:4px;padding:8px 10px;font:14px var(--font-mono,monospace);border:1px solid var(--border2,#c9c3b4);border-radius:8px;background:var(--card,#fff);color:var(--text,#1a1a17);box-sizing:border-box}',
 '.sv2-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}',
 '.sv2-f label{display:block;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:3px}',
 '.sv2-f .req,.sv2 .req{color:var(--red)}',
@@ -674,7 +676,7 @@ function createInstance(host,O){
   '</div>';
 
   function orHeaderHTML(){return ''+
-     '<div class="sv2-st">Logistics <small id="sv2-lockhint" hidden>· container + date locked while editing</small></div>'+
+     '<div class="sv2-st">Logistics <small id="sv2-lockhint" hidden>· container + date locked while editing <button type="button" class="sv2-lkchg" data-act="renameVoy" id="sv2-lkchg">Change…</button></small></div>'+
      '<div class="sv2-grid">'+
       fld(INTAKE?'Actual loading date':'Loading Date','ldate','date',{req:1,chg:'ldate',cls:'sv2-fdate'})+
       (INTAKE?fld('Planned loading date','plandate','date',{cls:'sv2-fdate'}):'')+
@@ -712,7 +714,7 @@ function createInstance(host,O){
   function ar(en,arb){return '<span class="sv2-lab2"><span>'+en+'</span><bdi class="sv2-ar" dir="rtl" lang="ar">'+arb+'</bdi></span>';}
   function sel(label,id){return '<div class="sv2-f"><label for="sv2-'+id+'">'+label+'</label><select class="sv2-in" id="sv2-'+id+'" dir="auto"></select></div>';}
   function ptHeaderHTML(){return ''+
-     '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· container + date locked while editing</small></div>'+
+     '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· container + date locked while editing <button type="button" class="sv2-lkchg" data-act="renameVoy" id="sv2-lkchg">Change…</button></small></div>'+
      '<div class="sv2-grid">'+
       fld(ar('Loading Date','التاريخ'),'ldate','date',{req:1,chg:'ldate'})+sel(ar('Packing Station','محطه التعبئه'),'station')+
       sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason')+
@@ -734,7 +736,7 @@ function createInstance(host,O){
   function selO(label,id,o){o=o||{};return '<div class="sv2-f'+(o.cls?' '+o.cls:'')+'"><label for="sv2-'+id+'">'+label+(o.req?' <span class="req">*</span>':'')+'</label>'+
     '<select class="sv2-in" id="sv2-'+id+'" dir="auto"'+(o.req?' data-req="1"':'')+'></select></div>';}
   function ocHeaderHTML(){return ''+
-     '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· container + date locked while editing</small></div>'+
+     '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· container + date locked while editing <button type="button" class="sv2-lkchg" data-act="renameVoy" id="sv2-lkchg">Change…</button></small></div>'+
      '<div class="sv2-grid sv2-ocg">'+
       selO(ar('Crop','المحصول'),'crop',{req:1,cls:'oc-full oc-o1'})+
       fld(ar('Loading Date','التاريخ'),'ldate','date',{req:1,chg:'ldate',cls:'oc-o2'})+selO(ar('Packing Station','محطه التعبئه'),'station',{cls:'oc-full oc-o4'})+
@@ -758,7 +760,7 @@ function createInstance(host,O){
     var V=OC?selO(ar('Vessel Name','اسم المركب')+' <span class="req">*</span>','vessel',{cls:'oc-full'})
             :fld(ar('Vessel Name','اسم المركب')+' <span class="req">*</span>','vessel');
     return ''+
-     '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· shipment reference + date locked while editing</small></div>'+
+     '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· shipment reference + date locked while editing <button type="button" class="sv2-lkchg" data-act="renameVoy" id="sv2-lkchg">Change…</button></small></div>'+
      '<div class="sv2-grid'+(OC?' sv2-ocg':'')+'">'+
       (OC?selO(ar('Crop','المحصول'),'crop',{req:1,cls:'oc-full'}):'')+
       fld(ar('Loading Date','التاريخ'),'ldate','date',{req:1,chg:'ldate'})+
@@ -1502,7 +1504,7 @@ function createInstance(host,O){
   function setDep(on,v){var cb=el('depdiff'),d=el('depdate');if(!cb)return;cb.checked=!!on;if(d){d.value=on&&v?v:'';d.classList.remove('invalid');}syncDep();}
   function syncCtxStatus(){var st=val('status');var p=el('ctxstatus');if(p){p.className='sv2-pill '+statusClass(st);p.textContent=st||'Status not set';}}
   function validateField(id){var e=el(id);if(!e)return true;var ok=!!String(e.value||'').trim();e.classList.toggle('invalid',!ok);return ok;}
-  function setVoyageLock(on){['container','ldate'].forEach(function(id){var e=el(id);if(e){e.readOnly=on;}});var h=el('lockhint');if(h)h.hidden=!on;}
+  function setVoyageLock(on){['container','ldate'].forEach(function(id){var e=el(id);if(e){e.readOnly=on;}});var h=el('lockhint');if(h)h.hidden=!on;var c=el('lkchg');if(c)c.hidden=!!RO||(OC&&!OC_WRITES);}
   var HDR_IDS=PT?['container','carta','ldate','vessel','ccount','client','country','country2','port','invoice','permit','workorder']:['container','carta','ldate','vessel','line','booking','invoice','po','etd','eta','arrival','depport','country','port','agent','shipper'];
   if(INTAKE)HDR_IDS=HDR_IDS.concat(['plandate','tcartons','hpascol']);
   if(regionOn())HDR_IDS=HDR_IDS.concat(['sregion']);
@@ -1755,6 +1757,56 @@ function createInstance(host,O){
       formSeq++;setDirty(false);LOADED_IDS=[];ROW_VERSION='';MODE='list';EDIT={container:null,loaded:null,deletedIds:[]};syncDelBtn();
       showView('list');loadList();
     },function(e){DELETING=false;if(dead)return;if(er)er.textContent=friendlyErr(e);if(go){go.textContent='Delete shipment';go.disabled=false;}});
+  }
+
+  /* ---------------------------------------------------------- change container no. / loading date (edit mode) */
+  /* 2026-12-09 (Tarek): both are the shipment's key, so they stay locked in the form; this dialog renames the whole
+     voyage through rename_shipment_v2_voyage (all lines + CRM claims/grades/redirects + pending list suggestions, audited).
+     Server refuses a stale page (PT409), a container+date already used by any product (23505) and "no change". */
+  var RENAMING=false;
+  function askRename(){
+    if(RO||MODE!=='edit'||!EDIT.container||!LOADED_IDS.length||RENAMING)return;
+    if(OC&&!OC_WRITES)return;
+    closeModal();
+    var cn=EDIT.container,ld=EDIT.loaded,n=LOADED_IDS.length,lbl=PT?'Shipment reference':'Container No.';
+    modalEl=document.createElement('div');modalEl.className='sv2-modal';
+    modalEl.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-labelledby="sv2-mt"><h3 id="sv2-mt">Change '+esc(lbl)+' / Loading Date</h3>'+
+      '<div>Now: <b>'+esc(cn)+'</b> loaded <b>'+esc(fmtDate(ld))+'</b> · '+esc(PRODUCT_NAME)+'. All <b>'+n+'</b> line'+(n===1?'':'s')+' move to the new values; CRM claims, grades and redirects on this shipment follow.'+
+      (DIRTY?' Your unsaved changes on this form are discarded.':'')+'</div>'+
+      '<div class="sv2-rvg"><label>New '+esc(lbl)+'<input data-m="cn" autocomplete="off" spellcheck="false"></label><label>New Loading Date<input type="date" data-m="ld"></label></div>'+
+      '<div class="sv2-delerr" role="alert" style="color:var(--red);margin-top:8px;white-space:pre-line"></div>'+
+      '<div class="row"><button type="button" class="sv2-btn sec" data-m="no">Cancel</button><button type="button" class="sv2-btn" data-m="ok" disabled>Change</button></div></div>';
+    var ic=modalEl.querySelector('[data-m="cn"]'),il=modalEl.querySelector('[data-m="ld"]'),go=modalEl.querySelector('[data-m="ok"]');
+    ic.value=cn;il.value=ld||'';
+    var changed=function(){return !!normCn(ic.value)&&!!il.value&&(normCn(ic.value)!==normCn(cn)||il.value!==ld);};
+    var sync=function(){go.disabled=!changed()||RENAMING;};
+    ic.addEventListener('input',sync);il.addEventListener('input',sync);il.addEventListener('change',sync);
+    modalEl.addEventListener('click',function(e){
+      var b=e.target.closest('[data-m]');if(RENAMING)return;
+      if(e.target===modalEl||(b&&b.getAttribute('data-m')==='no')){closeModal();return;}
+      if(b&&b.getAttribute('data-m')==='ok'&&changed())doRename(cn,ld,ic.value,il.value);
+    });
+    modalEl.addEventListener('keydown',function(e){if(e.key==='Escape'&&!RENAMING)closeModal();if(e.key==='Enter'&&(e.target===ic||e.target===il)&&changed()&&!RENAMING)doRename(cn,ld,ic.value,il.value);});
+    document.body.appendChild(modalEl);ic.focus();ic.select();
+  }
+  function doRename(cn,ld,ncn,nld){
+    RENAMING=true;
+    var go=modalEl&&modalEl.querySelector('[data-m="ok"]'),er=modalEl&&modalEl.querySelector('.sv2-delerr');
+    if(go){go.disabled=true;go.textContent='Changing…';}if(er)er.textContent='';
+    Promise.resolve(sb.rpc('rename_shipment_v2_voyage',{p_product:PRODUCT,p_container:cn,p_loaded:ld,p_new_container:ncn,p_new_loaded:nld,p_row_version:ROW_VERSION||null})).then(function(res){
+      RENAMING=false;if(dead)return;
+      if(res.error||!res.data||res.data.ok!==true){
+        var m=res.error?friendlyErr(res.error):'Nothing was changed. Try again.';
+        if(res.error&&res.error.code==='PGRST202')m='This needs a database update that isn’t applied yet. Nothing was changed.';
+        if(isStaleErr(res.error))m+='\nClose this, reload the shipment and try again.';
+        if(er)er.textContent=m;if(go){go.textContent='Change';go.disabled=false;}return;
+      }
+      var d=res.data,crm=(d.crm_claims||0)+(d.crm_gradings||0)+(d.crm_redirections||0);
+      closeModal();
+      toast('Changed to '+d.container_number+' · '+fmtDate(d.loading_date)+' ('+d.lines+' line'+(d.lines===1?'':'s')+(crm?', '+crm+' CRM record'+(crm===1?'':'s'):'')+')');
+      setDirty(false);EDIT={container:d.container_number,loaded:d.loading_date,deletedIds:[]};
+      loadForEdit(d.container_number,d.loading_date);loadList();
+    },function(e){RENAMING=false;if(dead)return;if(er)er.textContent=friendlyErr(e);if(go){go.textContent='Change';go.disabled=false;}});
   }
 
   /* ---------------------------------------------------------- edit load */
@@ -2437,6 +2489,7 @@ function createInstance(host,O){
       case 'saveNew':SAVE_NEW=true;submitShip();break;
       case 'goProblem':goProblem();break;
       case 'delShip':if(!RO)askDelete();break;
+      case 'renameVoy':if(!RO)askRename();break;
       case 'retry':if(EDIT.container)loadForEdit(EDIT.container,EDIT.loaded);break;
       case 'refsRetry':retryLists();break;
       case 'reload':if(EDIT.container){if(DIRTY&&!window.confirm('Reload the latest version? Your changes on this form will be lost.'))break;setDirty(false);loadForEdit(EDIT.container,EDIT.loaded);}break;
