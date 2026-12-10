@@ -7620,7 +7620,7 @@ var DH_CSS=[
 var LINE_OF_PRODUCT={potatoes:'pivots'};
 var LANDING_LINES=[
   {id:'orchards',name:'Orchards',ar:'البساتين'},
-  {id:'pivots',name:'Pivots',ar:'البيفوت'}
+  {id:'pivots',name:'Field crops',ar:'المحاصيل الحقلية'}
 ];
 function landingLineOf(cropId){return LINE_OF_PRODUCT[cropId]||'orchards';}
 function Landing(props){
@@ -7737,14 +7737,14 @@ function Landing(props){
       cur===1&&lastPath&&ce('button',{type:'button',className:'lg-resume lg-panel',onClick:function(){openListing(lastPath.ph.id,lastPath.crop.id);}},
         ce('span',{className:'lg-rk'},'Continue where you left off'),
         ce('span',{className:'lg-rp'},
-          (lastPath.line==='pivots'?'Pivots':'Orchards'),ce('i',null,'›'),lastPath.ph.name,ce('i',null,'›'),
+          (lastPath.line==='pivots'?'Field crops':'Orchards'),ce('i',null,'›'),lastPath.ph.name,ce('i',null,'›'),
           ce('b',{style:{color:lastPath.crop.color||'var(--accent)'}},lastPath.crop.name)
         ),
         ce('span',{className:'lg-rgo'},'Open listing →')
       ),
       ce('div',{style:{fontFamily:'var(--font-display)',fontSize:20,color:'var(--text)'}},'Start new inspection'),
       ce('ol',{className:'lg-stp','aria-label':'Progress'},
-        ['Line','Packhouse','Product'].map(function(label,i){
+        ['Department','Packhouse','Product'].map(function(label,i){
           var n=i+1,state=n<cur?'done':n===cur?'cur':'todo';
           var val=n===1&&lineObj?lineObj.name:n===2&&stepPh?stepPh.name:'';
           var inner=[ce('span',{key:'n',className:'lg-sn'},state==='done'?'✓':n),
@@ -7756,7 +7756,7 @@ function Landing(props){
               :ce('span',null,inner));
         })
       ),
-      cur>1&&ce('button',{type:'button',className:'lg-back',onClick:function(){if(cur===2){setLineId(null);setPhId(null);}else setPhId(null);}},'← Back to '+(cur===2?'line':'packhouses')),
+      cur>1&&ce('button',{type:'button',className:'lg-back',onClick:function(){if(cur===2){setLineId(null);setPhId(null);}else setPhId(null);}},'← Back to '+(cur===2?'department':'packhouses')),
 
       /* step 1 — line */
       cur===1&&ce('div',{className:'lg-g2 lg-fade'},
@@ -14590,7 +14590,7 @@ function CqcPreviewModal(props){
 /* Other crops (Vera 2026-11-23): flag-gated Shipments product. ON only when index.html sets SV2_OTHER_CROPS_ENABLED=true AND this is
    the staging host (VISION_IS_DEV); the prod address resolves OFF. Same check as shipments_v2.js.
    The products row is inactive (active=false) until a separate yes, so config.products never lists it: it is added here. */
-var OC_PRODUCT={id:'other_crops',name:'(Pivot) Other Crops',color:'#2e7d46',active:true};
+var OC_PRODUCT={id:'other_crops',name:'Other Crops',color:'#2e7d46',active:true};
 /* 2026-11-27 (Tarek): Shipments shows Other crops as one entry per crop (Configurations > Crop list, ref_options
    other_crops/crop, active). Entry id 'oc:<CROP_CODE>'; the data stays product other_crops and the Manage list is
    filtered to that crop (shipments_v2.js opts.cropCode, crop set + locked on new shipments). Green accent. */
@@ -14653,7 +14653,7 @@ function shipLandingOn(){return window.SV2_SHIP_LANDING_ENABLED===true||window.V
 var SV2L_ORDER=['citrus','grapes','pomegranate','mango','berries','potatoes','other_crops'];
 var SV2L_LINES=[
   {id:'orchards',en:'Orchards',ar:'بساتين',icon:'<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="15" r="10" fill="currentColor" opacity=".18"/><circle cx="14" cy="17" r="6" fill="currentColor" opacity=".35"/><circle cx="25" cy="13" r="6" fill="currentColor" opacity=".35"/><rect x="18.5" y="22" width="3" height="12" rx="1.5" fill="currentColor"/><path d="M8 34h24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'},
-  {id:'pivots',en:'Pivots',ar:'ري محوري',icon:'<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="15" fill="currentColor" opacity=".16"/><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/><path d="M20 20L31 11" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="currentColor"/></svg>'}];
+  {id:'pivots',en:'Field crops',ar:'المحاصيل الحقلية',icon:'<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="15" fill="currentColor" opacity=".16"/><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/><path d="M20 20L31 11" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="currentColor"/></svg>'}];
 var SV2L_AR={citrus:'موالح',grapes:'عنب',pomegranate:'رمان',mango:'مانجو',berries:'توت',potatoes:'بطاطس',other_crops:'محاصيل أخرى',olives:'زيتون'};
 /* products whose records page is Manage (same list as ShipmentsMgmt.manageProduct); only these have the overview read */
 function sv2lHasOverview(id){return ['citrus','grapes','mango','pomegranate','potatoes'].indexOf(id)>=0||((id==='other_crops'||isOcCrop(id))&&otherCropsOn());}
@@ -15007,7 +15007,7 @@ function ShipLanding(props){
   var lineObj=SV2L_LINES.find(function(L){return L.id===line;});
   /* same step tabs as the Export Inspection start page (index.html .lg-* styles): Line › Product */
   var stepTabs=ce('ol',{className:'lg-stp sv2l-stp','aria-label':'Progress'},
-    [{n:1,l:'Line',st:line?'done':'cur',v:lineObj?lineObj.en+' · '+lineObj.ar:''},{n:2,l:'Product',st:line?'cur':'todo',v:''}].map(function(t){
+    [{n:1,l:'Department',st:line?'done':'cur',v:lineObj?lineObj.en+' · '+lineObj.ar:''},{n:2,l:'Product',st:line?'cur':'todo',v:''}].map(function(t){
       var inner=[ce('span',{key:'n',className:'lg-sn'},t.st==='done'?'✓':t.n),
         ce('span',{key:'l',className:'lg-sl'},t.l,t.st==='done'&&t.v?ce('small',null,t.v):null),
         t.st==='done'?ce('span',{key:'c',className:'lg-chg'},'Change'):null];
@@ -15017,7 +15017,7 @@ function ShipLanding(props){
     /* step 1: line cards, centred and stacked, styled like the Export Inspection line step */
     return ce('div',{className:'sv2l',ref:rootRef},
       ce('div',{className:'sv2l-pick'},
-        ce('div',{className:'sv2l-pickhd'},ce('h1',null,'Shipments'),ce('p',null,'Pick a line of business'+(seasonName?' · Season '+seasonName:''))),
+        ce('div',{className:'sv2l-pickhd'},ce('h1',null,'Shipments'),ce('p',null,'Pick a department'+(seasonName?' · Season '+seasonName:''))),
         stepTabs,
         ce('div',{className:'sv2l-lines'+(going?' going':'')},SV2L_LINES.map(function(L,i){
           var ps=allProds.filter(function(p){return lineOfProd(p.id)===L.id;});if(!ps.length)return null;
@@ -16564,7 +16564,7 @@ function VisionCrumb(props){
     ce('span',{className:'vcr-s vcr-pr vcr-fix'},ce('span',{className:'vcr-dot',style:{background:crop.color}}),crop.name));
   function back(seed){if(visionCrumbGuard&&!visionCrumbGuard())return;if(visionCrumbCtx.nav)visionCrumbCtx.nav(seed);}
   return ce('nav',{className:'vcr'+(props.className?' '+props.className:''),'aria-label':'Location'},
-    glass&&ce('button',{type:'button',className:'vcr-s vcr-line',title:'Change line',onClick:function(){back(null);}},lnName),
+    glass&&ce('button',{type:'button',className:'vcr-s vcr-line',title:'Change department',onClick:function(){back(null);}},lnName),
     glass&&ce('i',{className:'vcr-line','aria-hidden':'true'},'›'),
     locked?ce('span',{className:'vcr-s vcr-ph vcr-fix',style:{color:ph.color}},ph.name)
       :ce('button',{type:'button',className:'vcr-s vcr-ph',title:'Change packhouse',style:{color:ph.color},onClick:function(){back(glass?{line:ln}:null);}},ph.name),

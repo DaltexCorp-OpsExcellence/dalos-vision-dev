@@ -24,7 +24,7 @@ var LIST_LABELS={brand:'Brands',packing_type:'Packing types',count_size:'Counts/
   receiving_port:'Destination ports',shipper:'Shippers',sales_region:'Regions (sales)',
   /* Potatoes + Other crops (ref_options, shared keys of potato-lists A; 'brand' above is shared): queue labels only */
   sector:'Sectors',crop_season:'Crop seasons',pivot:'Pivots',grade:'Grades',size:'Sizes (Size 2)',crop_type:'Crop types',
-  bag_colour:'Jumbo / sack colours',operation:'Operations',condition:'Conditions',farm:'Farms (Pivots)'};
+  bag_colour:'Jumbo / sack colours',operation:'Operations',condition:'Conditions',farm:'Farms (Field crops)'};
 var FARM_KEYS={raw_source:1};   /* list comes from public.farms, not shipment_list_values */
 var QUEUE_KEYS={brand:1,packing_type:1,count_size:1,caliber:1,source_type:1,raw_source:1,departure_port:1,agent:1,shipping_line:1,client_class:1,shipping_status:1,receiving_port:1,shipper:1};
 /* intake field -> list. hdr = header input id (without sv2-), k = line data-k */
