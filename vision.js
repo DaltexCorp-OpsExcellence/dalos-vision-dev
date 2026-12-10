@@ -11,7 +11,7 @@ function vrOn(){return !!(window.VisionReject&&window.VisionReject.on());}
    so orchards code paths below are unchanged. */
 function PIVOTS(crop){return ((crop||'')+'').toLowerCase()==='potatoes'?(window.Pivots||null):null;}
 function PivotsMissing(props){return ce('div',{className:'card',style:{margin:24,padding:20}},
-  ce('div',{style:{fontWeight:600,marginBottom:6}},'The Pivots module didn\u2019t load'),
+  ce('div',{style:{fontWeight:600,marginBottom:6}},'The Field crops module didn\u2019t load'),
   ce('div',{style:{fontSize:13,color:'var(--text2)',marginBottom:12}},'Refresh the page to try again. Orchards products are not affected.'),
   ce('button',{className:'btn btn-secondary',onClick:props.onClose},'Back'));}
 /* CRM fully removed from Vision (2026-08-20) — it lives in the standalone DalOS Commercial
@@ -17986,7 +17986,7 @@ function App(){
       /* ── POTATOES (Pivots) → pivots.js. Never falls through to the orchards paths below. */
       if((newBatch.crop||'').toLowerCase()==='potatoes'){
         var _pv=PIVOTS('potatoes');
-        if(!_pv||!_pv.save){if(onDone){onDone('RETRY:The Pivots module didn\u2019t load \u2014 refresh the page and tap Save again. Nothing was saved; your form is kept.');onDone=null;}return;}
+        if(!_pv||!_pv.save){if(onDone){onDone('RETRY:The Field crops module didn\u2019t load \u2014 refresh the page and tap Save again. Nothing was saved; your form is kept.');onDone=null;}return;}
         var _cb=onDone; onDone=null;
         try{return _pv.save(newBatch,{isEditMode:isEditMode,userId:userId,seasonId:seasonId,onDone:_cb,
           buildMangoSavePayload:buildMangoSavePayload,mangoServerErrMsg:mangoServerErrMsg,refreshBatchesById:refreshBatchesById});}
