@@ -8474,8 +8474,10 @@ function SectionEditor(props){
             ),
             ce('td',{style:{padding:'4px',textAlign:'center'}},
               ce('input',{className:'form-input',type:'number',
-                key:'thresh-'+d.key+'-'+(thresh[d.key]!==undefined?thresh[d.key]:d.thresh||0),
-                defaultValue:thresh[d.key]!==undefined?thresh[d.key]:d.thresh||0,
+                /* Show the EFFECTIVE threshold — same rule as the inspection form: DB value when >0, else the built-in default */
+                key:'thresh-'+d.key+'-'+(Number(d.thresh)>0?Number(d.thresh):(thresh[d.key]!==undefined?thresh[d.key]:0)),
+                defaultValue:Number(d.thresh)>0?Number(d.thresh):(thresh[d.key]!==undefined?thresh[d.key]:0),
+                title:Number(d.thresh)>0?'Saved threshold':'Not set — using built-in default (enter a value to override)',
                 onBlur:function(k){return function(e){saveThresh(k,e.target.value);};}(d.key),
                 style:{fontSize:11,padding:'2px 6px',width:60,textAlign:'center'}})
             ),
@@ -9579,16 +9581,14 @@ function AdminCenter(props){
           });
         }
         function saveThresh(key,val){
-          setConfig(function(prev){
-            var n=Object.assign({},prev);
-            n.defectThresholds=Object.assign({},n.defectThresholds);
-            n.defectThresholds[selProd]=Object.assign({},n.defectThresholds[selProd]||{});
-            n.defectThresholds[selProd][key]=parseFloat(val)||0;
-            return n;
-          });
-          /* Find defect dbId and update default_threshold */
+          /* The DB default_threshold is the source of truth (defectSections[*].items[].thresh); the
+             hard-coded defectThresholds map is only the fallback for 0/'not set'. Update the loaded
+             sections so open forms pick the new value immediately (no reload needed). */
+          var nv=parseFloat(val)||0;
           var defItem=null;
           defSecs.forEach(function(s){s.items.forEach(function(d){if(d.key===key)defItem=d;});});
+          if(defItem&&Number(defItem.thresh||0)===nv) return;
+          saveDefSecs(defSecs.map(function(s){return Object.assign({},s,{items:(s.items||[]).map(function(d){return d.key===key?Object.assign({},d,{thresh:nv}):d;})});}));
           if(defItem&&defItem.dbId){
             supabase.from('defects').update({default_threshold:parseFloat(val)||0}).eq('id',defItem.dbId)
               .then(function(r){if(r.error)flashErr(r.error.message);else flashSaved(null,true);});
