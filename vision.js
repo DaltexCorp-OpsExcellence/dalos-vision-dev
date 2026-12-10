@@ -8417,6 +8417,29 @@ function SectionEditor(props){
   var sNewAr=useState(''); var newAr=sNewAr[0]; var setNewAr=sNewAr[1];
   var sExp=useState(true); var expanded=sExp[0]; var setExpanded=sExp[1];
   var sOrd=useState(sec.display_order!==undefined?sec.display_order:1); var localOrd=sOrd[0]; var setLocalOrd=sOrd[1];
+  /* Per-field save status shown beside the field: 'saving' → 'saved' only after the DB confirms the row was written. */
+  var sFst=useState({}); var fieldSt=sFst[0]; var setFieldSt=sFst[1];
+  var fstSeq=React.useRef({});
+  function trackSave(fk,p){
+    if(!p||typeof p.then!=='function') return;
+    var seq=(fstSeq.current[fk]||0)+1; fstSeq.current[fk]=seq;
+    setFieldSt(function(prev){var n=Object.assign({},prev);n[fk]={s:'saving'};return n;});
+    p.then(function(res){
+      if(fstSeq.current[fk]!==seq) return;
+      setFieldSt(function(prev){var n=Object.assign({},prev);n[fk]=res&&res.ok?{s:'saved'}:{s:'error',msg:(res&&res.msg)||'Not saved'};return n;});
+      if(res&&res.ok) setTimeout(function(){
+        if(fstSeq.current[fk]!==seq) return;
+        setFieldSt(function(prev){if(!prev[fk]||prev[fk].s!=='saved')return prev;var n=Object.assign({},prev);delete n[fk];return n;});
+      },6000);
+    });
+  }
+  function fieldTag(fk){
+    var st=fieldSt[fk]; if(!st) return null;
+    var c=st.s==='saved'?{color:'var(--green)',bg:'var(--green-bg, #e8f3ec)',t:'\u2713 Saved'}
+         :st.s==='saving'?{color:'var(--text3)',bg:'var(--bg2)',t:'Saving\u2026'}
+         :{color:'var(--red)',bg:'var(--red-bg)',t:'\u2715 '+(st.msg||'Not saved')};
+    return ce('span',{title:st.msg||'',style:{display:'inline-block',marginLeft:6,fontSize:10,fontWeight:600,padding:'1px 6px',borderRadius:10,color:c.color,background:c.bg,whiteSpace:'nowrap',verticalAlign:'middle'}},c.t);
+  }
   return ce('div',{className:'card',style:{marginBottom:10,border:'1px solid '+(sec.color||prod.color||'var(--border2)')}},
     ce('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:expanded?10:0}},
       ce('div',{style:{width:10,height:10,borderRadius:2,background:sec.color||prod.color||'#3a7a4a',flexShrink:0}}),
@@ -8460,17 +8483,18 @@ function SectionEditor(props){
           ce('th',{style:{textAlign:'left',padding:'3px 4px',color:'var(--text3)',fontWeight:500}},'Defect (EN)'),
           ce('th',{style:{textAlign:'left',padding:'3px 4px',color:'var(--text3)',fontWeight:500}},'Arabic'),
           ce('th',{style:{textAlign:'center',padding:'3px 4px',color:'var(--text3)',fontWeight:500}},'Severity'),
-          ce('th',{style:{textAlign:'center',padding:'3px 4px',color:'var(--text3)',fontWeight:500}},'Threshold %'),
+          ce('th',{style:{textAlign:'center',padding:'3px 4px',color:'var(--text3)',fontWeight:500,minWidth:140}},'Threshold %'),
           ce('th',null,'')
         )),
         ce('tbody',null,(sec.items||[]).map(function(d,di){
           return ce('tr',{key:d.key,style:{borderBottom:'1px solid var(--border)'}},
-            ce('td',{style:{padding:'4px'}},ce('input',{className:'form-input',value:d.en,onChange:function(e){updateDef(si,di,'en',e.target.value);},style:{fontSize:11,padding:'2px 6px'}})),
-            ce('td',{style:{padding:'4px'}},ce('input',{className:'form-input',value:d.ar||'',onChange:function(e){updateDef(si,di,'ar',e.target.value);},style:{fontSize:11,padding:'2px 6px',direction:'rtl'}})),
-            ce('td',{style:{padding:'4px',textAlign:'center'}},
-              ce('select',{className:'form-select',value:d.sev||'Minor',onChange:function(e){updateDef(si,di,'sev',e.target.value);},style:{fontSize:11,padding:'2px 4px'}},
+            ce('td',{style:{padding:'4px'}},ce('div',{style:{display:'flex',alignItems:'center'}},ce('input',{className:'form-input',value:d.en,onChange:function(e){trackSave(d.key+'|en',updateDef(si,di,'en',e.target.value));},style:{fontSize:11,padding:'2px 6px'}}),fieldTag(d.key+'|en'))),
+            ce('td',{style:{padding:'4px'}},ce('div',{style:{display:'flex',alignItems:'center'}},ce('input',{className:'form-input',value:d.ar||'',onChange:function(e){trackSave(d.key+'|ar',updateDef(si,di,'ar',e.target.value));},style:{fontSize:11,padding:'2px 6px',direction:'rtl'}}),fieldTag(d.key+'|ar'))),
+            ce('td',{style:{padding:'4px',textAlign:'center',whiteSpace:'nowrap'}},
+              ce('select',{className:'form-select',value:d.sev||'Minor',onChange:function(e){trackSave(d.key+'|sev',updateDef(si,di,'sev',e.target.value));},style:{fontSize:11,padding:'2px 4px'}},
                 ['Minor','Major','Critical'].map(function(s){return ce('option',{key:s,value:s},s);})
-              )
+              ),
+              fieldTag(d.key+'|sev')
             ),
             ce('td',{style:{padding:'4px',textAlign:'center'}},
               ce('input',{className:'form-input',type:'number',
@@ -8478,8 +8502,10 @@ function SectionEditor(props){
                 key:'thresh-'+d.key+'-'+(Number(d.thresh)>0?Number(d.thresh):(thresh[d.key]!==undefined?thresh[d.key]:0)),
                 defaultValue:Number(d.thresh)>0?Number(d.thresh):(thresh[d.key]!==undefined?thresh[d.key]:0),
                 title:Number(d.thresh)>0?'Saved threshold':'Not set — using built-in default (enter a value to override)',
-                onBlur:function(k){return function(e){saveThresh(k,e.target.value);};}(d.key),
-                style:{fontSize:11,padding:'2px 6px',width:60,textAlign:'center'}})
+                onBlur:function(k){return function(e){trackSave(k+'|thresh',saveThresh(k,e.target.value));};}(d.key),
+                onKeyDown:function(e){if(e.key==='Enter')e.target.blur();},
+                style:{fontSize:11,padding:'2px 6px',width:60,textAlign:'center'}}),
+              fieldTag(d.key+'|thresh')
             ),
             ce('td',{style:{padding:'4px'}},
               ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:13},onClick:function(){if(window.confirm('Remove defect "'+d.en+'"?'))removeDefect(si,di);}},'\u00d7')
@@ -9587,12 +9613,17 @@ function AdminCenter(props){
           var nv=parseFloat(val)||0;
           var defItem=null;
           defSecs.forEach(function(s){s.items.forEach(function(d){if(d.key===key)defItem=d;});});
-          if(defItem&&Number(defItem.thresh||0)===nv) return;
+          if(defItem&&Number(defItem.thresh||0)===nv) return null;
           saveDefSecs(defSecs.map(function(s){return Object.assign({},s,{items:(s.items||[]).map(function(d){return d.key===key?Object.assign({},d,{thresh:nv}):d;})});}));
           if(defItem&&defItem.dbId){
-            supabase.from('defects').update({default_threshold:parseFloat(val)||0}).eq('id',defItem.dbId)
-              .then(function(r){if(r.error)flashErr(r.error.message);else flashSaved(null,true);});
+            return supabase.from('defects').update({default_threshold:nv}).eq('id',defItem.dbId).select('id,default_threshold')
+              .then(function(r){
+                if(r.error){flashErr(r.error.message);return {ok:false,msg:r.error.message};}
+                if(!r.data||!r.data.length){flashErr('Not saved — no permission to edit defects');return {ok:false,msg:'No permission'};}
+                flashSaved(null,true);return {ok:true};
+              },function(e){var m=(e&&e.message)||'Network error';flashErr(m);return {ok:false,msg:m};});
           }
+          return null;
         }
         function removeSection(si){
           var sec=defSecs[si];
@@ -9636,10 +9667,15 @@ function AdminCenter(props){
           if(d&&d.dbId){
             var dbField={en:'name_en',ar:'name_ar',sev:'severity'}[field];
             if(dbField){
-              supabase.from('defects').update({[dbField]:val}).eq('id',d.dbId)
-                .then(function(r){if(r.error)flashErr(r.error.message);else flashSaved();});
+              return supabase.from('defects').update({[dbField]:val}).eq('id',d.dbId).select('id')
+                .then(function(r){
+                  if(r.error){flashErr(r.error.message);return {ok:false,msg:r.error.message};}
+                  if(!r.data||!r.data.length){flashErr('Not saved — no permission to edit defects');return {ok:false,msg:'No permission'};}
+                  flashSaved();return {ok:true};
+                },function(e){var m=(e&&e.message)||'Network error';flashErr(m);return {ok:false,msg:m};});
             }
           }
+          return null;
         }
         function addSection(){
           if(!newVal.trim())return;
