@@ -625,7 +625,7 @@ function createInstance(host,O){
      '<button type="button" class="sv2-reset" id="sv2-resetbtn" data-act="resetAll">Reset filters</button>'+
      '<span class="sv2-sp"></span>'+
      (OC?'<button type="button" class="sv2-btn sec" data-act="ocCsv" title="Download the shown shipments as a CSV file (UTF-8, opens in Excel)">Export CSV</button>':'')+
-     (OC&&O.canConfigure&&window.SV2Ref?'<button type="button" class="sv2-btn sec" data-act="ocConfig">Configurations</button>':'')+
+     (OC&&window.SV2Ref?'<button type="button" class="sv2-btn sec" data-act="ocConfig" id="sv2-occfg"'+(O.canConfigure?'':' hidden')+'>Configurations</button>':'')+   /* 2026-12-14: + the product's list editor (shown after the rights check) */
      '<span class="sv2-vsw" role="group" aria-label="List view"><button type="button" data-act="view" data-v="container" id="sv2-vcont">By container</button>'+
      '<button type="button" data-act="view" data-v="rows" id="sv2-vrows">All rows</button></span>'+
      '<button type="button" class="sv2-btn" data-act="openCreate">+ New shipment</button>'+
@@ -2667,6 +2667,12 @@ function createInstance(host,O){
   else{
     loadList();
     bootRefs(false);
+    /* 2026-12-14 (Tarek): Other crops list editors (shipment_list_editors, e.g. Salah) get the Configurations button too.
+       The server (ref_option_add/_update/_set_active) already accepts admins + that product's editor; fail closed on error. */
+    if(OC&&!O.canConfigure&&!RO&&window.SV2Ref)Promise.resolve(sb.rpc('get_shipment_list_rights')).then(function(r){
+      if(dead||!r||r.error||!r.data)return;var mp=r.data.manage_products;
+      if(Array.isArray(mp)&&mp.indexOf('other_crops')>=0){var b=el('occfg');if(b)b.hidden=false;}
+    },function(){});
   }
 
   var api={

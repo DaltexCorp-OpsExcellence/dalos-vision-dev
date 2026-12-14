@@ -25,7 +25,7 @@ var LISTS=[
 var PRODUCT='other_crops';
 /* v0.2 (Ash): no writes in this build. Add / rename / turn off only show PENDING (no RPC is called). A later commit turns
    this on, after the OC DB package is applied with Tarek's yes. Not a runtime switch. */
-var WRITES=false;
+var WRITES=true;   /* 2026-12-14 (Tarek): ON — admins + Other crops list editors (server-checked by the 3 RPCs) */
 var PENDING='Preview: changes turn on after the database step';   /* v0.2 P3: neutral wording */
 /* v0.2: built-in copy of the DB package seed (db/src/oc_lists.py, same codes and labels; generated, ASCII escapes).
    Used read-only when public.ref_options can't be read yet (table missing before the DB step), so the dropdowns still work. */
@@ -96,7 +96,7 @@ function mountEditor(root,opts){
   var st={key:opts.listKey||'crop',q:'',data:null,msg:null,editing:null,busy:false};
   var box=mk('div','sv2r');root.appendChild(box);
   var note=mk('div','sv2r-note');
-  note.appendChild(mk('b',null,'Admins add, rename or turn off options. '));
+  note.appendChild(mk('b',null,'Admins and the list editor add, rename or turn off options. '));
   note.appendChild(document.createTextNode('Each option keeps its code for good; shipments save the code, so renaming or turning off an option never changes saved shipments. A turned-off option stays on old shipments and is not offered for new ones.'));
   box.appendChild(note);
   var chips=mk('div','sv2r-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label','Other crops lists');box.appendChild(chips);
