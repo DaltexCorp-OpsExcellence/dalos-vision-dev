@@ -1,5 +1,5 @@
 -- ============================================================================
--- potatoes_transport_bag_removals_20261214  —  DRAFT, NOT APPLIED (waiting on Tarek)
+-- potatoes_transport_bag_removals_20261214  —  APPLIED 2026-12-14 (Tarek "Apply"); backup _bak_pt_transport_20261214.defs
 -- Potatoes only. Two features:
 --  A) Header shipment type, as in the potato Shipments form:
 --     inspections.transport_mode ('container'|'vessel'), vessel, truck_no.
