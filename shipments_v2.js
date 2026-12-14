@@ -98,6 +98,19 @@ var CSS=[
 '.sv2-tbl th.fon{background:color-mix(in srgb,var(--accent) 9%,var(--card))}.sv2-tbl th.fon .lb{color:var(--accent)}.sv2-tbl th.fon .sv2-fb{opacity:1;background:var(--accent);border-color:var(--accent);color:#fff}',
 '.sv2-tbl th.fopen .sv2-fb{opacity:1;border-color:var(--accent);color:var(--accent);background:var(--card)}.sv2-tbl th.fon.fopen .sv2-fb{background:var(--accent);color:#fff}',
 '.sv2-fstrip{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sv2-fstrip:empty{display:none}',
+/* 2026-12-14: KPI strip above the list (Tarek picked mockup B · compact strip); every number = the rows the list shows */
+'.sv2-kpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--border);border-radius:10px;background:var(--card);overflow:hidden}.sv2-kpi:empty{display:none}',
+'.sv2-kpi .it{display:flex;flex-direction:column;gap:1px;padding:8px 14px;border:0;border-left:1px solid var(--border);background:none;text-align:left;min-width:0;font:inherit;color:inherit}',
+'.sv2-kpi .it:first-child{border-left:0}',
+'.sv2-kpi .l{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'.sv2-kpi .v{font-family:var(--font-mono);font-size:16px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'.sv2-kpi .v small{font-family:var(--font-body);font-size:11px;color:var(--text3);font-weight:400}',
+'.sv2-kpi .s{font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'.sv2-kpi button.it{cursor:pointer}.sv2-kpi button.it:hover{background:var(--bg2)}',
+'.sv2-kpi button.it.on{background:var(--green-bg);box-shadow:inset 0 -2px 0 var(--accent)}',
+'.sv2-kpi .it.warn .v{color:var(--amber)}',
+'@media (max-width:1100px){.sv2-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.sv2-kpi .it:nth-child(4){border-left:0}.sv2-kpi .it:nth-child(n+4){border-top:1px solid var(--border)}}',
+'@media (max-width:700px){.sv2-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sv2-kpi .it:nth-child(n){border-left:1px solid var(--border);border-top:0}.sv2-kpi .it:nth-child(odd){border-left:0}.sv2-kpi .it:nth-child(n+3){border-top:1px solid var(--border)}}',
 '.sv2-fstrip .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:600;margin-right:2px}',
 '.sv2-fpill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card));color:var(--accent);border-radius:20px;padding:2px 4px 2px 10px;font-size:12px}',
 '.sv2-fpill b{font-weight:600}.sv2-fpill button{border:0;background:none;color:var(--accent);width:20px;height:20px;border-radius:50%;font-size:11px;line-height:1;cursor:pointer}.sv2-fpill button:hover{background:color-mix(in srgb,var(--accent) 20%,transparent)}',
@@ -602,7 +615,7 @@ function createInstance(host,O){
   var WARN_KEYS={carton_net_weight:1,carton_gross_weight:1,packing_factor:1};
   var DATA=[],DIRTY=false,SAVING=false,SEASON_OK=false,listSeq=0,formSeq=0;
   var LISTS=null;
-  var ST={q:'',sortKey:'loaded',dir:'desc',limit:200,f:{cls:[],region:[],client:[],status:[],qc:[]},cf:{}};   /* cf = header filters {key:{vals:[..]?,cond:{op,a,b}?}} */
+  var ST={q:'',sortKey:'loaded',dir:'desc',limit:200,f:{cls:[],region:[],client:[],status:[],qc:[]},cf:{},kf:null};   /* kf = KPI strip filter ('gap'); cf = header filters {key:{vals:[..]?,cond:{op,a,b}?}} */
   /* 2026-11-26 (Tarek): Manage list has two views, By container (default) and All rows (one row per line); remembered per browser */
   ST.view='container';try{if(window.localStorage&&localStorage.getItem('dalos_sv2_view')==='rows')ST.view='rows';}catch(_e){}
 
@@ -630,6 +643,7 @@ function createInstance(host,O){
      '<button type="button" data-act="view" data-v="rows" id="sv2-vrows">All rows</button></span>'+
      '<button type="button" class="sv2-btn" data-act="openCreate">+ New shipment</button>'+
     '</div>'+
+    '<div class="sv2-kpi" id="sv2-kpi" role="group" aria-label="Totals for the shipments shown"></div>'+
     '<div class="sv2-fstrip" id="sv2-fstrip"></div>'+
     '<div class="sv2-tw sv2-desk"><table class="sv2-tbl"><thead><tr id="sv2-thead"></tr></thead><tbody id="sv2-listbody"></tbody></table></div>'+
     '<div class="sv2-cards" id="sv2-cards"></div>'+
@@ -2038,11 +2052,47 @@ function createInstance(host,O){
   }
   function passSearch(c){return !ST.q||c._search.indexOf(ST.q)>=0;}
   function passFacets(c,except){return FACETS.every(function(f){if(f.key===except)return true;var a=ST.f[f.key];return !a.length||a.some(function(v){return f.match(c,v);});});}
-  function filtered(){return DATA.filter(function(c){return passSearch(c)&&passFacets(c,null)&&passCF(c,null);});}
+  function filtered(){return DATA.filter(function(c){return passSearch(c)&&passFacets(c,null)&&passCF(c,null)&&(ST.kf!=='gap'||isGap(c));});}
+  /* ---- KPI strip (2026-12-14, Tarek: mockup B, all Orchards + Field crops). Worked out from the rows the list shows. ---- */
+  function blank(x){return x==null||String(x).trim()===''||String(x).trim()==='—';}
+  /* Data gap = no client or no destination country; Field crops also a line with no farm */
+  function isGap(c){return blank(OC?c.hdr.clientL||c.hdr.client:c.hdr.client)||blank(c.hdr.region)||(PT&&c.lines.some(function(l){return blank(l.farm);}));}
+  function isoDay(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+  function fmtT(n){return (Math.round(n*10)/10).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1});}
+  function qcOn(){return ST.f.qc&&ST.f.qc.length===1&&ST.f.qc[0]==='No inspection';}
+  function renderKpi(rows){
+    var k=el('kpi');if(!k)return;if(!DATA.length){k.innerHTML='';return;}
+    var lines=0,net=0,pk=0,cty={},cli={},gap=0,wk=0,lwk=0,insp=0,pasN=0,pasV=0,pasS=0;
+    var now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)),w0=isoDay(mon),wl=isoDay(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()-7));
+    rows.forEach(function(c){lines+=c.lines.length;net+=c._net||0;pk+=c._ctn||0;
+      if(!blank(c.hdr.region))cty[c.hdr.region]=1;var cl=OC?c.hdr.clientL||c.hdr.client:c.hdr.client;if(!blank(cl))cli[cl]=1;
+      if(isGap(c))gap++;var ld=String(c.hdr.loaded||'');if(ld>=w0)wk++;else if(ld>=wl)lwk++;
+      if(c._insp>0)insp++;if(PV2&&c._pas!=null){pasN++;pasV+=c._pvar;pasS+=c._net||0;}});
+    var n=rows.length,nC=Object.keys(cty).length,nK=Object.keys(cli).length;
+    function it(l,v,u,sub,o){o=o||{};var t=o.act?'button':'div';
+      return '<'+t+(o.act?' type="button" data-act="'+o.act+'" aria-pressed="'+(o.on?'true':'false')+'"':'')+' class="it'+(o.warn?' warn':'')+(o.on?' on':'')+'"'+(o.tip?' title="'+esc(o.tip)+'"':'')+'>'+
+        '<span class="l">'+esc(l)+'</span><span class="v">'+esc(v)+(u?' <small>'+esc(u)+'</small>':'')+'</span><span class="s">'+esc(sub)+'</span></'+t+'>';}
+    var h=it('Shipments',n.toLocaleString(),'',lines.toLocaleString()+' line'+(lines===1?'':'s'));
+    h+=PT?it('Std weight',fmtT(net),'t',pk.toLocaleString()+' '+(OC&&!PV2?'packs':'packages'))
+         :it('Net weight',fmtT(net),'t',pk.toLocaleString()+' cartons');
+    h+=it('This week',wk.toLocaleString(),'','last week '+lwk.toLocaleString(),{tip:'Loaded since Monday; last week = the Monday–Sunday before'});
+    h+=it('Markets',nC.toLocaleString(),nC===1?'country':'countries',nK.toLocaleString()+' client'+(nK===1?'':'s'),{tip:'Destination countries and clients of the shipments shown (blanks not counted)'});
+    if(PT){
+      h+=pasN?it('Pascol vs Std',(pasV>=0?'+':'')+fmtT(pasV),'t',(pasS?((pasV>=0?'+':'')+(pasV/pasS*100).toFixed(1)+'%'):'—')+' · '+pasN.toLocaleString()+' with Pascol',{tip:'Pascol Wt − Std wt, shipments with a Pascol weight only'})
+             :it('Pascol vs Std','—','','no Pascol weights');
+    }else{
+      var pct=n?Math.round(insp/n*100):0;
+      h+=QCM.loaded?it('QC coverage',insp.toLocaleString(),'/ '+n.toLocaleString(),pct+'% inspected',{act:'kpiQc',on:qcOn(),warn:insp<n,tip:qcOn()?'Showing shipments with no export inspection · click to clear':'Click to show the shipments with no export inspection'})
+                    :it('QC coverage','…','','loading');
+    }
+    h+=it('Data gaps',gap.toLocaleString(),gap===1?'shipment':'shipments',PT?'no client, country or farm':'no client or country',
+      {act:'kpiGap',on:ST.kf==='gap',warn:gap>0,tip:ST.kf==='gap'?'Showing shipments with missing data · click to clear':'Click to show the shipments with a missing '+(PT?'client, destination country or farm':'client or destination country')});
+    k.innerHTML=h;
+  }
   function sortRows(rows){var sk=(GET[ST.sortKey]||CD[ST.sortKey])?ST.sortKey:'loaded',dir=ST.dir==='asc'?1:-1,txt=cfIsText(sk);
     var g=function(c){return cfSortVal(sk,c);};
     return rows.slice().sort(function(a,b){var x=g(a),y=g(b);if(txt){if(x==='')return y===''?0:1;if(y==='')return -1;return String(x).localeCompare(String(y))*dir;}return (x<y?-1:x>y?1:0)*dir;});}
-  function anyFilter(){return !!ST.q||cfAny()||FACETS.some(function(f){return ST.f[f.key].length>0;});}
+  function anyFilter(){return !!ST.q||!!ST.kf||cfAny()||FACETS.some(function(f){return ST.f[f.key].length>0;});}
   function hl(s){s=String(s==null?'':s);var t=(ST.q||'').trim();if(!t)return esc(s);var i=s.toLowerCase().indexOf(t);if(i<0)return esc(s);
     return esc(s.slice(0,i))+'<span class="sv2-hl">'+esc(s.slice(i,i+t.length))+'</span>'+esc(s.slice(i+t.length));}
   var ALL_LABEL=OC?{crop:'All crops',station:'All stations',region:'All countries',grade:'All grades'}:PT?{station:'All stations',sector:'All sectors',region:'All countries',grade:'All grades'}
@@ -2240,7 +2290,7 @@ function createInstance(host,O){
   }
   function renderList(){
     renderHead();renderFacets();renderStrip();
-    var rows=sortRows(filtered()),shown=rows.length>ST.limit?rows.slice(0,ST.limit):rows;
+    var rows=sortRows(filtered());renderKpi(rows);var shown=rows.length>ST.limit?rows.slice(0,ST.limit):rows;
     var lbl=PRODUCT_NAME.toLowerCase(),phone=isPhone();
     var emptyMsg=DATA.length?'No '+esc(lbl)+' shipments match <b>'+esc(ST.q||'these filters')+'</b>. <button type="button" class="sv2-reset show" data-act="resetAll">Reset filters</button>'
       :'No '+esc(lbl)+' shipments in '+esc(SEASON_NAME||'this season')+' yet. Use <b>+ New shipment</b> to add the first one.';
@@ -2499,7 +2549,9 @@ function createInstance(host,O){
       case 'colf':{var ck=t.getAttribute('data-k');if(CF.k===ck)cfClose();else cfOpen(ck,t);break;}
       case 'cfrm':delete ST.cf[t.getAttribute('data-k')];ST.limit=RENDER_STEP;renderList();break;
       case 'cfclr':ST.cf={};ST.limit=RENDER_STEP;renderList();break;
-      case 'resetAll':cfClose(false);ST.cf={};ST.q='';ST.f=emptyF();ST.limit=RENDER_STEP;el('q').value='';el('searchwrap').classList.remove('has');renderList();break;
+      case 'kpiGap':ST.kf=ST.kf==='gap'?null:'gap';ST.limit=RENDER_STEP;renderList();break;
+      case 'kpiQc':ST.f.qc=qcOn()?[]:['No inspection'];ST.limit=RENDER_STEP;renderList();break;
+      case 'resetAll':cfClose(false);ST.cf={};ST.kf=null;ST.q='';ST.f=emptyF();ST.limit=RENDER_STEP;el('q').value='';el('searchwrap').classList.remove('has');renderList();break;
       case 'showMore':ST.limit+=RENDER_STEP;renderList();break;
       case 'view':{var nv=t.getAttribute('data-v')==='rows'?'rows':'container';cfClose(false);if(nv!==ST.view){ST.view=nv;ST.limit=RENDER_STEP;try{localStorage.setItem('dalos_sv2_view',nv);}catch(_e){}renderList();}break;}
       case 'sort':{var sk=t.getAttribute('data-sk');cfClose(false);if(ST.sortKey===sk)ST.dir=ST.dir==='asc'?'desc':'asc';else{ST.sortKey=sk;ST.dir=cfIsText(sk)?'asc':'desc';}renderList();break;}
