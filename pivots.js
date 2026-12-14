@@ -559,7 +559,8 @@ function PivotsInspectionForm(props){
     var userUnits=currentUserId?sorted.filter(function(b){return b.createdBy===currentUserId;}):[];
     var src=userUnits.length>0?userUnits[0]:sorted[0];
     setContainer(src.container||'');
-    {var _pr=ptParseRef(src.container);setTransportMode(_pr.mode);setVessel(_pr.vessel);setTruckNo(_pr.truck);if(_pr.mode==='vessel')setContainer('');}
+    {var _pr=ptParseRef(src.container);setTransportMode(_pr.mode);setVessel(_pr.vessel);setTruckNo(_pr.truck);if(_pr.mode==='vessel')setContainer('');
+      if(src.id)supabase.from('inspections').select('transport_mode,vessel,truck_no').eq('id',src.id).single().then(function(r){if(r.error||!r.data||r.data.transport_mode!=='vessel')return;setTransportMode('vessel');setVessel(r.data.vessel||'');setTruckNo(r.data.truck_no||'');setContainer('');});}
     setVariety(src.variety||'');
     setCls(src.cls||'');
     setFarm(src.farm||'');
@@ -822,7 +823,7 @@ function PivotsInspectionForm(props){
     {}
     /* Citrus pallet numbers are system-assigned ({inspection_id}-{n}) on save —
        nothing to validate here (no typed label). */
-    if(transportMode==='vessel'){if(!vessel.trim())errs.push('Vessel Name');if(!truckNo.trim())errs.push('Truck No.');}
+    if(transportMode==='vessel'&&!vessel.trim())errs.push('Vessel Name');
     if(!variety.trim()) errs.push('Variety');
     if(!decision) errs.push('Decision \u2014 Accept or Reject must be selected');
     var _rejId=batch?batch.id:(sGrpSession[0]||null);
@@ -1289,7 +1290,7 @@ function PivotsInspectionForm(props){
   
   function ptUndoRemove(){var u=ptUndo;if(!u)return;setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==u.pIdx)return p;var rows=p.rows.filter(function(r){return r.id!==u.placeholderId;});rows.splice(Math.min(u.idx,rows.length),0,u.row);return Object.assign({},p,{rows:rows});});});setPtUndo(null);if(ptUndoTimerRef.current)clearTimeout(ptUndoTimerRef.current);}
   /* the shipment reference stored in container_number */
-  function ptShipRef(){if(transportMode==='vessel'){var v=vessel.trim(),t=truckNo.trim();return v&&t?v+' / '+t:'';}return container;}
+  function ptShipRef(){if(transportMode==='vessel'){var v=vessel.trim(),t=truckNo.trim();return v?(t?v+' / '+t:v):'';}return container;}
   function ptRowSnap(row){var ef=row.extraFields||{};
     return {variety:ptIsMixed?(variety+' / '+variety2):(row.sampleVariety||variety||''),farm:ef.sampleFarm||'',pivot:ef.samplePlot||'',trace:ef.sampleTrace||'',bag_type:ef.package_type||'',size:ef.size_grade||'',kg:row.cartonWt||'',
       rots:+ptRowSec(row,'Rots').toFixed(2),skin:+ptRowSec(row,'Skin').toFixed(2),critical:defSections.some(function(sec){return sec.items.some(function(d){return d.sev==='Critical'&&(parseFloat(row.defects[d.key])||0)>0;});}),pass:row.pass===true?true:row.pass===false?false:null};}
@@ -1751,7 +1752,7 @@ function PivotsInspectionForm(props){
             [['container','Container','حاويه'],['vessel','Vessel','مركب']].map(function(o,k){var on=transportMode===o[0];
               return ce('button',{key:o[0],type:'button','aria-pressed':on,onClick:function(){if(on)return;markDirty();setTransportMode(o[0]);if(o[0]==='vessel'){setContainer('');}else{setVessel('');}if(preFilled)confirmUnit('container');},
                 style:{flex:1,border:0,borderLeft:k?'1px solid var(--border2)':0,background:on?'var(--accent)':'#fff',color:on?'#fff':'var(--text2)',fontSize:13,fontWeight:500,padding:'8px 6px',cursor:'pointer',minHeight:38}},o[1]+' ',ce('span',{style:{opacity:.75,fontSize:11}},o[2]));}))),
-        ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Truck No ',ce('span',{style:{fontWeight:400,textTransform:'none',letterSpacing:0}},'رقم العربيه'),transportMode==='vessel'?ce('span',{style:{color:'var(--red)',marginLeft:3}},'*'):ce('span',{style:{fontWeight:400,color:'var(--text3)',textTransform:'none',letterSpacing:0}},' — optional')),
+        ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Truck No ',ce('span',{style:{fontWeight:400,textTransform:'none',letterSpacing:0}},'رقم العربيه'),ce('span',{style:{fontWeight:400,color:'var(--text3)',textTransform:'none',letterSpacing:0}},' — optional')),
           ce('input',{className:'form-input','data-field':'truck',value:truckNo,inputMode:'numeric',onChange:function(e){markDirty();setTruckNo(e.target.value);},placeholder:'truck number',style:{fontFamily:'var(--font-mono)'}}))
       ),
       ce('div',{className:'grid4',style:{marginBottom:6}},
@@ -1759,7 +1760,7 @@ function PivotsInspectionForm(props){
           ?ce('div',{className:'form-field pt-s2','data-field':'vessel'},ptLbl('Vessel Name','container',ce('span',null,' ',ce('span',{style:{fontWeight:400,textTransform:'none',letterSpacing:0}},'اسم المركب'),ce('span',{style:{color:'var(--red)',marginLeft:3}},'*'))),
               ce('input',{className:'form-input',list:'pt-vessels',value:vessel,onChange:function(e){markDirty();setVessel(e.target.value);if(preFilled)confirmUnit('container');},placeholder:'e.g. MV Nour Al Sahel',style:ptAmber('container')}),
               ce('datalist',{id:'pt-vessels'},vesselOpts.map(function(v){return ce('option',{key:v,value:v});})),
-              vessel.trim()&&truckNo.trim()&&ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:3}},'Shipment reference ',ce('span',{style:{fontFamily:'var(--font-mono)'}},vessel.trim()+' / '+truckNo.trim())))
+              vessel.trim()&&ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:3}},'Shipment reference ',ce('span',{style:{fontFamily:'var(--font-mono)'}},ptShipRef())))
           :ce('div',{className:'form-field pt-s2'},ptLbl('Container No','container',ce('span',{style:{fontWeight:400,color:'var(--text3)',textTransform:'none',letterSpacing:0}},' — optional, set at loading')),
               ce('input',{className:'form-input',value:container,onChange:function(e){markDirty();setContainer(e.target.value);if(preFilled)confirmUnit('container');},placeholder:'e.g. AMCU 9327595',style:ptAmber('container')}))
       ),
