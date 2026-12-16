@@ -3102,12 +3102,74 @@ function PtRemoveAsk(props){
       ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:6}},'Nothing is deleted until you press Save. Leaving without saving keeps the bag.')));
 }
 
+/* ── LOT NUMBER from the listing (2026-12-16): side panel card + 'No LOT' list, like the container ones ── */
+function ptSaveLot(id,val){
+  return supabase.from('inspections').update({lot_number:val,updated_at:new Date().toISOString()}).eq('id',id).select('id').then(function(r){
+    if(r.error) throw new Error(r.error.message);
+    if(!r.data||!r.data.length) throw new Error('You may not have access to change this inspection');});
+}
+/* input + Save shared by the card and the list; the server answer decides, nothing is shown as saved before it */
+function PtLotInput(props){
+  var s1=React.useState(props.value||'');var val=s1[0];var setVal=s1[1];
+  var s2=React.useState('');var st=s2[0];var setSt=s2[1]; /* '' | 'saving' | error text */
+  var alive=React.useRef(true);React.useEffect(function(){alive.current=true;return function(){alive.current=false;};},[]);
+  var v=val.trim(),busy=st==='saving',ok=!!v&&!busy&&v!==(props.value||'');
+  function go(){if(!ok)return;setSt('saving');
+    ptSaveLot(props.id,v).then(function(){if(props.onSaved)props.onSaved([props.id]);if(alive.current){setSt('');if(props.onDone)props.onDone(v);}},
+      function(e){if(alive.current)setSt('LOT not saved: '+((e&&e.message)||'no connection')+'. Try again.');});}
+  return ce('div',{style:{minWidth:0}},
+    ce('div',{style:{display:'flex',gap:8,alignItems:'center'}},
+      ce('input',{className:'form-input','aria-label':'LOT No',value:val,autoFocus:!!props.autoFocus,disabled:busy,maxLength:40,onChange:function(e){setVal(e.target.value);if(st&&!busy)setSt('');},
+        onKeyDown:function(e){if(e.key==='Enter')go();else if(e.key==='Escape'&&props.onCancel){e.stopPropagation();props.onCancel();}},placeholder:'e.g. 10001',style:{fontFamily:'var(--font-mono)',fontSize:12,width:148,minWidth:0,flex:'1 1 120px'}}),
+      ce('button',{type:'button',className:'btn btn-primary btn-sm',disabled:!ok,style:{opacity:ok?1:.5,flexShrink:0},onClick:go},busy?'Saving\u2026':'Save'),
+      props.onCancel&&ce('button',{type:'button',className:'btn btn-secondary btn-sm',style:{flexShrink:0},disabled:busy,onClick:props.onCancel},'Cancel')),
+    st&&!busy&&ce('div',{role:'alert',style:{fontSize:11,color:'var(--red)',marginTop:4}},st));
+}
+function PtLotCard(props){
+  var b=props.batch;var s=React.useState(false);var ed=s[0];var setEd=s[1];
+  var s2=React.useState(null);var now=s2[0];var setNow=s2[1]; /* just saved, until the list refresh brings it */
+  React.useEffect(function(){setNow(null);},[b.lot]);
+  var lot=now!==null?now:(b.lot||'');
+  return ce('div',{style:{padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(lot?'var(--border)':'var(--amber-border)'),background:lot?'var(--bg2)':'var(--amber-bg)'}},
+    ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between'}},
+      ce('div',null,
+        ce('div',{style:{fontSize:10,fontWeight:600,color:lot?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},'LOT No'),
+        !ed&&(lot?ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:'var(--text)'}},lot)
+          :ce('div',{style:{fontSize:12,color:'var(--amber)',fontWeight:500}},'Not assigned yet'))),
+      !ed&&ce('button',{type:'button',className:'btn btn-sm',style:{fontSize:11,background:lot?'var(--card)':'var(--amber)',color:lot?'var(--text2)':'#fff',border:'1px solid '+(lot?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setEd(true);}},lot?'Edit':'+ Add LOT')),
+    ed&&ce(PtLotInput,{id:b.id,value:lot,autoFocus:true,onSaved:props.onSaved,onCancel:function(){setEd(false);},onDone:function(v){setNow(v);setEd(false);}}));
+}
+
 /* ── LISTING (FGView) — potato pieces of the inspections list + detail panel ─────────────── */
 var listing={
   /* 3rd KPI tile: bags sampled instead of pallets */
   kpiTile:function(seasonBatches){
     return ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Bags sampled'),ce('div',{className:'kpi-value',style:{color:'#185FA5'}},seasonBatches.reduce(function(s,b){return s+(b.sampleCount||0);},0)),ce('div',{className:'kpi-sub'},'This season'));
   },
+  /* last KPI tile, split: No container | No LOT — each half opens its own list */
+  missingTile:function(o){
+    function half(label,n,open,on,k){
+      return ce('button',{type:'button',key:label,disabled:!n,'aria-expanded':!!(n&&open),onClick:on,style:{flex:1,minWidth:0,textAlign:'left',border:0,borderLeft:k?'1px solid var(--border2)':0,background:n&&open?'var(--amber-bg)':'transparent',padding:'14px 16px',font:'inherit',color:'inherit',cursor:n?'pointer':'default'}},
+        ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:6}},ce('div',{className:'kpi-label'},label),
+          n>0&&ce('span',{style:{fontSize:9,color:'var(--amber)',fontWeight:500,whiteSpace:'nowrap'}},open?'\u25b2':'\u25bc view')),
+        ce('div',{className:'kpi-value',style:{color:n?'var(--amber)':'var(--text)'}},n),
+        ce('div',{className:'kpi-sub',style:{color:n?'var(--amber)':'var(--text3)'}},n?'Click to assign':'All assigned'));}
+    return ce('div',{className:'kpi',style:{padding:0,display:'flex',overflow:'hidden'}},half('No container',o.cont,o.contOpen,o.onCont,0),half('No LOT',o.lot,o.lotOpen,o.onLot,1));
+  },
+  missingLotPanel:function(o){
+    if(!o.batches.length) return null;
+    return ce('div',{key:'ptnolot',style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',borderRadius:'var(--r2)',padding:'16px 18px',marginBottom:18}},
+      ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,gap:10}},
+        ce('div',null,ce('div',{style:{fontWeight:600,fontSize:14,color:'var(--amber)'}},'Inspections without a LOT number'),
+          ce('div',{style:{fontSize:12,color:'var(--text3)',marginTop:2}},'Type the LOT and press Save. The inspection then moves to its own LOT group.')),
+        ce('button',{type:'button',className:'btn btn-sm',style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'var(--amber)'},onClick:o.onClose},'\u2715 Close')),
+      ce('div',{style:{display:'flex',flexDirection:'column',gap:8}},o.batches.map(function(b){var c=o.contOf(b);
+        return ce('div',{key:b.id,style:{background:'var(--card)',border:'1px solid var(--amber-border)',borderRadius:'var(--r)',padding:'12px 14px',display:'flex',flexWrap:'wrap',gap:'8px 16px',alignItems:'center'}},
+          ce('div',{style:{flex:'1 1 180px',minWidth:0}},ce('div',{style:{fontWeight:600,fontSize:13}},b.id),ce('div',{style:{fontSize:11,color:'var(--text3)'}},[b.variety,b.client].filter(Boolean).join(' \u00b7 ')||'\u2014')),
+          ce('div',{style:{flex:'1 1 140px',minWidth:0}},ce('div',{style:{fontSize:11,fontFamily:'var(--font-mono)',color:'var(--text2)'}},c||'No container'),ce('div',{style:{fontSize:11,color:'var(--text3)'}},[b.date,listing.bagsLabel(b)].filter(Boolean).join(' \u00b7 '))),
+          ce('div',{style:{flex:'0 1 240px'}},ce(PtLotInput,{id:b.id,value:'',onSaved:o.onSaved})));})));
+  },
+  lotCard:function(b,onSaved){return ce(PtLotCard,{key:'lot'+b.id,batch:b,onSaved:onSaved});},
   labels:{container:'LOT · Session',variety:'Varieties',brix:'Bags'},
   idCell:function(b,cont){
     /* no LOT: lead with the vessel / container, else the session ID */

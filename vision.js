@@ -4841,6 +4841,7 @@ function FGView(props){
   var stateCQC=useState(null); var cqcBatch=stateCQC[0]; var setCqcBatch=stateCQC[1];
   var stateContEdit=useState(false); var showContEdit=stateContEdit[0]; var setShowContEdit=stateContEdit[1];
   var stateMissing=useState(false); var showMissing=stateMissing[0]; var setShowMissing=stateMissing[1];
+  var sMissLot=useState(false); var showMissLot=sMissLot[0]; var setShowMissLot=sMissLot[1]; /* potatoes: 'No LOT' list */
   var stateContainers=useState({}); var containerOverrides=stateContainers[0]; var setContainerOverrides=stateContainers[1];
   var sEscModal=useState(null); var escModal=sEscModal[0]; var setEscModal=sEscModal[1];
   var sEscNote=useState(''); var escNote=sEscNote[0]; var setEscNote=sEscNote[1];
@@ -5077,6 +5078,7 @@ function FGView(props){
         PV?PV.listing.kpiTile(seasonBatches):ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Total pallets'),ce('div',{className:'kpi-value',style:{color:'#185FA5'}},totalPallets),ce('div',{className:'kpi-sub'},'This season')),
         ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Containers'),ce('div',{className:'kpi-value',style:{color:'#185FA5'}},uniqueContainers),ce('div',{className:'kpi-sub'},'Unique')),
         ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Accepted'),ce('div',{className:'kpi-value',style:{color:'var(--green)'}},acceptedCount),ce('div',{className:'kpi-sub'},'For export')),
+        PV?PV.listing.missingTile({cont:missingContCount,lot:seasonBatches.filter(function(b){return !b.lot;}).length,contOpen:showMissing,lotOpen:showMissLot,onCont:function(){setShowMissLot(false);setShowMissing(!showMissing);},onLot:function(){setShowMissing(false);setShowMissLot(!showMissLot);}}):
         ce('div',{className:'kpi',style:{cursor:missingContCount>0?'pointer':'default',border:showMissing?'1.5px solid var(--amber)':'',transition:'border .15s'},onClick:function(){if(missingContCount>0) setShowMissing(!showMissing);}},
           ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between'}},
             ce('div',{className:'kpi-label'},'No container'),
@@ -5154,6 +5156,7 @@ function FGView(props){
       })()
     ),
 
+    PV&&showMissLot&&PV.listing.missingLotPanel({batches:seasonBatches.filter(function(b){return !b.lot;}),contOf:getContainer,onSaved:props.onRefreshBatches,onClose:function(){setShowMissLot(false);}}),
     /* MISSING CONTAINER PANEL — slides in below KPI strip */
     showMissing&&missingContCount>0&&ce('div',{style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',borderRadius:'var(--r2)',padding:'16px 18px',marginBottom:18}},
       ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}},
@@ -5489,6 +5492,7 @@ function FGView(props){
         ),
         ce('div',{className:'dp-body',key:selB.id},
           vrOn()&&window.VisionReject.DetailBanner({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
+          PV&&PV.listing.lotCard(selB,props.onRefreshBatches),
           /* Container number */
           ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
             ce('div',null,
@@ -5693,6 +5697,7 @@ function FGView(props){
         ),
         ce('div',{className:'dp-body',key:selB.id},
           vrOn()&&window.VisionReject.DetailBanner({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
+          PV&&PV.listing.lotCard(selB,props.onRefreshBatches),
           ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
             ce('div',null,
               ce('div',{style:{fontSize:10,fontWeight:600,color:getContainer(selB)?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},'Container No'),
