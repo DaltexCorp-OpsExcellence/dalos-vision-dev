@@ -4567,7 +4567,7 @@ function MissingContainerRow(props){
     /* Col 1: Session ID + variety + client */
     ce('div',null,
       ce('div',{style:{fontWeight:600,fontSize:13,color:'var(--text)',marginBottom:2}},b.id),
-      ce('div',{style:{fontSize:11,color:'var(--text3)'}},(b.variety||'—')+' \u00b7 '+(b.client||'—'))
+      ce('div',{style:{fontSize:11,color:'var(--text3)'}},((PIVOTS(b.crop)?PIVOTS(b.crop).listing.varietyText(b):b.variety)||'—')+' \u00b7 '+(b.client||'—'))
     ),
     /* Col 2: Pallets (grapes) or LOT (other crops) */
     isGrapes
@@ -5010,7 +5010,7 @@ function FGView(props){
       var palletNums=(b.pallets||[]).map(function(p){return (p.palletLabel||p.palletNo||'').toString().toLowerCase();}).join(' ');
       var palletConts=(b.pallets||[]).map(function(p){return (p.palletContainer||'').toLowerCase();}).join(' ');
       var client=(b.client||'').toLowerCase();
-      var variety=(b.variety||'').toLowerCase();
+      var variety=((PV?PV.listing.varietyText(b)+' '+PV.listing.farms(b).map(function(f){return f.name;}).join(' '):b.variety)||'').toLowerCase();
       var variety2=(b.variety2||'').toLowerCase();
       return cont.indexOf(q)>=0||b.id.toLowerCase().indexOf(q)>=0||palletNums.indexOf(q)>=0||palletConts.indexOf(q)>=0||client.indexOf(q)>=0||variety.indexOf(q)>=0||variety2.indexOf(q)>=0;
     });
@@ -5034,6 +5034,7 @@ function FGView(props){
       if(cli&&cli.toLowerCase().indexOf(q)>=0&&!seen['cl'+cli]){seen['cl'+cli]=1;out.push({label:cli,value:cli,type:'Client'});}
       if(var1&&var1.toLowerCase().indexOf(q)>=0&&!seen['v'+var1]){seen['v'+var1]=1;out.push({label:var1,value:var1,type:'Variety'});}
       if(var2&&var2.toLowerCase().indexOf(q)>=0&&!seen['v'+var2]){seen['v'+var2]=1;out.push({label:var2,value:var2,type:'Variety'});}
+      if(PV)PV.listing.varieties(b).forEach(function(v){if(v.toLowerCase().indexOf(q)>=0&&!seen['v'+v]){seen['v'+v]=1;out.push({label:v,value:v,type:'Variety'});}});
       /* Grapes pallet search suggestions */
       (b.pallets||[]).forEach(function(p){
         var pn=(p.palletLabel||p.palletNo||'').toString();
@@ -5137,7 +5138,7 @@ function FGView(props){
                 ),
                 /* Row 2: Variety · Client */
                 ce('div',{style:{fontSize:10,color:'var(--text3)',marginBottom:(palletStr||allTags.length)?3:0,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},
-                  [b.variety,b.client].filter(Boolean).join(' \u00b7 ')
+                  [PV?PV.listing.varietyText(b):b.variety,b.client].filter(Boolean).join(' \u00b7 ')
                 ),
                 /* Row 3: Pallets pill + up to 2 trace tags + +N overflow indicator */
                 (palletStr||allTags.length>0)&&ce('div',{style:{display:'flex',alignItems:'center',gap:4,overflow:'hidden'}},
@@ -5410,11 +5411,11 @@ function FGView(props){
                         )
                       ),
                       ce('td',null,
-                        ce('div',{style:{fontWeight:500,color:'var(--text)',fontSize:12}},b.variety),
-                        b.variety2&&b.varietyType==='mixed'&&ce('div',{style:{fontSize:10,color:'var(--accent)',fontWeight:500}},'+ ',b.variety2),
+                        PV?PV.listing.varietyCell(b):ce('div',{style:{fontWeight:500,color:'var(--text)',fontSize:12}},b.variety),
+                        !PV&&b.variety2&&b.varietyType==='mixed'&&ce('div',{style:{fontSize:10,color:'var(--accent)',fontWeight:500}},'+ ',b.variety2),
                         ce('div',{style:{fontSize:11,color:'var(--text3)'}},b.cls)
                       ),
-                      ce('td',{style:{fontSize:12,color:'var(--text2)'}},b.farm||ce('span',{style:{color:'var(--text3)',fontStyle:'italic'}},'\u2014')),
+                      ce('td',{style:{fontSize:12,color:'var(--text2)'}},PV?PV.listing.farmCell(b):b.farm||ce('span',{style:{color:'var(--text3)',fontStyle:'italic'}},'\u2014')),
                       ce('td',null,
                         ce('div',{style:{fontSize:12,color:'var(--text2)'}},b.client),
                         ce('div',{style:{fontSize:11,color:'var(--text3)'}},b.country)
@@ -5495,7 +5496,7 @@ function FGView(props){
         ce('div',{className:'dp-hdr'},
           ce('div',null,
             ce('div',{style:{fontWeight:600,fontSize:14}},selB.id),
-            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:'')+(cropId!=='grapes'?(selB.lot?' · LOT '+selB.lot:' · No LOT'):''))
+            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},(PV?PV.listing.varietyText(selB):selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:''))+(cropId!=='grapes'?(selB.lot?' · LOT '+selB.lot:' · No LOT'):''))
           ),
           ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕')
         ),
@@ -5700,7 +5701,7 @@ function FGView(props){
         ce('div',{className:'dp-hdr'},
           ce('div',null,
             ce('div',{style:{fontWeight:600,fontSize:14}},selB.id),
-            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:'')+(cropId!=='grapes'?(selB.lot?' \u00b7 LOT '+selB.lot:' \u00b7 No LOT'):''))
+            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},(PV?PV.listing.varietyText(selB):selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:''))+(cropId!=='grapes'?(selB.lot?' \u00b7 LOT '+selB.lot:' \u00b7 No LOT'):''))
           ),
           ce('span',{style:{display:'inline-flex',gap:6,alignItems:'center'}},visionDetailNav(),ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕'))
         ),
