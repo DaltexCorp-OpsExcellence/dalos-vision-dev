@@ -556,13 +556,15 @@ function PivotsInspectionForm(props){
   /* EDIT-LOAD GUARD: the edit RPC overwrites outcome, extra varieties, vessel / truck, ticks and bags, so Save stays
      closed until every one of them was read. A failed read used to be saved back as empty. */
   var ptLdRef=React.useRef(null); if(!ptLdRef.current) ptLdRef.current=isEdit?{bags:'wait',head:'wait',ship:'wait',ticks:'wait'}:{};
+  var ptLdMsg=React.useRef(false); /* our own message is on screen */
   var sLdN=useState(0); var ptLdTry=sLdN[0]; var setPtLdTry=sLdN[1];
-  function ptLd(k,v){ptLdRef.current[k]=v;if(v==='fail'){setSaveStatus('error');setSaveErrMsg(PT_LD_FAIL);}}
+  function ptLd(k,v){ptLdRef.current[k]=v;if(v==='fail'){ptLdMsg.current=true;setSaveStatus('error');setSaveErrMsg(PT_LD_FAIL);}
+    else if(ptLdMsg.current&&Object.keys(ptLdRef.current).every(function(x){return ptLdRef.current[x]==='ok';})){ptLdMsg.current=false;setSaveStatus('idle');setSaveErrMsg('');}}
   function ptLdSkip(k){return ptLdRef.current[k]==='ok';}
   function ptLdBlock(){ /* true = do not save yet */
     var L=ptLdRef.current,ks=Object.keys(L).filter(function(k){return L[k]!=='ok';});if(!ks.length)return false;
     var bad=ks.filter(function(k){return L[k]==='fail';});
-    setSaveStatus('error');setSaveErrMsg(bad.length?PT_LD_FAIL+' Loading it again now, tap Save in a moment.':'Still loading the saved inspection. Wait a moment, then tap Save.');
+    ptLdMsg.current=true;setSaveStatus('error');setSaveErrMsg(bad.length?PT_LD_FAIL+' Loading it again now, tap Save in a moment.':'Still loading the saved inspection. Wait a moment, then tap Save.');
     if(bad.length){bad.forEach(function(k){L[k]='wait';});setPtLdTry(function(n){return n+1;});}
     return true;
   }
