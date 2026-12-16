@@ -1311,7 +1311,9 @@ function PivotsInspectionForm(props){
   function addRowToPallet(pIdx){setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;var nr=newRow(p.palletNo);
     /* potatoes: a new bag starts from the previous bag (usually the same bag type, size, variety, farm/pivot/trace) */
     {var last=p.rows[p.rows.length-1];if(last){var le=last.extraFields||{};nr.sampleVariety=last.sampleVariety||nr.sampleVariety;nr.opDate=last.opDate||nr.opDate;nr.extraFields=Object.assign({},nr.extraFields,{package_type:le.package_type||'',size_grade:le.size_grade||'',sampleFarm:le.sampleFarm||'',samplePlot:le.samplePlot||'',sampleFarm2:le.sampleFarm2||'',samplePlot2:le.samplePlot2||'',sampleTrace:le.sampleTrace||'',sampleTrace2:le.sampleTrace2||''});}}
-    return Object.assign({},p,{rows:p.rows.concat([nr])});});});setIsDirty(true);}
+    return Object.assign({},p,{rows:p.rows.concat([nr])});});});setIsDirty(true);
+    /* the table scrolls inside itself when long: bring the new bag into view */
+    setTimeout(function(){var t=document.querySelectorAll('.sample-table-desktop')[pIdx];if(t&&t.scrollHeight>t.clientHeight)t.scrollTop=t.scrollHeight;},60);}
   function updateRowField(pIdx,rId,field,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;return Object.assign({},p,{rows:p.rows.map(function(r){if(r.id!==rId)return r;var o=Object.assign({},r);o[field]=val;return o;})});});});}
   function updateRowDefect(pIdx,rId,key,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;return Object.assign({},p,{rows:p.rows.map(function(r){if(r.id!==rId)return r;return Object.assign({},r,{defects:Object.assign({},r.defects,function(){var o={};o[key]=val;return o;}())});})});});});}
   
@@ -1745,9 +1747,12 @@ function PivotsInspectionForm(props){
     var pair=ptIsMixed;
     var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 72px 104px 76px 74px 94px 64px 122px 66px '+secCols+' 64px 120px 50px 20px';
     var hdr=['','Variety','Farm','Pivot','Trace code','Date',['Sample kg','وزن العينة'],'Bag type','Size',['Bag kg','وزن معياري'],['Actual Bag kg','وزن مقياسي'],'Peat kg',['Sand kg · %','رمل او شوائب'],'Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
-    return ce('div',{style:{minWidth:'max-content'}},
-      ce('div',{style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',background:'var(--bg2)',borderBottom:'1px solid var(--border2)'}},
-        hdr.map(function(h,i){return ce('div',{key:i,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:'center'}},Array.isArray(h)?[h[0],ce('div',{key:'ar',style:{fontSize:9,fontWeight:400,textTransform:'none',letterSpacing:0}},h[1])]:h);})),
+    /* header row and bag numbers stay in place while the bags scroll (Tarek 2026-12-16). Classes, not inline styles:
+       the glass theme makes every inline-sticky element see-through and rounded. */
+    var PT_PIN_CSS='.pt-hd{position:sticky;top:0;z-index:4;background:#f3efe7}.pt-pin{position:sticky;left:0;z-index:2;align-self:stretch;margin:-5px 0 -5px -14px;padding:5px 0 5px 14px}.pt-hd .pt-pin{background:#f3efe7}';
+    return ce('div',{style:{minWidth:'max-content'}},ce('style',null,PT_PIN_CSS),
+      ce('div',{className:'pt-hd',style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',borderBottom:'1px solid var(--border2)'}},
+        hdr.map(function(h,i){return ce('div',{key:i,className:i===0?'pt-pin':undefined,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:'center'}},Array.isArray(h)?[h[0],ce('div',{key:'ar',style:{fontSize:9,fontWeight:400,textTransform:'none',letterSpacing:0}},h[1])]:h);})),
       pRows.map(function(row,ri){
         var isExp=expandedRow===row.id;var ef=row.extraFields||{};
         var rowCrit=(parseFloat(row.defects.pt_tuber_moth)||0)>0;
@@ -1755,7 +1760,7 @@ function PivotsInspectionForm(props){
         var fc=ptFarmCells(row,pIdx,false);
         return ce('div',{key:row.id},
           ce('div',{style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',borderBottom:isExp?'none':'1px solid var(--border)',background:rowCrit?'#fff8f8':ri%2===0?'transparent':'rgba(0,0,0,.015)',alignItems:'center'}},
-            ce('div',{role:'button',tabIndex:0,onClick:function(){setExpandedRow(isExp?null:row.id);},onKeyDown:function(e){if(e.key==='Enter'){setExpandedRow(isExp?null:row.id);}},title:isExp?'Hide defects':'Open defect entry (B'+(ri+1)+')',style:{display:'flex',flexDirection:'column',alignItems:'center',gap:2,cursor:'pointer',userSelect:'none'}},
+            ce('div',{role:'button',tabIndex:0,onClick:function(){setExpandedRow(isExp?null:row.id);},onKeyDown:function(e){if(e.key==='Enter'){setExpandedRow(isExp?null:row.id);}},className:'pt-pin',title:isExp?'Hide defects':'Open defect entry (B'+(ri+1)+')',style:{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:2,cursor:'pointer',userSelect:'none',background:rowCrit?'#fff8f8':ri%2===0?'#fdfcfa':'#f9f8f5'}},
               ce('span',{style:{fontSize:9,fontWeight:700,color:'var(--text3)',lineHeight:1}},'B'+(ri+1)),
               ce('div',{style:{width:20,height:20,borderRadius:4,background:isExp?'var(--accent)':'transparent',border:'1px solid '+(isExp?'var(--accent)':'var(--border2)'),display:'flex',alignItems:'center',justifyContent:'center',fontSize:13,fontWeight:600,lineHeight:1,color:isExp?'#fff':'var(--text3)'}},isExp?'−':'+')),
             ptVarCell(row,pIdx,false),
@@ -2658,7 +2663,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
           /* removed-bag notes (saved log + pending) */
           isEdit&&ptRemovalNotes(),
           /* Sample rows table — desktop */
-          ce('div',{className:'sample-table-desktop',style:{containerType:'inline-size',overflowX:'auto',WebkitOverflowScrolling:'touch',position:'relative'}},
+          ce('div',{className:'sample-table-desktop',style:{containerType:'inline-size',overflow:'auto',maxHeight:'max(340px, calc(100vh - 150px))',WebkitOverflowScrolling:'touch',position:'relative'}},
             ptBagsDesktop(pIdx,pallet,pRows)
           ),
           /* ── MOBILE SAMPLE CARDS ── */
