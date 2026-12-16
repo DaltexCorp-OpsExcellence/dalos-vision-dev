@@ -83,7 +83,7 @@ var PT_DEFECT_SECTIONS=[
     {key:'pt_undersize',en:'Undersize',ar:'احجام اقل',sev:'Minor',thresh:10}
   ]}
 ];
-var PT_VARIETIES=['Santana','Spunta','Lilly','Lady Rosetta','Jelly','Mondial','Karelia','Marisper','Almundo','Safiya','El Dorado','Princess','Larisa','Bellini','Hermes','Karosa'];
+var PT_VARIETIES=['Santana','Spunta','Lilly','Lady Rosetta','Jelly','Mondial','Karelia','Marisper','Marspeper','Almundo','Safiya','El Dorado','Princess','Larisa','Bellini','Hermes','Karosa'];
 /* kg = nominal weight for the bag-weight check (null = no check, e.g. big bags in tonnes) */
 var PT_BAG_TYPES=[{name:'25 kg bag',kg:25},{name:'10 kg bag',kg:10},{name:'15 kg bag',kg:15},{name:'30 kg bag',kg:30},{name:'12 kg bag',kg:12},{name:'5 kg bag',kg:5},{name:'4 kg bag',kg:4},{name:'2.5 kg bag',kg:2.5},{name:'Big bag',kg:null}];
 var PT_SIZE_GRADES=['0/45','20/40','20/45','20/60','35/45','35/90','35+','38/60','40/60','40/90','40+','45/60','45/70','45/80','45+','50/70','50/75','50/80','50+','55/70','55/80','55+','60+'];
