@@ -3331,7 +3331,7 @@ function PtRecycleSide(p){
 /* side view: start / link a 2nd inspection, or compare the ones that exist */
 function PtRepeat(p){
   var b=p.batch,c=p.ctx||{},S=c.sections||[];ptUseLk();
-  var s=React.useState('');var ask=s[0];var setAsk=s[1];var s2=React.useState({});var st=s2[0];var setSt=s2[1];var s3=React.useState(false);var s4=React.useState('');
+  var s=React.useState('');var ask=s[0];var setAsk=s[1];var s2=React.useState({});var st=s2[0];var setSt=s2[1];var s3=React.useState(false);
   var ids=ptChain(b.id),key=ids.join(','),all=c.batches||[],L=ids.map(function(id){return all.filter(function(x){return x.id===id;})[0]||{id:id,none:true};});
   React.useEffect(function(){if(ids.length<2)return;var alive=true;setSt({});
     supabase.from('sample_rows').select('inspection_id,id,sample_defect_readings(value,defects(key))').in('inspection_id',ids).limit(1000).then(function(r){if(!alive)return;if(r.error){setSt({err:true});return;}
@@ -3347,7 +3347,7 @@ function PtRepeat(p){
   var link=cand.length>0&&ce('button',{key:'ln',type:'button',style:{border:0,background:'none',color:'var(--text3)',textDecoration:'underline',fontSize:12,cursor:'pointer',padding:'6px 0',minHeight:32},onClick:function(){setAsk('link');}},'This is a repeat: link it to an earlier inspection');
   var dlg=ask==='start'?ce(PtAsk,{title:'Inspect '+(b.lot?'LOT '+b.lot:b.id)+' again?',text:'Starts a new full inspection with the same header. '+b.id+' stays exactly as it is, and is marked “replaced” once the new one is saved.',reasons:PT_RE_REASONS,ok:'Start '+ptOrd(ids.length+1)+' inspection',onCancel:function(){setAsk('');},
       onConfirm:function(r,n){return ptReStart(b,r,n,c.names).then(function(o){setAsk('');c.start(o);});}})
-    :ask==='link'?ce(PtAsk,{title:'Link '+b.id+' to an earlier inspection',text:b.id+' will count for these goods, and the earlier one is marked “replaced”. Nothing else changes.',pick:cand,reasons:PT_RE_REASONS,ok:'Link',onCancel:function(){setAsk('');},
+    :ask==='link'?ce(PtAsk,{title:'Link '+b.id+' to an earlier inspection',text:b.id+' will count for these goods, and the earlier one is marked “replaced”. This cannot be undone here, so check the inspection first.',pick:cand,reasons:PT_RE_REASONS,ok:'Link',onCancel:function(){setAsk('');},
       onConfirm:function(r,n,of){return ptSaveLink(b.id,of,r,n).then(function(){setAsk('');});}}):null;
   if(ids.length<2)return start||link?ce('div',{style:{marginBottom:10}},start,link,dlg):null;
   var last=ids.length-1,tot=function(x,nm){return st[x.id]?ptSecSum(st[x.id].d,S,nm).toFixed(2)+'%':st.err?'—':'…';};
@@ -3365,10 +3365,8 @@ function PtRepeat(p){
         ce('button',{type:'button',className:'btn btn-secondary btn-sm','aria-expanded':s3[0],style:{gridColumn:'1 / -1',justifySelf:'start'},onClick:function(){s3[1](!s3[0]);}},s3[0]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
         s3[0]&&S.map(function(q){return q.items.filter(function(d){return ids.some(function(i){return st[i]&&st[i].d[d.key]>0;});}).map(function(d){return ce(React.Fragment,{key:d.key},ce('span',null,ptBi(d.en,d.ar)),L.map(function(x,i){return ce('span',{key:x.id,style:Object.assign({fontFamily:'var(--font-mono)'},cell(i))},(((st[x.id]||{}).d||{})[d.key]||0).toFixed(2)+'%');}));});})),
       ce('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:'4px 10px',padding:'0 10px 8px',fontSize:11,color:'var(--text3)'}},
-        ce('span',null,'Why again: '+(ptReason(PT_RE_REASONS,why.reason)||'—')+(why.note?' — “'+why.note+'”':''),' ',ptAr('سبب الإعادة: '+(ptReasonAr(PT_RE_REASONS,why.reason)||'—'))),
-        can&&ptLk.of[b.id]&&ce('button',{type:'button',disabled:s4[0]==='busy',style:{border:0,background:'none',color:'var(--text3)',textDecoration:'underline',fontSize:11,cursor:'pointer',minHeight:28},onClick:function(){if(!window.confirm('Unlink '+b.id+' from '+ptLk.of[b.id]+'?\n\nBoth stay saved, and both count as separate inspections again.'))return;s4[1]('busy');ptSaveLink(b.id,null).then(function(){s4[1]('');},function(e){s4[1](e.message);});}},s4[0]==='busy'?'Unlinking…':ptBi('Unlink','إلغاء الربط'))),
-      st.err&&ce('div',{role:'alert',style:{padding:'0 10px 8px',fontSize:11,color:'var(--red)'}},'The defects did not load. Close and open this panel to try again.'),
-      s4[0]&&s4[0]!=='busy'&&ce('div',{role:'alert',style:{padding:'0 10px 8px',fontSize:11,color:'var(--red)'}},'Not unlinked: '+s4[0])),
+        ce('span',null,'Why again: '+(ptReason(PT_RE_REASONS,why.reason)||'—')+(why.note?' — “'+why.note+'”':''),' ',ptAr('سبب الإعادة: '+(ptReasonAr(PT_RE_REASONS,why.reason)||'—')))),
+      st.err&&ce('div',{role:'alert',style:{padding:'0 10px 8px',fontSize:11,color:'var(--red)'}},'The defects did not load. Close and open this panel to try again.')),
     start,dlg);
 }
 /* shared listing hooks (vision.js) */
