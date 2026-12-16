@@ -5049,7 +5049,7 @@ function FGView(props){
   function openMovedTarget(id){if(seasonBatches.some(function(b){return b.id===id;})) setSel(id); else window.alert(id+' is not in this list (different season, packhouse or filter).');}
   /* goods inspected twice count once: the latest inspection (potatoes only) */
   var liveBatches=PL?seasonBatches.filter(function(b){return !PL.replaced(b.id);}):seasonBatches;
-  var pvCtx=PV?{batches:seasonBatches,sections:defSections,canCreate:!!perms.createFG&&isActiveSeason,open:setSel,start:function(o){setReinspect(o);setShowNew(true);setSel(null);}}:null;
+  var pvCtx=PV?{names:config.varietiesIdToName,batches:seasonBatches,sections:defSections,canCreate:!!perms.createFG&&isActiveSeason,open:setSel,start:function(o){setReinspect(o);setShowNew(true);setSel(null);}}:null;
   var acceptedCount=liveBatches.filter(function(b){return b.status==='Accepted'||b.status==='Special Accept';}).length; /* 'For export' tile: board Special Accept ships too */
   var holdCount=liveBatches.filter(function(b){return b.status==='Rejected';}).length;
   var escCount=liveBatches.filter(function(b){return b.status==='Escalated';}).length;

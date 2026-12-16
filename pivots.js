@@ -3273,14 +3273,14 @@ function PtAsk(p){
   return window.ReactDOM&&ReactDOM.createPortal?ReactDOM.createPortal(box,document.body):box;
 }
 /* what a 2nd inspection starts from: the 1st one's header and the same number of empty bags */
-function ptReStart(b,reason,note){
+function ptReStart(b,reason,note,names){
   return Promise.all([supabase.from('inspections').select('transport_mode,vessel,truck_no,packing_location,harvest_type,extra_varieties').eq('id',b.id).single(),
-    supabase.from('sample_rows').select('sample_number,sample_variety_text,extra_fields,pallets(pallet_number)').eq('inspection_id',b.id).order('sample_number')]).then(function(r){
+    supabase.from('sample_rows').select('sample_number,sample_variety_id,extra_fields').eq('inspection_id',b.id).order('sample_number')]).then(function(r){
       if(r[0].error||r[1].error)throw new Error('Could not read '+b.id+'. Check the connection and try again.');
       var h=r[0].data||{},ref=ptParseRef(b.container),ves=h.transport_mode?h.transport_mode==='vessel':ref.mode==='vessel',now=new Date(),t=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
       var keep=['package_type','size_grade','sampleFarm','samplePlot','sampleTrace','sampleFarm2','samplePlot2','sampleTrace2'];
       var rows=(r[1].data||[]).map(function(s,i){var ef={sewing:'Ok'};keep.forEach(function(k){var v=(s.extra_fields||{})[k];if(v)ef[k]=v;});
-        return {id:Date.now()+i+Math.random(),palletNo:1,time:t,opDate:now.toISOString().slice(0,10),sampleSize:'',size:'',cartonWt:'',brix:'',brixV2:'',defects:{},pass:null,notes:'',extraFields:ef,sampleVariety:s.sample_variety_text||b.variety||''};});
+        return {id:Date.now()+i+Math.random(),palletNo:1,time:t,opDate:now.toISOString().slice(0,10),sampleSize:'',size:'',cartonWt:'',brix:'',brixV2:'',defects:{},pass:null,notes:'',extraFields:ef,sampleVariety:(names||{})[s.sample_variety_id]||b.variety||''};});
       var o={__fresh:true,reOf:ptReInfo(b),reReason:reason,reNote:note,reBags:rows.length,transportMode:ves?'vessel':'container',vessel:ves?(h.vessel||ref.vessel):'',truckNo:h.truck_no||ref.truck||'',container:ves?'':(b.container||''),
         packLoc:h.packing_location||'',harvestType:h.harvest_type||'',extraVarieties:Array.isArray(h.extra_varieties)?h.extra_varieties:[]};
       ['lot','variety','variety2','varietyType','category','category2','client','country','farm','farm2','farm3','farm4','plot','plot2','plot3','plot4','additionalFarms','labelling','packing','traceCodes'].forEach(function(k){if(b[k])o[k]=b[k];});
@@ -3338,7 +3338,7 @@ function PtRepeat(p){
   var start=can&&ptCanRepeat(b)&&ce('button',{key:'go',type:'button',className:'btn btn-secondary',style:{width:'100%',justifyContent:'center',minHeight:40},onClick:function(){setAsk('start');}},'↻ Inspect this lot again — فحص تاني');
   var link=cand.length>0&&ce('button',{key:'ln',type:'button',style:{border:0,background:'none',color:'var(--text3)',textDecoration:'underline',fontSize:12,cursor:'pointer',padding:'6px 0',minHeight:32},onClick:function(){setAsk('link');}},'This is a repeat: link it to an earlier inspection');
   var dlg=ask==='start'?ce(PtAsk,{title:'Inspect '+(b.lot?'LOT '+b.lot:b.id)+' again?',text:'Starts a new full inspection with the same header. '+b.id+' stays exactly as it is, and is marked “replaced” once the new one is saved.',reasons:PT_RE_REASONS,ok:'Start '+ptOrd(ids.length+1)+' inspection',onCancel:function(){setAsk('');},
-      onConfirm:function(r,n){return ptReStart(b,r,n).then(function(o){setAsk('');c.start(o);});}})
+      onConfirm:function(r,n){return ptReStart(b,r,n,c.names).then(function(o){setAsk('');c.start(o);});}})
     :ask==='link'?ce(PtAsk,{title:'Link '+b.id+' to an earlier inspection',text:b.id+' will count for these goods, and the earlier one is marked “replaced”. Nothing else changes.',pick:cand,reasons:PT_RE_REASONS,ok:'Link',onCancel:function(){setAsk('');},
       onConfirm:function(r,n,of){return ptSaveLink(b.id,of,r,n).then(function(){setAsk('');});}}):null;
   if(ids.length<2)return start||link?ce('div',{style:{marginBottom:10}},start,link,dlg):null;

@@ -1,5 +1,5 @@
 -- ============================================================================
--- potatoes_recycle_reinspection_20261216  —  NOT APPLIED (waiting for Tarek; shared DB = prod)
+-- potatoes_recycle_reinspection_20261216  —  APPLIED 2026-12-16 (Tarek OK)
 -- Potatoes only.
 --  A) Recycled bags: the original sample of a bag is kept in public.pt_bag_recycles (append-only)
 --     while sample_rows holds the new sample, so every average / report keeps using the latest one.
