@@ -18899,6 +18899,19 @@ function App(){
            before closing the form — previously only palletUpdatePromises was tracked,
            so the form closed while new sample rows were still inserting in the background */
         Promise.all((palletUpdatePromises||[]).concat(existingRowUpdatePromises||[]).concat([existingDefectsPromise,newRowsChainPromise])).then(function(){
+          /* grapes, second try of a new save: drop pallets/samples the first try wrote that are no longer in the form.
+             Runs only after everything else was written, so a failure here never loses data. */
+          if(!newBatch._found||childWriteError) return;
+          var _pre=newBatch.palletPrefix||'',_want={};
+          palletsData.forEach(function(p){var l=(p.palletLabel||'').trim();_want[l?((_pre&&!l.startsWith(_pre))?_pre+l:l):String(p.palletNo)]=(p.rows||[]).length;});
+          return supabase.from('pallets').select('id,pallet_number,sample_rows(id,sample_number)').eq('inspection_id',realId).then(function(r){
+            if(r.error||!r.data){childWriteError='Could not check the saved pallets.';return;}
+            var gone=r.data.filter(function(x){return !(x.pallet_number in _want);}).map(function(x){return x.id;}),rows=[];
+            r.data.forEach(function(x){if(x.pallet_number in _want)(x.sample_rows||[]).forEach(function(s){if(s.sample_number>_want[x.pallet_number])rows.push(s.id);});});
+            var err=function(d){if(d.error&&!childWriteError)childWriteError=d.error.message;};
+            return Promise.all([gone.length?supabase.from('pallets').delete().in('id',gone).then(err):null,rows.length?supabase.from('sample_rows').delete().in('id',rows).then(err):null]);
+          });
+        }).then(function(){
           if(onDone){
             if(childWriteError){onDone('Some changes did not save: '+childWriteError+' Please check your connection and save again.');}
             else{onDone(null,realId);}
