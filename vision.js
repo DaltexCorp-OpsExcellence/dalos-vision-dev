@@ -5050,7 +5050,7 @@ function FGView(props){
   function openMovedTarget(id){if(seasonBatches.some(function(b){return b.id===id;})) setSel(id); else window.alert(id+' is not in this list (different season, packhouse or filter).');}
   /* goods inspected twice count once: the latest inspection (potatoes only) */
   var liveBatches=PL?seasonBatches.filter(function(b){return !PL.replaced(b.id);}):seasonBatches;
-  var pvCtx=PV?{names:config.varietiesIdToName,batches:seasonBatches,sections:defSections,canCreate:!!perms.createFG&&isActiveSeason,open:setSel,start:function(o){setReinspect(o);setShowNew(true);setSel(null);}}:null;
+  var pvCtx=PV?{names:config.varietiesIdToName,batches:seasonBatches,sections:defSections,canCreate:!!perms.createFG&&isActiveSeason,open:setSel,contOver:function(id,v){setContainerOverrides(function(p){var n=Object.assign({},p);n[id]=v;return n;});},start:function(o){setReinspect(o);setShowNew(true);setSel(null);}}:null;
   var acceptedCount=liveBatches.filter(function(b){return b.status==='Accepted'||b.status==='Special Accept';}).length; /* 'For export' tile: board Special Accept ships too */
   var holdCount=liveBatches.filter(function(b){return b.status==='Rejected';}).length;
   var escCount=liveBatches.filter(function(b){return b.status==='Escalated';}).length;
@@ -5504,7 +5504,7 @@ function FGView(props){
           vrOn()&&window.VisionReject.DetailBanner({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
           PV&&PV.listing.lotCard(selB,props.onRefreshBatches,pvCtx),
           /* Container number */
-          ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
+          !PV&&ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
             ce('div',null,
               ce('div',{style:{fontSize:10,fontWeight:600,color:getContainer(selB)?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},'Container No'),
               getContainer(selB)
@@ -5708,7 +5708,7 @@ function FGView(props){
         ce('div',{className:'dp-body',key:selB.id},
           vrOn()&&window.VisionReject.DetailBanner({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
           PV&&PV.listing.lotCard(selB,props.onRefreshBatches,pvCtx),
-          ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
+          !PV&&ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
             ce('div',null,
               ce('div',{style:{fontSize:10,fontWeight:600,color:getContainer(selB)?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},'Container No'),
               getContainer(selB)

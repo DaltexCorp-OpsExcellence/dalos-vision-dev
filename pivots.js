@@ -857,10 +857,8 @@ function PivotsInspectionForm(props){
      we get 0 rows updated and show a clear conflict error. */
   var loadedVersionRef=React.useRef(isEdit&&batch?batch.savedAt:null);
 
-  function handleSave(){
-    if(isSaving) return; /* prevent double-save */
-    /* If pre-filled from LOT and inspector hasn't confirmed identity fields, warn once */
-    if(preFilled&&!allUnitConfirmed()&&!unitConfirmWarn){setUnitConfirmWarn(true);return;}
+  /* every reason the lot cannot be saved yet — used by Save and, after a blocked save, to keep the red bar current */
+  function ptSaveErrs(){
     var errs=[];
     /* LOT is optional on potatoes (Tarek 2026-12-16) */
     {}
@@ -918,6 +916,17 @@ function PivotsInspectionForm(props){
       errs.push('Duplicate pallet number'+(_dupLabels.length>1?'s':'')+': '+_dupLabels.join(', ')+' \u2014 give each pallet its own number');
       window.__dupFirstIdx=_dupFirstIdx;
     } else { window.__dupFirstIdx=-1; }
+    return {errs:errs,needRej:_needRej};
+  }
+  React.useEffect(function(){if(!validErrs.length)return;
+    var kind=function(e){return e.replace(/^Bags /,'Bag ').slice(0,9);},had={},now;validErrs.forEach(function(e){had[kind(e)]=1;});
+    try{now=ptSaveErrs().errs.filter(function(e){return had[kind(e)];});}catch(e){return;}
+    if(now.join('|')!==validErrs.join('|'))setValidErrs(now);});
+  function handleSave(){
+    if(isSaving) return; /* prevent double-save */
+    /* If pre-filled from LOT and inspector hasn't confirmed identity fields, warn once */
+    if(preFilled&&!allUnitConfirmed()&&!unitConfirmWarn){setUnitConfirmWarn(true);return;}
+    var _chk=ptSaveErrs(),errs=_chk.errs,_needRej=_chk.needRej;
     setValidErrs(errs);
     if(errs.length>0){
       /* Scroll to first invalid field + flash red ring */
@@ -1879,7 +1888,7 @@ function PivotsInspectionForm(props){
             ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:14,padding:0,lineHeight:1},title:'Remove bag','aria-label':'Remove bag B'+(ri+1),onClick:function(){removeRow(pIdx,row.id);}},pRows.length>1?'×':'')),
           isExp&&ptDefectPanel(pIdx,row,ri),rcLine(pIdx,row,ri,false));
       }),
-      ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:14,padding:'8px 14px',background:'var(--bg2)',borderTop:'2px solid var(--border2)',flexWrap:'wrap'}},
+      ce('div',{className:'pt-rcl',style:{boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'flex-end',gap:14,padding:'8px 14px',background:'var(--bg2)',borderTop:'2px solid var(--border2)',flexWrap:'wrap'}},
         ce('span',{style:{fontSize:11,color:'var(--text3)'}},pRows.length+' bag'+(pRows.length!==1?'s':'')+' · lot average (plain mean of the bags)'),
         !ptWait.length&&ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text2)'}},'Rots '+ptRots.toFixed(2)+' · Skin '+ptSkin.toFixed(2)+' · Size '+ptSizeTot.toFixed(2)),
         ce('span',{style:{fontSize:12,fontWeight:700,fontFamily:'var(--font-mono)',color:avgTotal>10?'var(--red)':avgTotal>5?'var(--amber)':'var(--green)'}},'Lot total: '+(ptWait.length?'\u2014':avgTotal.toFixed(2)+'%')),
@@ -3317,10 +3326,10 @@ function PtRecycleSide(p){
   var avg=function(old){var R=0,K=0,T=0,m=false,c=v.now.length||1;v.now.forEach(function(x){var d=(old&&x.key&&first[x.key]?first[x.key].row:x).defects;R+=ptSecSum(d,S,'Rots');K+=ptSecSum(d,S,'Skin');T+=ptSecSum(d,S);if(parseFloat((d||{}).pt_tuber_moth)>0)m=true;});return (T/c).toFixed(2)+'% '+(m?'C':ptGrade(R/c,K/c));};
   var kg=function(x){return x===undefined||x===null||x===''?'—':x+' kg';},pf=function(x){return x===true?ptBi('PASS'):x===false?ptBi('FAIL'):'—';};
   return wrap(ce('span',null,ce('b',{style:{color:'var(--green)'}},'♻ '+n+' bag'+(n>1?'s':'')+' recycled'),' ',ptAr('شكاير تم تدويرها'),' · Lot ',ce('b',null,avg(true)),' → ',ce('b',{style:{color:'var(--green)'}},avg(false))),
-    v.old.map(function(o,i){var later=v.old.filter(function(x,j){return j>i&&x.key===o.key;})[0],cur=later?null:v.now.filter(function(x){return x.key===o.key;})[0],a=o.row,w=later?later.row:cur,ea=a.extraFields||{},ew=(w&&w.extraFields)||{};
+    v.old.map(function(o){var c=v.now.filter(function(x){return x.key===o.key;})[0];return {o:o,nm:c?c.label:o.label,live:!!c};}).sort(function(x,y){return (y.live-x.live)||((parseInt(x.nm.slice(1),10)||0)-(parseInt(y.nm.slice(1),10)||0))||(x.o.key<y.o.key?-1:x.o.key>y.o.key?1:0)||v.old.indexOf(x.o)-v.old.indexOf(y.o);}).map(function(q0,i){var o=q0.o,nth=v.old.filter(function(x){return x.key===o.key;}).indexOf(o)+1,later=v.old.filter(function(x,j){return j>v.old.indexOf(o)&&x.key===o.key;})[0],cur=later?null:v.now.filter(function(x){return x.key===o.key;})[0],a=o.row,w=later?later.row:cur,ea=a.extraFields||{},ew=(w&&w.extraFields)||{};
       var line=function(l,x,y,bi){return ce(React.Fragment,{key:l},ce('span',{style:{color:'var(--text2)'}},bi||ptBi(l)),ce('span',{style:{color:'var(--text3)'}},x),ce('b',{style:{fontWeight:600}},w?y:'—'));};
       return ce('div',{key:o.id,style:{padding:'9px 10px',borderTop:i?'1px solid var(--border)':0}},
-        ce('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)',gap:'5px 12px',fontSize:12}},ce('b',null,cur?cur.label:o.label),ce('b',{style:{fontSize:11,color:'var(--text3)'}},ptBi('Original \ud83d\udd12',PT_AR.Original)),ce('b',{style:{fontSize:11,color:'var(--green)'}},later?ptBi('Recycled again','تم تدويرها تاني'):w?ptBi('New · counts','الجديدة · المعتمدة'):ptBi('Bag removed later','تم حذف الشيكارة')),
+        ce('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)',gap:'5px 12px',fontSize:12}},ce('b',null,q0.nm,q0.nm!==o.label&&ce('span',{style:{fontWeight:400,fontSize:11,color:'var(--text3)'}},' was '+o.label)),ce('b',{style:{fontSize:11,color:'var(--text3)'}},nth>1?ptBi('Sample '+nth+' \ud83d\udd12','العينة '+nth):ptBi('Original \ud83d\udd12',PT_AR.Original)),ce('b',{style:{fontSize:11,color:'var(--green)'}},later?ptBi('Recycled again','تم تدويرها تاني'):w?ptBi('New · counts','الجديدة · المعتمدة'):ptBi('Bag removed later','تم حذف الشيكارة')),
           line('Sample',kg(ea.sample_kg),kg(ew.sample_kg)),line('Bag',kg(a.cartonWt),kg(w&&w.cartonWt)),line('Sand',kg(ea.sand_kg),kg(ew.sand_kg)),
           S.map(function(q){return line(q.section,ptSecSum(a.defects,S,q.section).toFixed(2)+'%',w?ptSecSum(w.defects,S,q.section).toFixed(2)+'%':'',ptSecBi(q));}),
           line('Total',ptSecSum(a.defects,S).toFixed(2)+'%',w?ptSecSum(w.defects,S).toFixed(2)+'%':''),line('Result',pf(a.pass),pf(w&&w.pass))),
@@ -3426,6 +3435,33 @@ function PtLotCard(props){
     ed&&ce(PtLotInput,{id:b.id,value:lot,autoFocus:true,mates:ptMates(b,props.batches),onSaved:props.onSaved,onCancel:function(){setEd(false);},onDone:function(v){setNow(v);setEd(false);}}));
 }
 
+/* side view: Container or Vessel + truck. A vessel lot is saved in three places (vessel, truck_no and
+   container_number = 'Vessel / Truck'), so it has its own editor: the shared one changed only the last. */
+function PtContCard(props){
+  var b=props.batch;var s=React.useState(null);var v=s[0];var setV=s[1];var s2=React.useState(null);var ed=s2[0];var setEd=s2[1];var s3=React.useState('');var st=s3[0];var setSt=s3[1];
+  React.useEffect(function(){var alive=true;supabase.from('inspections').select('transport_mode,vessel,truck_no,container_number').eq('id',b.id).maybeSingle().then(function(r){if(alive)setV(r.error||!r.data?{err:true}:r.data);},function(){if(alive)setV({err:true});});return function(){alive=false;};},[b.id,b.container,b.savedAt]);
+  var ves=!!v&&v.transport_mode==='vessel',ref=v&&!v.err?(ves?(v.vessel||v.container_number||''):(v.container_number||'')):(b.container||''),truck=(v&&v.truck_no)||'',busy=st==='saving';
+  var lab=function(t,ar,x){return ce('label',{style:{display:'block',fontSize:11,color:'var(--text2)',flex:'1 1 120px',minWidth:0}},t+' ',ptAr(ar),x);};
+  var inp=function(k,ph,al){return ce('input',{className:'form-input','aria-label':al,value:ed[k],disabled:busy,maxLength:80,placeholder:ph,autoFocus:k==='ref',onChange:function(e){var o={};o[k]=e.target.value;setEd(Object.assign({},ed,o));if(st&&!busy)setSt('');},onKeyDown:function(e){if(e.key==='Enter')go();else if(e.key==='Escape'){e.stopPropagation();setEd(null);}},style:{fontFamily:'var(--font-mono)',fontSize:12,width:'100%',marginTop:3}});};
+  var r0=ed?ed.ref.trim():'',t0=ed?ed.truck.trim():'',ok=!!ed&&!busy&&(ed.ves?!!r0:!!(r0||t0))&&(ed.ves!==ves||r0!==ref||t0!==truck);
+  function go(){if(!ok)return;setSt('saving');var c=ed.ves?r0+(t0?' / '+t0:''):(r0.toUpperCase()||null);
+    supabase.from('inspections').update({transport_mode:ed.ves?'vessel':'container',vessel:ed.ves?r0:null,truck_no:t0||null,container_number:c,updated_at:new Date().toISOString()}).eq('id',b.id).select('transport_mode,vessel,truck_no,container_number').then(function(r){
+      if(r.error)throw new Error(r.error.message);if(!r.data||!r.data.length)throw new Error('you may not have access to change this inspection');
+      return supabase.from('pallets').update({container_number:c}).eq('inspection_id',b.id).then(function(){setV(r.data[0]);setEd(null);setSt('');if(props.over)props.over(b.id,c||'');if(props.onSaved)props.onSaved([b.id]);});
+    }).then(null,function(e){setSt('Not saved: '+((e&&e.message)||'no connection')+'. Try again.');});}
+  return ce('div',{style:{padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(ref?'var(--border)':'var(--amber-border)'),background:ref?'var(--bg2)':'var(--amber-bg)'}},
+    ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}},
+      ce('div',{style:{minWidth:0}},
+        ce('div',{style:{fontSize:10,fontWeight:600,color:ref?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},ves?'Vessel':'Container No'),
+        !ed&&(ref?ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:'var(--text)',overflowWrap:'anywhere'}},ref):ce('div',{style:{fontSize:12,color:'var(--amber)',fontWeight:500}},'Not assigned yet')),
+        !ed&&truck&&ce('div',{style:{fontSize:11,color:'var(--text2)',marginTop:2}},'Truck ',ce('span',{style:{fontFamily:'var(--font-mono)'}},truck))),
+      !ed&&ce('button',{type:'button',className:'btn btn-sm',disabled:!v||v.err,style:{flexShrink:0,fontSize:11,background:ref?'var(--card)':'var(--amber)',color:ref?'var(--text2)':'#fff',border:'1px solid '+(ref?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setSt('');setEd({ves:ves,ref:ref,truck:truck});}},ref?'Edit':'+ Add container')),
+    ed&&ce('div',{style:{marginTop:6}},
+      ce('div',{className:'pt-seg',role:'group','aria-label':'Shipment type',style:{marginBottom:8}},[[false,'Container','حاويه'],[true,'Vessel','مركب']].map(function(o){var on=ed.ves===o[0];return ce('button',{key:o[1],type:'button',disabled:busy,'aria-pressed':on,className:on?'on':'',onClick:function(){if(!on)setEd(Object.assign({},ed,{ves:o[0],ref:o[0]===ves?ref:''}));}},o[1]+' ',ptAr(o[2]));})),
+      ce('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},lab(ed.ves?'Vessel name':'Container No',ed.ves?'اسم المركب':'رقم الحاويه',inp('ref',ed.ves?'e.g. MV Nour Al Sahel':'e.g. AMCU 9327595',ed.ves?'Vessel name':'Container No')),lab('Truck No','رقم العربيه',inp('truck','optional','Truck No'))),
+      ce('div',{style:{display:'flex',gap:8,marginTop:8}},ce('button',{type:'button',className:'btn btn-primary btn-sm',disabled:!ok,style:{opacity:ok?1:.5},onClick:go},busy?'Saving\u2026':'Save'),ce('button',{type:'button',className:'btn btn-secondary btn-sm',disabled:busy,onClick:function(){setEd(null);setSt('');}},'Cancel')),
+      st&&!busy&&ce('div',{role:'alert',style:{fontSize:11,color:'var(--red)',marginTop:4}},st)));
+}
 /* ── LISTING (FGView) — potato pieces of the inspections list + detail panel ─────────────── */
 var listing={
   /* 3rd KPI tile: bags sampled instead of pallets */
@@ -3455,7 +3491,7 @@ var listing={
           ce('div',{style:{flex:'1 1 140px',minWidth:0}},ce('div',{style:{fontSize:11,fontFamily:'var(--font-mono)',color:'var(--text2)'}},c||'No container'),ce('div',{style:{fontSize:11,color:'var(--text3)'}},[b.date,listing.bagsLabel(b)].filter(Boolean).join(' \u00b7 '))),
           ce('div',{style:{flex:'0 1 240px'}},ce(PtLotInput,{id:b.id,value:'',mates:ptMates(b,o.all),onSaved:o.onSaved})));})));
   },
-  lotCard:function(b,onSaved,ctx){ctx=ctx||{};return ce(React.Fragment,{key:'lot'+b.id},ce(PtRecycleSide,{key:'rc'+b.id,batch:b,sections:ctx.sections}),ce(PtRepeat,{key:'re'+b.id,batch:b,ctx:ctx}),ce(PtLotCard,{key:'lot'+b.id,batch:b,batches:ctx.batches,onSaved:onSaved}));},
+  lotCard:function(b,onSaved,ctx){ctx=ctx||{};return ce(React.Fragment,{key:'lot'+b.id},ce(PtRecycleSide,{key:'rc'+b.id,batch:b,sections:ctx.sections}),ce(PtRepeat,{key:'re'+b.id,batch:b,ctx:ctx}),ce(PtLotCard,{key:'lot'+b.id,batch:b,batches:ctx.batches,onSaved:onSaved}),ce(PtContCard,{key:'ct'+b.id,batch:b,over:ctx.contOver,onSaved:onSaved}));},
   labels:{container:'LOT · Session',variety:'Varieties',brix:'Bags'},
   idCell:function(b,cont){
     /* no LOT: lead with the vessel / container, else the session ID */
