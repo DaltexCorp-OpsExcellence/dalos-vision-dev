@@ -3149,12 +3149,12 @@ var listing={
   /* last KPI tile, split: No container | No LOT — each half opens its own list */
   missingTile:function(o){
     function half(label,n,open,on,k){
-      return ce('button',{type:'button',key:label,disabled:!n,'aria-expanded':!!(n&&open),onClick:on,style:{flex:1,minWidth:0,textAlign:'left',border:0,borderLeft:k?'1px solid var(--border2)':0,background:n&&open?'var(--amber-bg)':'transparent',padding:'14px 16px',font:'inherit',color:'inherit',cursor:n?'pointer':'default'}},
+      return ce('button',{type:'button',key:label,disabled:!n,'aria-expanded':!!(n&&open),onClick:on,style:{flex:'1 1 112px',minWidth:0,textAlign:'left',border:0,boxShadow:k?'-1px -1px 0 var(--border2)':'none',background:n&&open?'var(--amber-bg)':'transparent',padding:'14px 16px',font:'inherit',color:'inherit',cursor:n?'pointer':'default'}},
         ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:6}},ce('div',{className:'kpi-label'},label),
           n>0&&ce('span',{style:{fontSize:9,color:'var(--amber)',fontWeight:500,whiteSpace:'nowrap'}},open?'\u25b2':'\u25bc view')),
         ce('div',{className:'kpi-value',style:{color:n?'var(--amber)':'var(--text)'}},n),
         ce('div',{className:'kpi-sub',style:{color:n?'var(--amber)':'var(--text3)'}},n?'Click to assign':'All assigned'));}
-    return ce('div',{className:'kpi',style:{padding:0,display:'flex',overflow:'hidden'}},half('No container',o.cont,o.contOpen,o.onCont,0),half('No LOT',o.lot,o.lotOpen,o.onLot,1));
+    return ce('div',{className:'kpi',style:{padding:0,display:'flex',flexWrap:'wrap',overflow:'hidden'}},half('No container',o.cont,o.contOpen,o.onCont,0),half('No LOT',o.lot,o.lotOpen,o.onLot,1));
   },
   missingLotPanel:function(o){
     if(!o.batches.length) return null;
