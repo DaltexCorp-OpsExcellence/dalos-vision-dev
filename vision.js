@@ -4841,6 +4841,11 @@ function FGView(props){
   var stateCQC=useState(null); var cqcBatch=stateCQC[0]; var setCqcBatch=stateCQC[1];
   var stateContEdit=useState(false); var showContEdit=stateContEdit[0]; var setShowContEdit=stateContEdit[1];
   var stateMissing=useState(false); var showMissing=stateMissing[0]; var setShowMissing=stateMissing[1];
+  /* potatoes: linked second inspections + recycled bags (pivots.js links); null for orchards */
+  var PL=PV&&PV.links||null; var sPLt=useState(0);
+  React.useEffect(function(){return PL?PL.watch(function(){sPLt[1](function(n){return n+1;});}):undefined;},[cropId]);
+  React.useEffect(function(){if(PL)PL.load();},[cropId,props.batches]);
+  var sReins=useState(null); var reinspect=sReins[0]; var setReinspect=sReins[1];
   var sMissLot=useState(false); var showMissLot=sMissLot[0]; var setShowMissLot=sMissLot[1]; /* potatoes: 'No LOT' list */
   var stateContainers=useState({}); var containerOverrides=stateContainers[0]; var setContainerOverrides=stateContainers[1];
   var sEscModal=useState(null); var escModal=sEscModal[0]; var setEscModal=sEscModal[1];
@@ -4872,7 +4877,7 @@ function FGView(props){
       if(!map[key]){map[key]={lotKey:key,units:[]};order.push(key);}
       map[key].units.push(b);
     });
-    return order.map(function(k){return map[k];});
+    return order.map(function(k){if(PL)map[k].units=PL.order(map[k].units);return map[k];});
   }
   function buildContainerGroups(unitRows){
     /* Unassigned first, then sorted container numbers */
@@ -4929,6 +4934,7 @@ function FGView(props){
       if(visionCrumbGuard&&!visionCrumbGuard()){try{history.pushState(Object.assign({},history.state,{vform:1}),'');}catch(e){}return;}
       _formHist.current=false;setShowNew(false);setEditBatch(null);setRecoveryDraft(null);}
     window.addEventListener('popstate',onPop);return function(){window.removeEventListener('popstate',onPop);};},[_formOpen]);
+  React.useEffect(function(){if(!_formOpen)setReinspect(null);},[_formOpen]);
   function closeForm(){var popIt=_formHist.current;_formHist.current=false;setShowNew(false);setEditBatch(null);setRecoveryDraft(null);
     if(navBack){try{if(history.state&&history.state.vform)history.replaceState(Object.assign({},history.state,{vform:0}),'');}catch(e){}navBack();}
     else if(popIt){try{if(history.state&&history.state.vform)history.back();}catch(e){}}}
@@ -4938,7 +4944,7 @@ function FGView(props){
 
   if(showNew||editBatch){
     if(cropId==='potatoes'&&!PV) return ce(PivotsMissing,{onClose:closeForm});
-    return ce(PV?PV.InspectionForm:InspectionForm,{batch:editBatch,packhouse:packhouse,cropId:cropId,config:config,batches:batches,currentUser:currentUser,onAddBatch:onAddBatch,onRefreshBatches:props.onRefreshBatches,recoveryDraft:recoveryDraft?recoveryDraft.snapshot:null,recoveryDraftId:recoveryDraft?recoveryDraft.id:null,onInvalidateSelB:function(ids){setSelBData(function(prev){var u=Object.assign({},prev);ids.forEach(function(id){delete u[id];});return u;});},onDiscardDraft:function(){setRecoveryDraft(null);setFormKey(function(k){return k+1;});},key:'insp-form-'+formKey,onClose:closeForm});
+    return ce(PV?PV.InspectionForm:InspectionForm,{batch:editBatch,packhouse:packhouse,cropId:cropId,config:config,batches:batches,currentUser:currentUser,onAddBatch:onAddBatch,onRefreshBatches:props.onRefreshBatches,recoveryDraft:recoveryDraft?recoveryDraft.snapshot:null,recoveryDraftId:recoveryDraft?recoveryDraft.id:null,reinspect:editBatch||recoveryDraft?null:reinspect,onInvalidateSelB:function(ids){setSelBData(function(prev){var u=Object.assign({},prev);ids.forEach(function(id){delete u[id];});return u;});},onDiscardDraft:function(){setRecoveryDraft(null);setFormKey(function(k){return k+1;});},key:'insp-form-'+formKey,onClose:closeForm});
   }
   if(cqcBatch){
     var existingReport=CLIENT_QC_REPORTS[cqcBatch.id]||null;
@@ -5041,11 +5047,14 @@ function FGView(props){
   var selB=sel?seasonBatches.find(function(b){return b.id===sel;}):null;
   /* "moved to" link: open the target in the side panel when it's in this list */
   function openMovedTarget(id){if(seasonBatches.some(function(b){return b.id===id;})) setSel(id); else window.alert(id+' is not in this list (different season, packhouse or filter).');}
-  var acceptedCount=seasonBatches.filter(function(b){return b.status==='Accepted'||b.status==='Special Accept';}).length; /* 'For export' tile: board Special Accept ships too */
-  var holdCount=seasonBatches.filter(function(b){return b.status==='Rejected';}).length;
-  var escCount=seasonBatches.filter(function(b){return b.status==='Escalated';}).length;
-  var avgTotal=seasonBatches.length?Math.round(seasonBatches.reduce(function(s,b){return s+b.totalDefect;},0)/seasonBatches.length*10)/10:0;
-  var missingContCount=seasonBatches.filter(function(b){return !getContainer(b);}).length;
+  /* goods inspected twice count once: the latest inspection (potatoes only) */
+  var liveBatches=PL?seasonBatches.filter(function(b){return !PL.replaced(b.id);}):seasonBatches;
+  var pvCtx=PV?{batches:seasonBatches,sections:defSections,canCreate:!!perms.createFG&&isActiveSeason,open:setSel,start:function(o){setReinspect(o);setShowNew(true);setSel(null);}}:null;
+  var acceptedCount=liveBatches.filter(function(b){return b.status==='Accepted'||b.status==='Special Accept';}).length; /* 'For export' tile: board Special Accept ships too */
+  var holdCount=liveBatches.filter(function(b){return b.status==='Rejected';}).length;
+  var escCount=liveBatches.filter(function(b){return b.status==='Escalated';}).length;
+  var avgTotal=liveBatches.length?Math.round(liveBatches.reduce(function(s,b){return s+b.totalDefect;},0)/liveBatches.length*10)/10:0;
+  var missingContCount=liveBatches.filter(function(b){return !getContainer(b);}).length;
 
   /* ── Computed values for new KPIs ── */
   var totalPallets=seasonBatches.reduce(function(s,b){return s+(b.palletCount||0);},0);
@@ -5073,12 +5082,12 @@ function FGView(props){
       ce('div',null,
         ce('div',{style:{fontSize:11,fontWeight:600,letterSpacing:'.06em',textTransform:'uppercase',color:'var(--text3)',marginBottom:8}},'Season overview'),
         ce('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}},
-        ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Inspected'),ce('div',{className:'kpi-value'},seasonBatches.length),ce('div',{className:'kpi-sub'},'Sessions '+viewSeason)),
+        ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Inspected'),ce('div',{className:'kpi-value'},liveBatches.length),ce('div',{className:'kpi-sub'},liveBatches.length<seasonBatches.length?'Lots \u00b7 '+(seasonBatches.length-liveBatches.length)+' repeat inspection'+(seasonBatches.length-liveBatches.length>1?'s':''):'Sessions '+viewSeason)),
         ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Avg defects'),ce('div',{className:'kpi-value',style:{color:avgTotal>8?'var(--red)':avgTotal>4?'var(--amber)':'var(--green)'}},avgTotal+'%'),ce('div',{className:'kpi-sub'},'All sessions')),
         PV?PV.listing.kpiTile(seasonBatches):ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Total pallets'),ce('div',{className:'kpi-value',style:{color:'#185FA5'}},totalPallets),ce('div',{className:'kpi-sub'},'This season')),
         ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Containers'),ce('div',{className:'kpi-value',style:{color:'#185FA5'}},uniqueContainers),ce('div',{className:'kpi-sub'},'Unique')),
         ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Accepted'),ce('div',{className:'kpi-value',style:{color:'var(--green)'}},acceptedCount),ce('div',{className:'kpi-sub'},'For export')),
-        PV?PV.listing.missingTile({cont:missingContCount,lot:seasonBatches.filter(function(b){return !b.lot;}).length,contOpen:showMissing,lotOpen:showMissLot,onCont:function(){setShowMissLot(false);setShowMissing(!showMissing);},onLot:function(){setShowMissing(false);setShowMissLot(!showMissLot);}}):
+        PV?PV.listing.missingTile({cont:missingContCount,lot:liveBatches.filter(function(b){return !b.lot;}).length,contOpen:showMissing,lotOpen:showMissLot,onCont:function(){setShowMissLot(false);setShowMissing(!showMissing);},onLot:function(){setShowMissing(false);setShowMissLot(!showMissLot);}}):
         ce('div',{className:'kpi',style:{cursor:missingContCount>0?'pointer':'default',border:showMissing?'1.5px solid var(--amber)':'',transition:'border .15s'},onClick:function(){if(missingContCount>0) setShowMissing(!showMissing);}},
           ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between'}},
             ce('div',{className:'kpi-label'},'No container'),
@@ -5156,7 +5165,7 @@ function FGView(props){
       })()
     ),
 
-    PV&&showMissLot&&PV.listing.missingLotPanel({batches:seasonBatches.filter(function(b){return !b.lot;}),contOf:getContainer,onSaved:props.onRefreshBatches,onClose:function(){setShowMissLot(false);}}),
+    PV&&showMissLot&&PV.listing.missingLotPanel({all:seasonBatches,batches:liveBatches.filter(function(b){return !b.lot;}),contOf:getContainer,onSaved:props.onRefreshBatches,onClose:function(){setShowMissLot(false);}}),
     /* MISSING CONTAINER PANEL — slides in below KPI strip */
     showMissing&&missingContCount>0&&ce('div',{style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',borderRadius:'var(--r2)',padding:'16px 18px',marginBottom:18}},
       ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}},
@@ -5167,7 +5176,7 @@ function FGView(props){
         ce('button',{className:'btn btn-sm',style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'var(--amber)'},onClick:function(){setShowMissing(false);}},'\u2715 Close')
       ),
       ce('div',{style:{display:'flex',flexDirection:'column',gap:8}},
-        seasonBatches.filter(function(b){return !getContainer(b);}).map(function(b){
+        liveBatches.filter(function(b){return !getContainer(b);}).map(function(b){
           return ce(MissingContainerRow,{key:b.id,batch:b,savedVal:containerOverrides[b.id]||'',onSave:saveContainer});
         })
       )
@@ -5343,7 +5352,7 @@ function FGView(props){
                 var isCollapsed=!!collapsedLots[groupKey];
                 var escUnits=units.filter(function(u){return u.status==='Escalated';});
                 var rejUnits=units.filter(function(u){return u.status==='Rejected'||u.status==='Special Reject';});
-                var accUnits=units.filter(function(u){return u.status==='Accepted'||u.status==='Special Accept';});
+                var accUnits=units.filter(function(u){return (u.status==='Accepted'||u.status==='Special Accept')&&!(PL&&PL.replaced(u.id));});
                 /* Header label */
                 var isGrapesUnassigned=isGrapesGroup&&!grp.contKey;
                 var hdrBg=isGrapesGroup?(isGrapesUnassigned?'#78450a':'#1e2d25'):'var(--accent)';
@@ -5492,7 +5501,7 @@ function FGView(props){
         ),
         ce('div',{className:'dp-body',key:selB.id},
           vrOn()&&window.VisionReject.DetailBanner({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
-          PV&&PV.listing.lotCard(selB,props.onRefreshBatches),
+          PV&&PV.listing.lotCard(selB,props.onRefreshBatches,pvCtx),
           /* Container number */
           ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
             ce('div',null,
@@ -5697,7 +5706,7 @@ function FGView(props){
         ),
         ce('div',{className:'dp-body',key:selB.id},
           vrOn()&&window.VisionReject.DetailBanner({batch:selB,currentUser:currentUser,onOpen:props.onOpenReview}),
-          PV&&PV.listing.lotCard(selB,props.onRefreshBatches),
+          PV&&PV.listing.lotCard(selB,props.onRefreshBatches,pvCtx),
           ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(getContainer(selB)?'var(--border)':'var(--amber-border)'),background:getContainer(selB)?'var(--bg2)':'var(--amber-bg)'}},
             ce('div',null,
               ce('div',{style:{fontSize:10,fontWeight:600,color:getContainer(selB)?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},'Container No'),
