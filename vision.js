@@ -835,7 +835,8 @@ function InspectionForm(props){
     importer:importer,importerAddr:importerAddr,stickerImg:stickerImg,
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
     cartonType:cartonType,grpSessionId:grpSessionId||null};
-  var sDeletedPallets=useState([]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
+  var sDeletedPallets=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedPalletIds)||[]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
+  snapRef.current.deletedPalletIds=deletedPalletIds;
   var sMovedOut=useState([]); var movedOut=sMovedOut[0]; var setMovedOut=sMovedOut[1];
   var sRemovedP=useState([]); var removedPallets=sRemovedP[0]; var setRemovedPallets=sRemovedP[1];
   var sActivePallet=useState(0); var activePalletIdx=sActivePallet[0]; var setActivePalletIdx=sActivePallet[1];
@@ -952,6 +953,9 @@ function InspectionForm(props){
                 rows:rows.length?rows:[newRow(pal.pallet_number)]
               };
             });
+            /* restoring a draft: the draft's pallets are already on screen — loading the saved ones over them lost
+               every unsaved pallet/bag value (Tarek 2026-12-16) */
+            if(props.recoveryDraft&&(props.recoveryDraft.pallets||[]).length){console.log('[DalOS] Draft restored — saved pallets not loaded over it');return;}
             if(newPallets.length>0){setPallets(newPallets);setActivePalletIdx(0);
               /* Repair header/pallet trace-code desync: merge any trace code assigned to a
                  pallet but missing from the session (header) list, so the Trace Codes card
@@ -983,6 +987,7 @@ function InspectionForm(props){
   /* Extra label stickers — each: {img:'', checks:{}} */
   var sExtraLabels=useState(batch&&batch.extraLabels?batch.extraLabels:[]);
   var extraLabels=sExtraLabels[0]; var setExtraLabels=sExtraLabels[1];
+  snapRef.current.extraLabels=extraLabels; /* declared after the snapshot above, so it was always saved empty */
   function addExtraLabel(){if(extraLabels.length>=1) return;markDirty();setExtraLabels(function(prev){return prev.concat([{img:'',checks:{}}]);});}
   function removeExtraLabel(idx){markDirty();setExtraLabels(function(prev){return prev.filter(function(_,i){return i!==idx;});});}
   function setExtraLabelImg(idx,v){markDirty();setExtraLabels(function(prev){return prev.map(function(l,i){return i!==idx?l:Object.assign({},l,{img:v});});});}
@@ -5276,6 +5281,8 @@ function FGView(props){
               if(dr.inspection_id){
                 var existingBatch=batches.find(function(b){return b.id===dr.inspection_id;});
                 if(existingBatch){
+                  if(existingBatch.savedAt&&new Date(existingBatch.savedAt)>new Date(dr.last_autosaved_at)
+                    &&!window.confirm(dr.inspection_id+' was changed after this draft was written.\n\nRestoring shows the older draft values; saving would put them over the newer ones.\n\nRestore anyway?')) return;
                   setRecoveryDraft(dr);
                   setEditBatch(existingBatch);
                   setSel(null);

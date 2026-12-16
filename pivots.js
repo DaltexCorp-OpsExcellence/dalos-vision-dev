@@ -304,7 +304,7 @@ function PivotsInspectionForm(props){
   React.useEffect(function(){
     var rd=props.recoveryDraft;
     if(!rd) return;
-    if(rd.stickerChecks) setStickerChecks(rd.stickerChecks);
+    if(rd.stickerChecks) setStickerChecks(ptStickerKeys(rd.stickerChecks));
     if(rd.extraLabels) setExtraLabels(rd.extraLabels);
   },[]);
   function safeClose(){
@@ -647,7 +647,8 @@ function PivotsInspectionForm(props){
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
     cartonType:cartonType,grpSessionId:grpSessionId||null,extraVarieties:extraVarieties,outcome:outcome,transportMode:transportMode,vessel:vessel,truckNo:truckNo,removedBags:removedBags,
     pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:p.caption};}):undefined};
-  var sDeletedPallets=useState([]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
+  var sDeletedPallets=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedPalletIds)||[]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
+  snapRef.current.deletedPalletIds=deletedPalletIds;
   var sActivePallet=useState(0); var activePalletIdx=sActivePallet[0]; var setActivePalletIdx=sActivePallet[1];
   var sExp=useState(null); var expandedRow=sExp[0]; var setExpandedRow=sExp[1];
   /* pfTried: tracks rows where P/F was clicked while fields were incomplete — triggers red highlights */
@@ -754,6 +755,9 @@ function PivotsInspectionForm(props){
                 rows:rows.length?rows:[newRow(pal.pallet_number)]
               };
             });
+            /* restoring a draft: the draft's pallets are already on screen — loading the saved ones over them lost
+               every unsaved pallet/bag value (Tarek 2026-12-16) */
+            if(props.recoveryDraft&&(props.recoveryDraft.pallets||[]).length){console.log('[DalOS] Draft restored — saved pallets not loaded over it');return;}
             if(newPallets.length>0){setPallets(newPallets);setActivePalletIdx(0);
               if((!props.recoveryDraft)){var _xv=[];newPallets.forEach(function(p){(p.rows||[]).forEach(function(r){var v=(r.sampleVariety||'').trim();if(v&&v!==batch.variety&&v!==batch.variety2&&_xv.indexOf(v)<0)_xv.push(v);});});if(_xv.length)setExtraVarieties(_xv);}
               /* Repair header/pallet trace-code desync: merge any trace code assigned to a
@@ -786,6 +790,7 @@ function PivotsInspectionForm(props){
   /* Extra label stickers — each: {img:'', checks:{}} */
   var sExtraLabels=useState(batch&&batch.extraLabels?batch.extraLabels:[]);
   var extraLabels=sExtraLabels[0]; var setExtraLabels=sExtraLabels[1];
+  snapRef.current.extraLabels=extraLabels; /* declared after the snapshot above, so it was always saved empty */
   
   function addExtraLabel(){if(extraLabels.length>=1) return;markDirty();setExtraLabels(function(prev){return prev.concat([{img:'',checks:{}}]);});}
   function toggleCheck(k){markDirty();setStickerChecks(function(prev){var n=Object.assign({},prev);n[k]=!n[k];return n;});}
