@@ -595,6 +595,7 @@ function PivotsInspectionForm(props){
     setContainer(src.container||'');
     {var _pr=ptParseRef(src.container);setTransportMode(_pr.mode);setVessel(_pr.vessel);setTruckNo(_pr.truck);if(_pr.mode==='vessel')setContainer('');
       if(src.id)supabase.from('inspections').select('transport_mode,vessel,truck_no').eq('id',src.id).single().then(function(r){if(r.error||!r.data||r.data.transport_mode!=='vessel')return;setTransportMode('vessel');setVessel(r.data.vessel||'');setTruckNo(r.data.truck_no||'');setContainer('');});
+      if(src.id&&!src.extraVarieties)supabase.from('inspections').select('extra_varieties').eq('id',src.id).maybeSingle().then(function(r){var L=r.data&&r.data.extra_varieties;if(Array.isArray(L)&&L.length)setExtraVarieties(function(now){return now.length?now:L;});}); /* the listing row does not carry them */
       if(src.id)ptFetchPackHarvest(src.id).then(function(v){if(!v)return;if(v.packing_location)setPackLoc(v.packing_location);if(v.harvest_type)setHarvestType(v.harvest_type);});}
     setVariety(src.variety||'');
     setCls(src.cls||'');
@@ -707,7 +708,7 @@ function PivotsInspectionForm(props){
     supabase.from('inspections').select('outcome,extra_varieties').eq('id',batch.id).single().then(function(r){
       if(r.error||!r.data) return;
       if(r.data.outcome) setOutcome(r.data.outcome);
-      if(Array.isArray(r.data.extra_varieties)&&r.data.extra_varieties.length) setExtraVarieties(r.data.extra_varieties);
+      if(Array.isArray(r.data.extra_varieties)&&r.data.extra_varieties.length) setExtraVarieties(function(L){return r.data.extra_varieties.concat(L.filter(function(v){return v&&r.data.extra_varieties.indexOf(v)<0;}));}); /* merged with the bags' varieties: either load can finish last */
     });
   },[]);
   React.useEffect(function(){
@@ -780,7 +781,7 @@ function PivotsInspectionForm(props){
                every unsaved pallet/bag value (Tarek 2026-12-16) */
             if(props.recoveryDraft&&(props.recoveryDraft.pallets||[]).length){console.log('[DalOS] Draft restored — saved pallets not loaded over it');return;}
             if(newPallets.length>0){setPallets(newPallets);setActivePalletIdx(0);
-              if((!props.recoveryDraft)){var _xv=[];newPallets.forEach(function(p){(p.rows||[]).forEach(function(r){var v=(r.sampleVariety||'').trim();if(v&&v!==batch.variety&&v!==batch.variety2&&_xv.indexOf(v)<0)_xv.push(v);});});if(_xv.length)setExtraVarieties(_xv);}
+              if((!props.recoveryDraft)){var _xv=[];newPallets.forEach(function(p){(p.rows||[]).forEach(function(r){var v=(r.sampleVariety||'').trim();if(v&&v!==batch.variety&&v!==batch.variety2&&_xv.indexOf(v)<0)_xv.push(v);});});if(_xv.length)setExtraVarieties(function(L){return L.concat(_xv.filter(function(v){return L.indexOf(v)<0;}));});}
               /* Repair header/pallet trace-code desync: merge any trace code assigned to a
                  pallet but missing from the session (header) list, so the Trace Codes card
                  shows EVERY code actually in use (not just the header subset) and the next
@@ -3270,7 +3271,7 @@ function PtDefCompare(p){
 }
 /* reason dialog, used for recycling, starting a 2nd inspection and linking one */
 function PtAsk(p){
-  var s1=React.useState('');var rs=s1[0];var s2=React.useState('');var nt=s2[0];var s3=React.useState('');var st=s3[0];var setSt=s3[1];var s4=React.useState(p.pick?(p.pick[0]||{}).id||'':'');
+  var s1=React.useState('');var rs=s1[0];var s2=React.useState('');var nt=s2[0];var s3=React.useState('');var st=s3[0];var setSt=s3[1];var s4=React.useState(p.picked||'') /* a link is permanent: nothing is chosen for the user unless the LOT matches */;
   var alive=React.useRef(true);React.useEffect(function(){alive.current=true;return function(){alive.current=false;};},[]);
   var busy=st==='busy',ok=!!rs&&(rs!=='other'||nt.trim())&&(!p.pick||s4[0])&&!busy;
   React.useEffect(function(){function k(e){if(e.key==='Escape'){e.stopPropagation();e.preventDefault();if(!busy)p.onCancel();}}window.addEventListener('keydown',k,true);return function(){window.removeEventListener('keydown',k,true);};});
@@ -3278,8 +3279,8 @@ function PtAsk(p){
   var box=ce('div',{role:'dialog','aria-modal':'true','aria-label':p.title,onClick:function(e){e.stopPropagation();if(e.target===e.currentTarget&&!busy)p.onCancel();},style:{position:'fixed',inset:0,zIndex:300,background:'rgba(20,28,22,.45)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
     ce('div',{style:{background:'#fff',borderRadius:14,padding:20,width:460,maxWidth:'100%',maxHeight:'90vh',overflowY:'auto',boxSizing:'border-box',boxShadow:'0 18px 60px rgba(0,0,0,.3)'}},
       ce('div',{style:{fontFamily:'var(--font-display)',fontSize:20,marginBottom:6}},p.title),ce('div',{style:{fontSize:13,color:'var(--text2)',lineHeight:1.5,marginBottom:14}},p.text),
-      p.pick&&ce('div',{style:{marginBottom:12}},ce('label',{className:'form-label'},'Earlier inspection'),ce('select',{className:'form-select','aria-label':'Earlier inspection',value:s4[0],onChange:function(e){s4[1](e.target.value);},style:{width:'100%'}},
-        p.pick.map(function(b){return ce('option',{key:b.id,value:b.id},[b.id,b.lot?'LOT '+b.lot:'No LOT',b.date,b.variety,b.container].filter(Boolean).join(' · '));}))),
+      p.pick&&ce('div',{style:{marginBottom:12}},ce('label',{className:'form-label'},'Earlier inspection ',ce('span',{style:{color:'var(--red)'}},'*')),ce('select',{className:'form-select','aria-label':'Earlier inspection',value:s4[0],onChange:function(e){s4[1](e.target.value);},style:{width:'100%'}},
+        ce('option',{value:''},'— Choose —'),p.pick.map(function(b){return ce('option',{key:b.id,value:b.id},[b.id,b.lot?'LOT '+b.lot:'No LOT',b.date,b.variety,b.container].filter(Boolean).join(' · '));}))),
       ce('label',{className:'form-label'},'Reason ',ce('span',{style:{color:'var(--red)'}},'*')),
       ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6,margin:'4px 0 12px'}},p.reasons.map(function(r){var on=rs===r[0];return ce('button',{key:r[0],type:'button','aria-pressed':on,onClick:function(){s1[1](r[0]);},style:{border:'1px solid '+(on?'var(--accent)':'var(--border2)'),background:on?'var(--accent)':'#fff',color:on?'#fff':'var(--text2)',borderRadius:20,padding:'6px 12px',fontSize:12,cursor:'pointer',minHeight:36}},r[1],r[2]&&ce('span',{lang:'ar',dir:'rtl',style:{marginLeft:6,opacity:.75}},r[2]));})),
       ce('label',{className:'form-label'},'Note ',ce('span',{style:{fontWeight:400,textTransform:'none',letterSpacing:0}},rs==='other'?'(required for “Other”)':'(optional)')),
@@ -3356,7 +3357,7 @@ function PtRepeat(p){
   var link=cand.length>0&&ce('button',{key:'ln',type:'button',style:{border:0,background:'none',color:'var(--text3)',textDecoration:'underline',fontSize:12,cursor:'pointer',padding:'6px 0',minHeight:32},onClick:function(){setAsk('link');}},'This is a repeat: link it to an earlier inspection');
   var dlg=ask==='start'?ce(PtAsk,{title:'Inspect '+(b.lot?'LOT '+b.lot:b.id)+' again?',text:'Starts a new full inspection with the same header. '+b.id+' stays exactly as it is, and is marked “replaced” once the new one is saved.',reasons:PT_RE_REASONS,ok:'Start '+ptOrd(ids.length+1)+' inspection',onCancel:function(){setAsk('');},
       onConfirm:function(r,n){return ptReStart(b,r,n,c.names).then(function(o){setAsk('');c.start(o);});}})
-    :ask==='link'?ce(PtAsk,{title:'Link '+b.id+' to an earlier inspection',text:b.id+' will count for these goods, and the earlier one is marked “replaced”. This cannot be undone here, so check the inspection first.',pick:cand,reasons:PT_RE_REASONS,ok:'Link',onCancel:function(){setAsk('');},
+    :ask==='link'?ce(PtAsk,{title:'Link '+b.id+' to an earlier inspection',text:b.id+' will count for these goods, and the earlier one is marked “replaced”. This cannot be undone here, so check the inspection first.',pick:cand,picked:b.lot&&cand[0]&&cand[0].lot===b.lot?cand[0].id:'',reasons:PT_RE_REASONS,ok:'Link',onCancel:function(){setAsk('');},
       onConfirm:function(r,n,of){return ptSaveLink(b.id,of,r,n).then(function(){setAsk('');});}}):null;
   if(ids.length<2)return start||link?ce('div',{style:{marginBottom:10}},start,link,dlg):null;
   var last=ids.length-1,tot=function(x,nm){return st[x.id]?ptSecSum(st[x.id].d,S,nm).toFixed(2)+'%':st.err?'—':'…';};
@@ -3447,7 +3448,7 @@ function PtContCard(props){
   function go(){if(!ok)return;setSt('saving');var c=ed.ves?r0+(t0?' / '+t0:''):(r0.toUpperCase()||null);
     supabase.from('inspections').update({transport_mode:ed.ves?'vessel':'container',vessel:ed.ves?r0:null,truck_no:t0||null,container_number:c,updated_at:new Date().toISOString()}).eq('id',b.id).select('transport_mode,vessel,truck_no,container_number').then(function(r){
       if(r.error)throw new Error(r.error.message);if(!r.data||!r.data.length)throw new Error('you may not have access to change this inspection');
-      return supabase.from('pallets').update({container_number:c}).eq('inspection_id',b.id).then(function(){setV(r.data[0]);setEd(null);setSt('');if(props.over)props.over(b.id,c||'');if(props.onSaved)props.onSaved([b.id]);});
+      return supabase.from('pallets').update({container_number:null}).eq('inspection_id',b.id).then(function(){setV(r.data[0]);setEd(null);setSt('');if(props.over)props.over(b.id,c||'');if(props.onSaved)props.onSaved([b.id]);});
     }).then(null,function(e){setSt('Not saved: '+((e&&e.message)||'no connection')+'. Try again.');});}
   return ce('div',{style:{padding:'10px 12px',marginBottom:10,borderRadius:8,border:'1.5px solid '+(ref?'var(--border)':'var(--amber-border)'),background:ref?'var(--bg2)':'var(--amber-bg)'}},
     ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}},
@@ -3457,7 +3458,7 @@ function PtContCard(props){
         !ed&&truck&&ce('div',{style:{fontSize:11,color:'var(--text2)',marginTop:2}},'Truck ',ce('span',{style:{fontFamily:'var(--font-mono)'}},truck))),
       !ed&&ce('button',{type:'button',className:'btn btn-sm',disabled:!v||v.err,style:{flexShrink:0,fontSize:11,background:ref?'var(--card)':'var(--amber)',color:ref?'var(--text2)':'#fff',border:'1px solid '+(ref?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setSt('');setEd({ves:ves,ref:ref,truck:truck});}},ref?'Edit':'+ Add container')),
     ed&&ce('div',{style:{marginTop:6}},
-      ce('div',{className:'pt-seg',role:'group','aria-label':'Shipment type',style:{marginBottom:8}},[[false,'Container','حاويه'],[true,'Vessel','مركب']].map(function(o){var on=ed.ves===o[0];return ce('button',{key:o[1],type:'button',disabled:busy,'aria-pressed':on,className:on?'on':'',onClick:function(){if(!on)setEd(Object.assign({},ed,{ves:o[0],ref:o[0]===ves?ref:''}));}},o[1]+' ',ptAr(o[2]));})),
+      ce('div',{className:'pt-seg',role:'group','aria-label':'Shipment type',style:{marginBottom:8}},[[false,'Container','حاويه'],[true,'Vessel','مركب']].map(function(o){var on=ed.ves===o[0];return ce('button',{key:o[1],type:'button',disabled:busy,'aria-pressed':on,className:on?'on':'',onClick:function(){if(!on)setEd(Object.assign({},ed,{ves:o[0],ref:o[0]===ves?ref:''}));}},o[1]+' ',ce('span',{dir:'rtl',style:{fontWeight:400,fontSize:11,opacity:.8}},o[2]));})),
       ce('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},lab(ed.ves?'Vessel name':'Container No',ed.ves?'اسم المركب':'رقم الحاويه',inp('ref',ed.ves?'e.g. MV Nour Al Sahel':'e.g. AMCU 9327595',ed.ves?'Vessel name':'Container No')),lab('Truck No','رقم العربيه',inp('truck','optional','Truck No'))),
       ce('div',{style:{display:'flex',gap:8,marginTop:8}},ce('button',{type:'button',className:'btn btn-primary btn-sm',disabled:!ok,style:{opacity:ok?1:.5},onClick:go},busy?'Saving\u2026':'Save'),ce('button',{type:'button',className:'btn btn-secondary btn-sm',disabled:busy,onClick:function(){setEd(null);setSt('');}},'Cancel')),
       st&&!busy&&ce('div',{role:'alert',style:{fontSize:11,color:'var(--red)',marginTop:4}},st)));
