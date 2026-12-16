@@ -1747,7 +1747,7 @@ function PivotsInspectionForm(props){
     var hdr=['','Variety','Farm','Pivot','Trace code','Date',['Sample kg','وزن العينة'],'Bag type','Size',['Bag kg','وزن معياري'],['Actual Bag kg','وزن مقياسي'],'Peat kg',['Sand kg · %','رمل او شوائب'],'Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
     return ce('div',{style:{minWidth:'max-content'}},
       ce('div',{style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',background:'var(--bg2)',borderBottom:'1px solid var(--border2)'}},
-        hdr.map(function(h,i){return ce('div',{key:i,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:i===12||i>=14?'center':'left'}},Array.isArray(h)?[h[0],ce('div',{key:'ar',style:{fontSize:9,fontWeight:400,textTransform:'none',letterSpacing:0}},h[1])]:h);})),
+        hdr.map(function(h,i){return ce('div',{key:i,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:'center'}},Array.isArray(h)?[h[0],ce('div',{key:'ar',style:{fontSize:9,fontWeight:400,textTransform:'none',letterSpacing:0}},h[1])]:h);})),
       pRows.map(function(row,ri){
         var isExp=expandedRow===row.id;var ef=row.extraFields||{};
         var rowCrit=(parseFloat(row.defects.pt_tuber_moth)||0)>0;
@@ -1770,7 +1770,7 @@ function PivotsInspectionForm(props){
             ptSandInput(row,pIdx,false),
             ptSewing(row,pIdx,false),
             ptTiles(row,isExp,false),
-            ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:700,textAlign:'right',color:rowCrit?'var(--red)':'var(--text)'}},tot.toFixed(2)+'%'),
+            ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:700,textAlign:'center',color:rowCrit?'var(--red)':'var(--text)'}},tot.toFixed(2)+'%'),
             ce('input',{style:Object.assign({},PT_CELL,{fontSize:11}),placeholder:'Notes…',value:row.notes||'','aria-label':'Bag notes',onChange:function(e){updateRowField(pIdx,row.id,'notes',e.target.value);}}),
             ce('div',{'data-pf-missing':(row.pass!==true&&row.pass!==false&&validErrs.some(function(e){return e.indexOf('Mark PASS')===0;}))?'true':undefined,style:Object.assign({display:'flex',flexDirection:'column',gap:2,borderRadius:4},(row.pass!==true&&row.pass!==false&&validErrs.some(function(e){return e.indexOf('Mark PASS')===0;}))?{outline:'2px solid var(--red)',outlineOffset:1}:{})},
               ce('button',{style:{padding:'2px 4px',fontSize:9,fontWeight:700,borderRadius:3,border:'1px solid '+(row.pass===true?'var(--green)':'var(--border2)'),background:row.pass===true?'var(--green)':'transparent',color:row.pass===true?'#fff':'var(--text3)',cursor:'pointer',lineHeight:1.2},onClick:function(){updateRowField(pIdx,row.id,'pass',true);}},'PASS'),
