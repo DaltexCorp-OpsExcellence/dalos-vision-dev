@@ -1030,6 +1030,27 @@ function InspectionForm(props){
      On save we assert this hasn't changed. If another device saved first,
      we get 0 rows updated and show a clear conflict error. */
   var loadedVersionRef=React.useRef(isEdit&&batch?batch.savedAt:null);
+  /* save conflict: what the inspection looked like when opened (to list what others changed) + the open question */
+  var conflBaseRef=React.useRef(null); var dirtyNowRef=React.useRef(false); dirtyNowRef.current=isDirty;
+  var sConfl=useState(null); var confl=sConfl[0]; var setConfl=sConfl[1]; var conflIdRef=React.useRef(batch?batch.id:null);
+  React.useEffect(function(){
+    if(!isEdit||!batch||!batch.id) return; var alive=true;
+    conflictSnap(batch.id).then(function(b){
+      if(!alive||!b) return; conflBaseRef.current=b;
+      /* the list was out of date when Edit was tapped: open the current version before anything is typed */
+      if(!sameVersion(b.updated_at,loadedVersionRef.current)&&Date.parse(b.updated_at)>(Date.parse(loadedVersionRef.current||'')||0)&&!dirtyNowRef.current&&!props.recoveryDraft&&!restoredDraft&&props.onReopenLatest) props.onReopenLatest(batch.id,b.updated_at);
+    },function(){});
+    return function(){alive=false;};
+  },[]);
+  function conflictPanel(isBag){
+    return confl&&ce(ConflictAsk,{id:confl.id,base:conflBaseRef.current,loaded:loadedVersionRef.current,config:config,isBag:isBag,meId:props.currentUser&&(props.currentUser.id||props.currentUser.userId),
+      onClose:function(){setConfl(null);},
+      onLoad:function(cur){try{localStorage.removeItem(draftKey);}catch(e){}dalosClearConflicts(confl.id);props.onReopenLatest&&props.onReopenLatest(confl.id,cur.updated_at);},
+      onKeep:function(cur){ /* their explicit choice, for the version they were just shown: a newer one asks again */
+        dalosClearConflicts(confl.id);delete DALOS_LAST_DISPATCH[confl.id];
+        loadedVersionRef.current=cur.updated_at;conflBaseRef.current=cur;setConfl(null);setSaveStatus('idle');setSaveErrMsg('');
+        seasonConfirmedRef.current=true;handleSave();}});
+  }
 
   function handleSave(){
     if(isSaving) return; /* prevent double-save */
@@ -1216,30 +1237,14 @@ function InspectionForm(props){
         return;
       }
       if(err==='CONFLICT'){
-        /* Optimistic lock conflict — another device saved this session first.
-           AUTO-REFRESH the optimistic-lock version immediately: refetch the
-           current updated_at into loadedVersionRef so the inspector's NEXT save
-           validates against the live version instead of the stale one. Without
-           this, a re-tap re-sends the same stale loaded_version and conflicts
-           again — the runaway CONFLICT loop seen in prod. (Manual Refresh stays.) */
-        try { if(typeof refreshBatchesById==='function') refreshBatchesById([realId]); } catch(e){}
-        var _conflictId=(isEdit&&batch&&batch.id)?batch.id:realId;
-        if(_conflictId){
-          try{
-            supabase.from('inspections').select('updated_at').eq('id',_conflictId).single().then(function(r){
-              if(r&&r.data&&r.data.updated_at){ loadedVersionRef.current=r.data.updated_at; }
-            }).catch(function(){});
-          }catch(e){}
-        }
-        if(!isEdit){
-          setSavePending(false);
-          setSaveFailed('This session was updated on another device. We\u2019ve reloaded the latest version — review your entries, then save again.');
-          setIsSaving(false);
-          return;
-        }
+        /* Another device saved this inspection first. The lock version is deliberately NOT refreshed here: doing that let a
+           second tap overwrite the other device's work. The person chooses in ConflictAsk. */
+        conflIdRef.current=(isEdit&&batch&&batch.id)||realId||newBatch.id;
+        setSavePending(false);setSaveFailed(null);
         setSaveStatus('error');
-        setSaveErrMsg('This session was updated on another device. We\u2019ve reloaded the latest version — review your changes, then tap Save again.');
+        setSaveErrMsg('Not saved: this inspection was changed on another device after you opened it.');
         setIsSaving(false);
+        if(conflIdRef.current) setConfl({id:conflIdRef.current});
         return;
       }
       if(err){
@@ -2075,6 +2080,7 @@ function InspectionForm(props){
       ce('button',{onClick:function(){setValidErrs([]);},style:{background:'transparent',border:'none',color:'var(--red)',cursor:'pointer',fontSize:18,lineHeight:1,padding:'0 4px',flexShrink:0,opacity:.7},title:'Dismiss'},'\u00d7')
     ),
     /* Save status — fixed banner below topbar so user always sees saving/saved/error feedback */
+    conflictPanel(false),
     seasonConfirm&&ce('div',{style:{position:'fixed',inset:0,zIndex:60,background:'rgba(26,26,23,.42)',display:'flex',alignItems:'center',justifyContent:'center',padding:16},onClick:function(){setSeasonConfirm(null);}},
       ce('div',{onClick:function(e){e.stopPropagation();},style:{background:'var(--card)',border:'1px solid var(--border)',borderRadius:'var(--r2)',width:'100%',maxWidth:420,padding:'20px 22px',boxShadow:'0 12px 40px rgba(26,26,23,.28)'}},
         ce('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:12}},
@@ -2109,16 +2115,8 @@ function InspectionForm(props){
       ),
       saveStatus==='error'&&saveErrMsg.indexOf('another device')>=0
         ?ce('button',{onClick:function(){
-            setSaveStatus('idle');setSaveErrMsg('');
-            if(isEdit&&batch&&batch.id){
-              supabase.from('inspections').select('updated_at').eq('id',batch.id).single().then(function(r){
-                if(r.data&&r.data.updated_at){
-                  loadedVersionRef.current=r.data.updated_at;
-                  try{if(typeof refreshBatchesById==='function') refreshBatchesById([batch.id]);}catch(e){}
-                }
-              });
-            }
-          },style:{background:'var(--red)',color:'#fff',border:'none',cursor:'pointer',fontSize:11,padding:'4px 11px',borderRadius:4,fontWeight:600,flexShrink:0,whiteSpace:'nowrap'}},'\u21ba Refresh')
+            var _cid=conflIdRef.current;if(_cid)setConfl({id:_cid});
+          },style:{background:'var(--red)',color:'#fff',border:'none',cursor:'pointer',fontSize:11,padding:'4px 11px',borderRadius:4,fontWeight:600,flexShrink:0,whiteSpace:'nowrap'}},'See what changed')
         :saveStatus==='error'&&ce('button',{onClick:function(){setSaveStatus('idle');setSaveErrMsg('');},style:{background:'transparent',border:'1px solid var(--red-border)',color:'var(--red)',cursor:'pointer',fontSize:11,padding:'3px 9px',borderRadius:4,fontWeight:600,flexShrink:0}},'Dismiss')
     ),
     /* Offline / reconnecting warning banner — sticky below topbar */
@@ -4609,6 +4607,79 @@ function MissingContainerRow(props){
   );
 }
 
+/* ── SAVE CONFLICT (all products) ─────────────────────────────────────────────
+   Another device saved this inspection after it was opened here. The edit form keeps its OLD lock version, so a
+   second Save can never overwrite silently: the person sees what changed and picks one side. */
+function conflictSnap(id){
+  return supabase.from('inspections').select('*,pallets!pallets_inspection_id_fkey(*,sample_rows!sample_rows_pallet_id_fkey(*,sample_defect_readings(defect_id,value)))').eq('id',id).maybeSingle()
+    .then(function(r){if(r.error)throw new Error(r.error.message);return r.data||null;});
+}
+function sameVersion(a,b){var x=Date.parse(a||''),y=Date.parse(b||'');return !!x&&x===y;}
+var CONFLICT_SKIP={id:1,created_at:1,updated_at:1,created_by:1,last_edited_by:1,last_edited_at:1,decision_by:1,decision_at:1,draft_started_at:1,submitted_at:1,completion_minutes:1,avg_brix:1,avg_carton_weight:1,avg_total_defect:1,has_critical:1,pallets:1,season_id:1,product_id:1,trace_code:1,client_id:1};
+var CONFLICT_LBL={variety_id:['Variety','varietiesIdToName'],variety2_id:['Variety 2','varietiesIdToName'],class_id:['Class','classesIdToName'],sub_client_id:['Client','subClientsIdToName'],country_id:['Country','countriesIdToName'],farm_id:['Farm','farmsIdToName'],farm2_id:['Farm 2','farmsIdToName'],farm3_id:['Farm 3','farmsIdToName'],farm4_id:['Farm 4','farmsIdToName'],carton_type_id:['Carton type','cartonTypesIdToName'],
+  lot_number:['LOT No'],container_number:['Container No'],truck_no:['Truck No'],ph_code:['PH code'],ggn:['GGN'],packhouse_id:['Packhouse'],sticker_image_url:['Sticker photo'],transport_mode:['Shipment type'],net_weight:['Net weight'],trace_codes:['Trace codes'],reinspection_of:['Repeat of']};
+/* what differs between two snapshots, in words */
+function conflictDiff(a,b,config,isBag){
+  var out=[],emp=function(x){return x==null||x===''||(Array.isArray(x)&&!x.length);},S=function(x){return emp(x)?'':JSON.stringify(x);};
+  Object.keys(b).forEach(function(k){
+    if(CONFLICT_SKIP[k]||S(a[k])===S(b[k])) return;
+    var L=CONFLICT_LBL[k]||[k.charAt(0).toUpperCase()+k.slice(1).replace(/_id$/,'').replace(/_/g,' ')];
+    var V=function(x){if(emp(x))return 'empty';if(L[1])return ((config||{})[L[1]]||{})[x]||null;return typeof x==='object'||/_id$|_url$/.test(k)||String(x).length>40?null:String(x);};
+    var o=V(a[k]),n=V(b[k]);
+    out.push(L[0]+(o!=null&&n!=null?': '+o+' → '+n:' changed'));
+  });
+  function rows(p){var m={};((p&&p.sample_rows)||[]).forEach(function(r){var c={};Object.keys(r).forEach(function(k){if(!/^(id|pallet_id|inspection_id|created_at|updated_at|sample_defect_readings)$/.test(k)&&!emp(r[k]))c[k]=r[k];});
+    c._d=(r.sample_defect_readings||[]).filter(function(d){return +d.value;}).map(function(d){return d.defect_id+':'+(+d.value);}).sort();m[r.sample_number]=JSON.stringify(c,function(k,x){return x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce(function(z,y){z[y]=x[y];return z;},{}):x;});});return m;}
+  function by(s){var m={};(s.pallets||[]).forEach(function(p){m[p.pallet_number]=p;});return m;}
+  var pa=by(a),pb=by(b),nums=Object.keys(Object.assign({},pa,pb)).sort(function(x,y){return String(x).localeCompare(String(y),undefined,{numeric:true});});
+  nums.forEach(function(n){
+    var ra=rows(pa[n]),rb=rows(pb[n]),add=0,del=0,chg=[];
+    Object.keys(Object.assign({},ra,rb)).forEach(function(k){if(!(k in ra)){add++;if(isBag)out.push('Bag B'+k+' added');}else if(!(k in rb)){del++;if(isBag)out.push('Bag B'+k+' removed');}else if(ra[k]!==rb[k]){chg.push(k);if(isBag)out.push('Bag B'+k+' changed');}});
+    if(isBag) return;
+    if(!pa[n]){out.push('Pallet '+n+' added');return;} if(!pb[n]){out.push('Pallet '+n+' removed');return;}
+    var t=[];if(chg.length)t.push((chg.length>1?'samples ':'sample ')+chg.join(', ')+' changed');if(add)t.push(add+' sample'+(add>1?'s':'')+' added');if(del)t.push(del+' sample'+(del>1?'s':'')+' removed');
+    if(['container_number','trace_codes','actual_trace_code','carton_company'].some(function(k){return S(pa[n][k])!==S(pb[n][k]);}))t.push('pallet details changed');
+    if(t.length)out.push('Pallet '+n+': '+t.join(', '));
+  });
+  return out;
+}
+/* props: id, base (snapshot taken when the form opened), loaded (version this form holds), config, isBag, meId, onClose, onLoad(cur), onKeep(cur) */
+function ConflictAsk(props){
+  var s=React.useState({st:'load'});var v=s[0];var setV=s[1];var s2=React.useState('');var busy=s2[0];var setBusy=s2[1];var s3=React.useState(0);var n=s3[0];var setN=s3[1];
+  React.useEffect(function(){var alive=true;setV({st:'load'});
+    conflictSnap(props.id).then(function(cur){
+      if(!cur) return {st:'gone'};
+      var known=!!props.base&&sameVersion(props.base.updated_at,props.loaded),who=null;
+      if(cur.last_edited_by&&Math.abs(Date.parse(cur.updated_at)-Date.parse(cur.last_edited_at||0))<60000) who=cur.last_edited_by;
+      var r={st:'ok',cur:cur,list:known?conflictDiff(props.base,cur,props.config,props.isBag):null,who:who===props.meId&&who?'you, in another tab or device':''};
+      if(!who||r.who) return r;
+      return supabase.from('users').select('full_name').eq('id',who).maybeSingle().then(function(u){r.who=(u.data&&u.data.full_name)||'';return r;},function(){return r;});
+    }).then(function(r){if(alive)setV(r);},function(){if(alive)setV({st:'err'});});
+    return function(){alive=false;};},[props.id,n]);
+  React.useEffect(function(){if(!busy)return;var t=setTimeout(function(){setBusy('');setV({st:'err'});},12000);return function(){clearTimeout(t);};},[busy]);
+  React.useEffect(function(){function k(e){if(e.key==='Escape'&&!busy){e.stopPropagation();props.onClose();}}document.addEventListener('keydown',k,true);return function(){document.removeEventListener('keydown',k,true);};},[busy]);
+  var ok=v.st==='ok',at='';if(ok){var d=new Date(v.cur.updated_at);at=(d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ')+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+  var p=function(t,x){return ce('div',{style:Object.assign({fontSize:13,color:'var(--text2)',lineHeight:1.55,marginBottom:12},x||{})},t);};
+  var LM=8,L=(ok&&v.list)||[];
+  return ce('div',{role:'dialog','aria-modal':'true','aria-label':'Changed on another device',style:{position:'fixed',inset:0,zIndex:90,background:'rgba(26,26,23,.42)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
+    ce('div',{style:{background:'var(--card)',border:'1px solid var(--border)',borderRadius:'var(--r2)',width:'100%',maxWidth:460,maxHeight:'calc(100vh - 32px)',overflowY:'auto',padding:'20px 22px',boxShadow:'0 12px 40px rgba(26,26,23,.28)'}},
+      ce('div',{style:{fontFamily:'var(--font-display)',fontSize:19,color:'var(--text)',marginBottom:10}},v.st==='gone'?'This inspection no longer exists':'Not saved: changed on another device'),
+      v.st==='load'&&p('Checking what changed…'),
+      v.st==='err'&&p('No connection, so the latest version could not be read. Nothing was saved and your changes are still in the form.'),
+      v.st==='gone'&&p('It was deleted, or you no longer have access to it. Your changes are still in the form.'),
+      ok&&p([ce('b',{key:'i',style:{color:'var(--text)'}},props.id),' was saved again at ',ce('b',{key:'t',style:{color:'var(--text)'}},at),v.who?' by '+v.who:'',', after you opened it.']),
+      ok&&ce('div',{style:{background:'var(--bg2)',border:'1px solid var(--border)',borderRadius:8,padding:'10px 12px',marginBottom:14,fontSize:12.5,color:'var(--text)'}},
+        ce('div',{style:{fontSize:10,fontWeight:600,letterSpacing:'.06em',textTransform:'uppercase',color:'var(--text3)',marginBottom:4}},'What they changed'),
+        L.length?ce('ul',{style:{margin:0,paddingLeft:18,lineHeight:1.6,overflowWrap:'anywhere'}},L.slice(0,LM).map(function(t,i){return ce('li',{key:i},t);}),L.length>LM&&ce('li',{key:'m',style:{color:'var(--text3)'}},'and '+(L.length-LM)+' more'))
+          :v.list?'No difference found in the header, '+(props.isBag?'bags':'pallets, samples')+' or defects.':'The changes cannot be listed for this one. Load the latest version to see it.'),
+      ok&&p([ce('b',{key:'a',style:{color:'var(--text)'}},'Load latest'),' opens their version and drops what you changed here. ',ce('b',{key:'b',style:{color:'var(--text)'}},'Save mine'),' replaces their version with yours.'],{fontSize:12}),
+      ce('div',{style:{display:'flex',gap:8,justifyContent:'flex-end',flexWrap:'wrap'}},
+        ce('button',{type:'button',className:'btn btn-secondary btn-sm',disabled:!!busy,onClick:props.onClose},'Back to form'),
+        v.st==='err'&&ce('button',{type:'button',className:'btn btn-primary btn-sm',onClick:function(){setN(n+1);}},'Try again'),
+        ok&&ce('button',{type:'button',className:'btn btn-secondary btn-sm',disabled:!!busy,style:{color:'var(--red)',borderColor:'var(--red-border)'},onClick:function(){props.onKeep(v.cur);}},'Save mine'),
+        ok&&ce('button',{type:'button',className:'btn btn-primary btn-sm',disabled:!!busy,onClick:function(){setBusy('load');props.onLoad(v.cur);}},busy?'Loading…':'Load latest'))));
+}
+
 /* ─── BATCH LIST (FG QC) ─── */
 /* Draft banner: which inspection does the draft belong to? The real ID is only given on first save, so a new one
    has no inspection_id — except grapes, whose new forms carry a temporary GR-XX-YYYYMMDD-NNN id. */
@@ -4935,6 +5006,12 @@ function FGView(props){
       _formHist.current=false;setShowNew(false);setEditBatch(null);setRecoveryDraft(null);}
     window.addEventListener('popstate',onPop);return function(){window.removeEventListener('popstate',onPop);};},[_formOpen]);
   React.useEffect(function(){if(!_formOpen)setReinspect(null);},[_formOpen]);
+  /* reopen the form on the version now in the database (save conflict, or the list was out of date when Edit was tapped) */
+  var sReop=useState(null);var reop=sReop[0];var setReop=sReop[1];
+  function reopenLatest(id,ver){setReop({id:id,ver:ver});if(props.onRefreshBatches)props.onRefreshBatches([id]);}
+  React.useEffect(function(){if(!reop)return;if(!_formOpen){setReop(null);return;}
+    var row=batches.find(function(b){return b.id===reop.id;});if(!row||!(Date.parse(row.savedAt||'')>=Date.parse(reop.ver)))return;
+    setReop(null);setRecoveryDraft(null);setShowNew(false);setEditBatch(row);setFormKey(function(k){return k+1;});},[reop,batches,_formOpen]);
   function closeForm(){var popIt=_formHist.current;_formHist.current=false;setShowNew(false);setEditBatch(null);setRecoveryDraft(null);
     if(navBack){try{if(history.state&&history.state.vform)history.replaceState(Object.assign({},history.state,{vform:0}),'');}catch(e){}navBack();}
     else if(popIt){try{if(history.state&&history.state.vform)history.back();}catch(e){}}}
@@ -4944,7 +5021,7 @@ function FGView(props){
 
   if(showNew||editBatch){
     if(cropId==='potatoes'&&!PV) return ce(PivotsMissing,{onClose:closeForm});
-    return ce(PV?PV.InspectionForm:InspectionForm,{batch:editBatch,packhouse:packhouse,cropId:cropId,config:config,batches:batches,currentUser:currentUser,onAddBatch:onAddBatch,onRefreshBatches:props.onRefreshBatches,recoveryDraft:recoveryDraft?recoveryDraft.snapshot:null,recoveryDraftId:recoveryDraft?recoveryDraft.id:null,reinspect:editBatch||recoveryDraft?null:reinspect,onInvalidateSelB:function(ids){setSelBData(function(prev){var u=Object.assign({},prev);ids.forEach(function(id){delete u[id];});return u;});},onDiscardDraft:function(){setRecoveryDraft(null);setFormKey(function(k){return k+1;});},key:'insp-form-'+formKey,onClose:closeForm});
+    return ce(PV?PV.InspectionForm:InspectionForm,{batch:editBatch,packhouse:packhouse,cropId:cropId,config:config,batches:batches,currentUser:currentUser,onAddBatch:onAddBatch,onRefreshBatches:props.onRefreshBatches,onReopenLatest:reopenLatest,recoveryDraft:recoveryDraft?recoveryDraft.snapshot:null,recoveryDraftId:recoveryDraft?recoveryDraft.id:null,reinspect:editBatch||recoveryDraft?null:reinspect,onInvalidateSelB:function(ids){setSelBData(function(prev){var u=Object.assign({},prev);ids.forEach(function(id){delete u[id];});return u;});},onDiscardDraft:function(){setRecoveryDraft(null);setFormKey(function(k){return k+1;});},key:'insp-form-'+formKey,onClose:closeForm});
   }
   if(cqcBatch){
     var existingReport=CLIENT_QC_REPORTS[cqcBatch.id]||null;
@@ -18027,7 +18104,7 @@ function App(){
          runaway regardless of what is driving it. */
       if(dalosBreakerOpen(newBatch.id)){
         console.error('[DalOS] Dispatch blocked — conflict circuit-breaker open for',newBatch.id);
-        if(onDone){onDone('RETRY:This session keeps clashing with another device. Reload the page, then try again.');onDone=null;}
+        if(onDone){onDone('RETRY:Not saved: this inspection keeps changing on another device. Choose which version to keep.');onDone=null;}
         return;
       }
       var _prev=DALOS_LAST_DISPATCH[newBatch.id]||0;

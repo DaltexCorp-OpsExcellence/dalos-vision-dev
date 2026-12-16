@@ -884,6 +884,27 @@ function PivotsInspectionForm(props){
      On save we assert this hasn't changed. If another device saved first,
      we get 0 rows updated and show a clear conflict error. */
   var loadedVersionRef=React.useRef(isEdit&&batch?batch.savedAt:null);
+  /* save conflict: what the inspection looked like when opened (to list what others changed) + the open question */
+  var conflBaseRef=React.useRef(null); var dirtyNowRef=React.useRef(false); dirtyNowRef.current=isDirty;
+  var sConfl=useState(null); var confl=sConfl[0]; var setConfl=sConfl[1]; var conflIdRef=React.useRef(batch?batch.id:null);
+  React.useEffect(function(){
+    if(!isEdit||!batch||!batch.id) return; var alive=true;
+    conflictSnap(batch.id).then(function(b){
+      if(!alive||!b) return; conflBaseRef.current=b;
+      /* the list was out of date when Edit was tapped: open the current version before anything is typed */
+      if(!sameVersion(b.updated_at,loadedVersionRef.current)&&Date.parse(b.updated_at)>(Date.parse(loadedVersionRef.current||'')||0)&&!dirtyNowRef.current&&!props.recoveryDraft&&!restoredDraft&&props.onReopenLatest) props.onReopenLatest(batch.id,b.updated_at);
+    },function(){});
+    return function(){alive=false;};
+  },[]);
+  function conflictPanel(isBag){
+    return confl&&ce(ConflictAsk,{id:confl.id,base:conflBaseRef.current,loaded:loadedVersionRef.current,config:config,isBag:isBag,meId:props.currentUser&&(props.currentUser.id||props.currentUser.userId),
+      onClose:function(){setConfl(null);},
+      onLoad:function(cur){try{localStorage.removeItem(draftKey);}catch(e){}dalosClearConflicts(confl.id);props.onReopenLatest&&props.onReopenLatest(confl.id,cur.updated_at);},
+      onKeep:function(cur){ /* their explicit choice, for the version they were just shown: a newer one asks again */
+        dalosClearConflicts(confl.id);delete DALOS_LAST_DISPATCH[confl.id];
+        loadedVersionRef.current=cur.updated_at;conflBaseRef.current=cur;setConfl(null);setSaveStatus('idle');setSaveErrMsg('');
+        seasonConfirmedRef.current=true;handleSave();}});
+  }
 
   /* every reason the lot cannot be saved yet — used by Save and, after a blocked save, to keep the red bar current */
   function ptSaveErrs(){
@@ -1093,32 +1114,16 @@ function PivotsInspectionForm(props){
         return;
       }
       if(err==='CONFLICT'){
-        /* Optimistic lock conflict — another device saved this session first.
-           AUTO-REFRESH the optimistic-lock version immediately: refetch the
-           current updated_at into loadedVersionRef so the inspector's NEXT save
-           validates against the live version instead of the stale one. Without
-           this, a re-tap re-sends the same stale loaded_version and conflicts
-           again — the runaway CONFLICT loop seen in prod. (Manual Refresh stays.) */
-        try { if(typeof refreshBatchesById==='function') refreshBatchesById([realId]); } catch(e){}
+        /* Another device saved this inspection first. The lock version is deliberately NOT refreshed here: doing that let a
+           second tap overwrite the other device's work. The person chooses in ConflictAsk. */
         if(isEdit&&batch&&removedBags.length){var _lv=Date.parse(newBatch.loadedVersion||'')||0;ptFetchRemovals(batch.id).then(function(log){ /* an earlier try may have gone through: never log the same removal twice */
           setRmLog(log);setRemovedBags(function(L){return (L||[]).filter(function(x){return !log.some(function(g){return g.sid&&g.sid===x.sample_row_id&&g.label===x.label&&g.reason===x.reason&&(Date.parse(g.at)||0)>=_lv;});});});});}
-        var _conflictId=(isEdit&&batch&&batch.id)?batch.id:realId;
-        if(_conflictId){
-          try{
-            supabase.from('inspections').select('updated_at').eq('id',_conflictId).single().then(function(r){
-              if(r&&r.data&&r.data.updated_at){ loadedVersionRef.current=r.data.updated_at; }
-            }).catch(function(){});
-          }catch(e){}
-        }
-        if(!isEdit){
-          setSavePending(false);
-          setSaveFailed('This session was updated on another device. We\u2019ve reloaded the latest version — review your entries, then save again.');
-          setIsSaving(false);
-          return;
-        }
+        conflIdRef.current=(isEdit&&batch&&batch.id)||realId||newBatch.id;
+        setSavePending(false);setSaveFailed(null);
         setSaveStatus('error');
-        setSaveErrMsg('This session was updated on another device. We\u2019ve reloaded the latest version — review your changes, then tap Save again.');
+        setSaveErrMsg('Not saved: this inspection was changed on another device after you opened it.');
         setIsSaving(false);
+        if(conflIdRef.current) setConfl({id:conflIdRef.current});
         return;
       }
       if(err){
@@ -2318,6 +2323,7 @@ function PivotsInspectionForm(props){
       ce('button',{onClick:function(){setValidErrs([]);},style:{background:'transparent',border:'none',color:'var(--red)',cursor:'pointer',fontSize:18,lineHeight:1,padding:'0 4px',flexShrink:0,opacity:.7},title:'Dismiss'},'\u00d7')
     ),
     /* Save status — fixed banner below topbar so user always sees saving/saved/error feedback */
+    conflictPanel(true),
     seasonConfirm&&ce('div',{style:{position:'fixed',inset:0,zIndex:60,background:'rgba(26,26,23,.42)',display:'flex',alignItems:'center',justifyContent:'center',padding:16},onClick:function(){setSeasonConfirm(null);}},
       ce('div',{onClick:function(e){e.stopPropagation();},style:{background:'var(--card)',border:'1px solid var(--border)',borderRadius:'var(--r2)',width:'100%',maxWidth:420,padding:'20px 22px',boxShadow:'0 12px 40px rgba(26,26,23,.28)'}},
         ce('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:12}},
@@ -2352,16 +2358,8 @@ function PivotsInspectionForm(props){
       ),
       saveStatus==='error'&&saveErrMsg.indexOf('another device')>=0
         ?ce('button',{onClick:function(){
-            setSaveStatus('idle');setSaveErrMsg('');
-            if(isEdit&&batch&&batch.id){
-              supabase.from('inspections').select('updated_at').eq('id',batch.id).single().then(function(r){
-                if(r.data&&r.data.updated_at){
-                  loadedVersionRef.current=r.data.updated_at;
-                  try{if(typeof refreshBatchesById==='function') refreshBatchesById([batch.id]);}catch(e){}
-                }
-              });
-            }
-          },style:{background:'var(--red)',color:'#fff',border:'none',cursor:'pointer',fontSize:11,padding:'4px 11px',borderRadius:4,fontWeight:600,flexShrink:0,whiteSpace:'nowrap'}},'\u21ba Refresh')
+            var _cid=conflIdRef.current;if(_cid)setConfl({id:_cid});
+          },style:{background:'var(--red)',color:'#fff',border:'none',cursor:'pointer',fontSize:11,padding:'4px 11px',borderRadius:4,fontWeight:600,flexShrink:0,whiteSpace:'nowrap'}},'See what changed')
         :saveStatus==='error'&&ce('button',{onClick:function(){setSaveStatus('idle');setSaveErrMsg('');},style:{background:'transparent',border:'1px solid var(--red-border)',color:'var(--red)',cursor:'pointer',fontSize:11,padding:'3px 9px',borderRadius:4,fontWeight:600,flexShrink:0}},'Dismiss')
     ),
     /* Offline / reconnecting warning banner — sticky below topbar */
