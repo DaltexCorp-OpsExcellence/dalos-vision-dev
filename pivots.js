@@ -851,7 +851,7 @@ function PivotsInspectionForm(props){
     /* If pre-filled from LOT and inspector hasn't confirmed identity fields, warn once */
     if(preFilled&&!allUnitConfirmed()&&!unitConfirmWarn){setUnitConfirmWarn(true);return;}
     var errs=[];
-    if((!lot.trim())) errs.push('LOT No');
+    /* LOT is optional on potatoes (Tarek 2026-12-16) */
     {}
     /* Citrus pallet numbers are system-assigned ({inspection_id}-{n}) on save —
        nothing to validate here (no typed label). */
@@ -959,7 +959,7 @@ function PivotsInspectionForm(props){
     var newBatch={
       id:batch?batch.id:(grpSessionId?grpSessionId:function(){var prod=(config.products||[]).find(function(p){return p.id===cropId;})||{prefix:'CT'};return (prod.inspection_prefix||prod.prefix||'CT')+'-'+new Date().getFullYear()+'-'+String(Math.floor(1000+Math.random()*8999)).padStart(4,'0');}()),
       loadedVersion:loadedVersionRef.current||null,
-      date:date,lot:lot,container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),packLoc:ptPhState==='ok'?packLoc:undefined,harvestType:ptPhState==='ok'?harvestType:undefined,removedBags:removedBags,pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:(p.caption||'').trim()||null};}):undefined,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
+      date:date,lot:(lot||'').trim(),container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),packLoc:ptPhState==='ok'?packLoc:undefined,harvestType:ptPhState==='ok'?harvestType:undefined,removedBags:removedBags,pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:(p.caption||'').trim()||null};}):undefined,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
       season:config.activeSeason||'2025/26',
       client:client,
       country:country,
@@ -1876,7 +1876,7 @@ function PivotsInspectionForm(props){
       ce('div',{className:'hdr-grp',style:{borderTop:0,paddingTop:0}},'Lot — اللوط'),
       ce('div',{className:'grid4',style:{marginBottom:6}},
         ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Date'),ce('input',{className:'form-input',type:'date',value:date,onChange:function(e){setDate(e.target.value);}})),
-        ce('div',{className:'form-field','data-field':'lot'},ce('label',{className:'form-label'},'LOT No',ce('span',{style:{color:'var(--red)',marginLeft:3}},'*')),ce('input',{className:'form-input',value:lot,inputMode:'numeric',required:true,'aria-required':'true',onChange:function(e){setLot(e.target.value);},onBlur:function(e){prefillFromLot(e.target.value);},placeholder:'e.g. 10001'})),
+        ce('div',{className:'form-field','data-field':'lot'},ce('label',{className:'form-label'},'LOT No',ce('span',{style:{fontWeight:400,color:'var(--text3)',textTransform:'none',letterSpacing:0}},' — optional')),ce('input',{className:'form-input',value:lot,inputMode:'numeric',onChange:function(e){setLot(e.target.value);},onBlur:function(e){prefillFromLot(e.target.value);},placeholder:'e.g. 10001'})),
         ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Shipment type ',ce('span',{style:{fontWeight:400,textTransform:'none',letterSpacing:0}},'نوع الشحن'),ce('span',{style:{color:'var(--red)',marginLeft:3}},'*')),
           ce('div',{role:'group','aria-label':'Shipment type',style:{display:'flex',border:'1px solid var(--border2)',borderRadius:6,overflow:'hidden'}},
             [['container','Container','حاويه'],['vessel','Vessel','مركب']].map(function(o,k){var on=transportMode===o[0];
@@ -2069,14 +2069,14 @@ function PivotsInspectionForm(props){
             :ce('span',null,
                 'Inspection saved — ',
                 ce('span',{style:{fontFamily:'var(--font-mono)',fontWeight:600,color:'var(--text)'}},savedInspId||savedLot),
-                savedLot?ce('span',{style:{color:'var(--text3)'}},' · LOT '+savedLot):null
+                savedLot&&savedLot!==savedInspId?ce('span',{style:{color:'var(--text3)'}},' · LOT '+savedLot):null
               )
         ),
         ce('div',{style:{display:'flex',flexDirection:'column',gap:10}},
           isConfirmSuccess&&ce('button',{className:'btn btn-primary',style:{justifyContent:'center',padding:'12px 24px',fontSize:14},
             onClick:function(){
-              prefillFromLot(savedLot);
-              setLot(savedLot);
+              /* saved without a LOT: savedLot holds the session ID — never write that into the LOT field */
+              if(savedLot!==savedInspId){prefillFromLot(savedLot);setLot(savedLot);}
               sGrpSession[1](null); /* next unit = new inspection */
               setSaveStatus('idle'); /* clear stale "Saved at" banner from previous unit */
               setDecision('');
@@ -2084,7 +2084,7 @@ function PivotsInspectionForm(props){
               setActivePalletIdx(0);
               setSavedLot(false);
             }
-          },('+ Add another unit under LOT '+savedLot)),
+          },(savedLot!==savedInspId?'+ Add another unit under LOT '+savedLot:'+ Add another unit, same header')),
           isConfirmFailed&&ce('button',{className:'btn btn-primary',style:{justifyContent:'center',padding:'12px 24px',fontSize:14},
             onClick:function(){
               setSaveFailed(null);
@@ -3110,6 +3110,10 @@ var listing={
   },
   labels:{container:'LOT · Session',variety:'Varieties',brix:'Bags'},
   idCell:function(b,cont){
+    /* no LOT: lead with the vessel / container, else the session ID */
+    if(!b.lot) return ce('div',null,
+      ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,color:'var(--text)',fontWeight:600}},cont||b.id),
+      ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},'No LOT'+(cont?' · '+b.id:'')));
     return ce('div',null,
       ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,color:'var(--text)',fontWeight:600}},'LOT '+(b.lot||'—')),
       ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id+(cont?' · '+cont:'')));

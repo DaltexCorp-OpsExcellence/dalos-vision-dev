@@ -4524,7 +4524,7 @@ function ContainerEditModal(props){
   return ce('div',{style:{position:'absolute',top:0,left:0,right:0,bottom:0,background:'rgba(0,0,0,.38)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:50,borderRadius:'var(--r2)'}},
     ce('div',{style:{background:'var(--card)',borderRadius:'var(--r2)',padding:'20px 22px',width:300,border:'1px solid var(--border)'}},
       ce('div',{style:{fontWeight:600,fontSize:14,marginBottom:4}},batch.container?'Edit container number':'Add container number'),
-      ce('div',{style:{fontSize:12,color:'var(--text3)',marginBottom:14}},'LOT '+batch.lot+' \u00b7 '+batch.variety),
+      ce('div',{style:{fontSize:12,color:'var(--text3)',marginBottom:14}},(batch.lot?'LOT '+batch.lot:batch.id)+' \u00b7 '+batch.variety),
       ce('div',{className:'form-label'},'Container No'),
       ce('input',{
         className:'form-input',
@@ -5483,7 +5483,7 @@ function FGView(props){
         ce('div',{className:'dp-hdr'},
           ce('div',null,
             ce('div',{style:{fontWeight:600,fontSize:14}},selB.id),
-            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:'')+(cropId!=='grapes'?' · LOT '+selB.lot:''))
+            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:'')+(cropId!=='grapes'?(selB.lot?' · LOT '+selB.lot:' · No LOT'):''))
           ),
           ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕')
         ),
@@ -5687,7 +5687,7 @@ function FGView(props){
         ce('div',{className:'dp-hdr'},
           ce('div',null,
             ce('div',{style:{fontWeight:600,fontSize:14}},selB.id),
-            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:'')+(cropId!=='grapes'?' \u00b7 LOT '+selB.lot:''))
+            ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:'')+(cropId!=='grapes'?(selB.lot?' \u00b7 LOT '+selB.lot:' \u00b7 No LOT'):''))
           ),
           ce('span',{style:{display:'inline-flex',gap:6,alignItems:'center'}},visionDetailNav(),ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕'))
         ),
