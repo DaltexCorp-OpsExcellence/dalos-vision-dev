@@ -1644,7 +1644,11 @@ function PivotsInspectionForm(props){
   function ptActualInput(row,pIdx,m){return ptKgCell((row.extraFields||{}).actual_bag_kg,function(v){ptPatchEF(pIdx,row.id,{actual_bag_kg:v});},'Actual bag weight kg',m);}
   function ptPeatInput(row,pIdx,m){return ptKgCell(ptPeatKg(row.extraFields),function(v){ptPatchEF(pIdx,row.id,{peat_kg:v,peat_g:v===''?'':String(Math.round(ptNum(v)*1000))});},'Peat kg',m);}
   function ptSandInput(row,pIdx,m){var ef=row.extraFields||{},kg=ptNum(ef.sand_kg),a=ptNum(ef.actual_bag_kg);var miss=kg>0&&!a;
-    return ptKgCell(ef.sand_kg,function(v){ptPatchEF(pIdx,row.id,{sand_kg:v});},'Sand kg',m,kg>0?(miss?'needs actual bag kg':ptKgPct(kg,a).toFixed(2)+'%'):'',miss);}
+    var pct=kg>0&&!miss?ptKgPct(kg,a).toFixed(2)+'%':'\u2014';
+    /* % beside the kg, same size as the inputs (Tarek 2026-12-16) */
+    return ce('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) '+(m?'74px':'62px'),gap:4,alignItems:'start'}},
+      ptKgCell(ef.sand_kg,function(v){ptPatchEF(pIdx,row.id,{sand_kg:v});},'Sand kg',m,miss?'needs actual bag kg':'',miss),
+      ce('div',{'aria-label':'Sand %',title:'Sand kg \u00f7 actual bag kg',style:{boxSizing:'border-box',minHeight:m?40:30,display:'flex',alignItems:'center',justifyContent:'center',borderRadius:5,background:'var(--bg2)',border:'1px solid var(--border)',fontSize:m?15:13,fontWeight:700,fontFamily:'var(--font-mono)',color:kg>0&&!miss?'var(--text)':'var(--text3)'}},pct));}
   /* one defect line: kg in, % out, limit from Config */
   function ptDefLine(pIdx,row,def,mobile){
     var v=parseFloat(row.defects[def.key])||0,kg=((row.extraFields||{}).defect_kg||{})[def.key];
@@ -1733,8 +1737,8 @@ function PivotsInspectionForm(props){
   function ptBagsDesktop(pIdx,pallet,pRows){
     var secCols=defSections.map(function(){return '62px';}).join(' ')||'62px';
     var pair=ptIsMixed;
-    var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 72px 104px 76px 74px 94px 64px 78px 66px '+secCols+' 64px 120px 50px 20px';
-    var hdr=['','Variety','Farm','Pivot','Trace code','Date',['Sample kg','وزن العينة'],'Bag type','Size',['Bag kg','وزن معياري'],['Actual Bag kg','وزن مقياسي'],'Peat kg',['Sand kg','رمل او شوائب'],'Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
+    var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 72px 104px 76px 74px 94px 64px 136px 66px '+secCols+' 64px 120px 50px 20px';
+    var hdr=['','Variety','Farm','Pivot','Trace code','Date',['Sample kg','وزن العينة'],'Bag type','Size',['Bag kg','وزن معياري'],['Actual Bag kg','وزن مقياسي'],'Peat kg',['Sand kg · %','رمل او شوائب'],'Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
     return ce('div',{style:{minWidth:'max-content'}},
       ce('div',{style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',background:'var(--bg2)',borderBottom:'1px solid var(--border2)'}},
         hdr.map(function(h,i){return ce('div',{key:i,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:i>=14?'center':'left'}},Array.isArray(h)?[h[0],ce('div',{key:'ar',style:{fontSize:9,fontWeight:400,textTransform:'none',letterSpacing:0}},h[1])]:h);})),
