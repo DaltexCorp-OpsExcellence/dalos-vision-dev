@@ -4605,6 +4605,14 @@ function MissingContainerRow(props){
 }
 
 /* ─── BATCH LIST (FG QC) ─── */
+/* Draft banner: which inspection does the draft belong to? The real ID is only given on first save, so a new one
+   has no inspection_id — except grapes, whose new forms carry a temporary GR-XX-YYYYMMDD-NNN id. */
+function draftBannerHead(dr){
+  var id=String(dr.inspection_id||''),lot=String((dr.snapshot||{}).lot||'').trim();
+  var isNew=!id||/^[A-Z]+-[^-]+-\d{8}-\d{3}$/.test(id);
+  return {title:isNew?'New inspection, not saved yet':'Unsaved changes to '+id,
+    lot:lot?'lot '+lot:(dr.product_id==='grapes'?'':'no lot number')};
+}
 function FGView(props){
   var packhouse=props.packhouse||{name:'',id:''};
   var cropId=props.cropId||'citrus';
@@ -5208,7 +5216,9 @@ function FGView(props){
     draftRecoveries&&draftRecoveries.length>0&&ce('div',{style:{margin:'0 0 12px 0'}},
       draftRecoveries.map(function(dr){
         var snap=dr.snapshot||{};
-        var savedTime=new Date(dr.last_autosaved_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        var savedAt=new Date(dr.last_autosaved_at);
+        var savedTime=(savedAt.toDateString()===new Date().toDateString()?'':savedAt.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+', ')+savedAt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        var draftHead=draftBannerHead(dr);
         var snapPallets=snap.pallets||[];
         var palletCount=snapPallets.length;
         /* Build pallet label list — show up to 3, then "+N more" */
@@ -5229,9 +5239,10 @@ function FGView(props){
         }},
           ce('span',{style:{fontSize:16}},'\uD83D\uDCBE'),
           ce('div',{style:{flex:1,lineHeight:1.5}},
-            ce('strong',null,'Unsaved draft found'),
+            ce('strong',null,draftHead.title),
             ce('span',{style:{color:'#8D6E00'}},
-              (variety?' — '+variety:''),
+              (draftHead.lot?' · '+draftHead.lot:''),
+              (variety?' · '+variety:''),
               ' · ',palletTagStr,
               ' · last saved ',savedTime
             )
@@ -7393,7 +7404,7 @@ function HomeView(props){
   var activeToday=seasonBatches.filter(function(b){return sameDay(b.savedAt)||sameDay(b.date);});
   var palletsToday=activeToday.reduce(function(s,b){return s+(b.palletCount||0);},0);
   var palletsSTD=seasonBatches.reduce(function(s,b){return s+(b.palletCount||0);},0);
-  /* 'unsaved drafts' = this user's autosaved forms not yet saved (save_drafts, same rows as the listing's 'Unsaved draft found' banner);
+  /* 'unsaved drafts' = this user's autosaved forms not yet saved (save_drafts, same rows as the listing's draft banner);
      inspections never carry status 'Draft', so the old count was always 0 */
   var sDraftN=useState(null); var draftN=sDraftN[0]; var setDraftN=sDraftN[1];
   var _uid=currentUser&&(currentUser.id||currentUser.userId);
