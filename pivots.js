@@ -211,7 +211,7 @@ function PivotsInspectionForm(props){
       return t;
     }catch(e){return Math.random().toString(36).slice(2,7);}
   })()).current;
-  var draftKey='dalos_draft_'+(packhouse.id||'')+'_'+cropId+(isEdit&&batch?'_'+batch.id:'_new')+'_'+tabId;
+  var draftKey='dalos_draft_'+(packhouse.id||'')+'_'+cropId+(isEdit&&batch?'_'+batch.id:'_new_'+(config.activeSeasonId||''))+'_'+tabId; /* new drafts are per season */
   /* Stable UUID for this form instance — used to upsert a single Supabase draft row.
      Stored in sessionStorage so "Add more pallets" continuation reuses the same row. */
   var sDraftSavedAt=useState(null); var draftSavedAt=sDraftSavedAt[0]; var setDraftSavedAt=sDraftSavedAt[1];
@@ -225,7 +225,7 @@ function PivotsInspectionForm(props){
   function afterAutosave(fn){Promise.resolve(autosaveInFlightRef.current).then(fn,fn);}
   var draftIdRef=React.useRef((function(){
     try{
-      var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+tabId);
+      var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+(config.activeSeasonId||'')+'_'+tabId);
       var k='dalos_draftid_'+(packhouse.id||'')+'_'+(cropId||'grapes')+suffix;
       /* a restored draft keeps its own row — this form takes it over, so Save/Discard clean THAT row up
          (was: a new row; the restored one survived a save and the banner came back, inviting a duplicate) */
@@ -641,7 +641,7 @@ function PivotsInspectionForm(props){
   /* Assigned HERE, after every useState above, not up beside the effect: these are
      `var`s, so at the effect's position they are still hoisted-undefined and the
      snapshot would capture nothing. */
-  snapRef.current={lot:lot,date:date,variety:variety,category:category,varietyType:varietyType,variety2:variety2,category2:category2,client:client,country:country,farm:farm,farm2:farm2,farm3:farm3,farm4:farm4,additionalFarms:additionalFarms,plot:plot,plot2:plot2,plot3:plot3,plot4:plot4,container:container,cls:cls,wax:wax,packing:packing,labelling:labelling,cartonCompany:cartonCompany,cartonCompany2:cartonCompany2,cartonColor:cartonColor,pallets:pallets,decision:decision,
+  snapRef.current={seasonId:config.activeSeasonId||null,lot:lot,date:date,variety:variety,category:category,varietyType:varietyType,variety2:variety2,category2:category2,client:client,country:country,farm:farm,farm2:farm2,farm3:farm3,farm4:farm4,additionalFarms:additionalFarms,plot:plot,plot2:plot2,plot3:plot3,plot4:plot4,container:container,cls:cls,wax:wax,packing:packing,labelling:labelling,cartonCompany:cartonCompany,cartonCompany2:cartonCompany2,cartonColor:cartonColor,pallets:pallets,decision:decision,
     traceCodes:traceCodes,ggn:ggn,phCode:phCode,farmCode:farmCode,netWt:netWt,
     importer:importer,importerAddr:importerAddr,stickerImg:stickerImg,
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
@@ -1119,7 +1119,7 @@ function PivotsInspectionForm(props){
           });});
           /* Clear sessionStorage key so next form gets a fresh draftId */
           try{
-            var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+tabId);
+            var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+(config.activeSeasonId||'')+'_'+tabId);
             sessionStorage.removeItem('dalos_draftid_'+(packhouse.id||'')+'_'+(cropId||'grapes')+suffix);
           }catch(e){}
         }

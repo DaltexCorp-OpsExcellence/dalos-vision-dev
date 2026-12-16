@@ -438,7 +438,7 @@ function InspectionForm(props){
       return t;
     }catch(e){return Math.random().toString(36).slice(2,7);}
   })()).current;
-  var draftKey='dalos_draft_'+(packhouse.id||'')+'_'+cropId+(isEdit&&batch?'_'+batch.id:'_new')+'_'+tabId;
+  var draftKey='dalos_draft_'+(packhouse.id||'')+'_'+cropId+(isEdit&&batch?'_'+batch.id:'_new_'+(config.activeSeasonId||''))+'_'+tabId; /* new drafts are per season */
   /* Stable UUID for this form instance — used to upsert a single Supabase draft row.
      Stored in sessionStorage so "Add more pallets" continuation reuses the same row. */
   var sDraftSavedAt=useState(null); var draftSavedAt=sDraftSavedAt[0]; var setDraftSavedAt=sDraftSavedAt[1];
@@ -452,7 +452,7 @@ function InspectionForm(props){
   function afterAutosave(fn){Promise.resolve(autosaveInFlightRef.current).then(fn,fn);}
   var draftIdRef=React.useRef((function(){
     try{
-      var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+tabId);
+      var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+(config.activeSeasonId||'')+'_'+tabId);
       var k='dalos_draftid_'+(packhouse.id||'')+'_'+(cropId||'grapes')+suffix;
       /* a restored draft keeps its own row — this form takes it over, so Save/Discard clean THAT row up
          (was: a new row; the restored one survived a save and the banner came back, inviting a duplicate) */
@@ -830,7 +830,7 @@ function InspectionForm(props){
   /* Assigned HERE, after every useState above, not up beside the effect: these are
      `var`s, so at the effect's position they are still hoisted-undefined and the
      snapshot would capture nothing. */
-  snapRef.current={lot:lot,date:date,variety:variety,category:category,varietyType:varietyType,variety2:variety2,category2:category2,client:client,country:country,farm:farm,farm2:farm2,farm3:farm3,farm4:farm4,additionalFarms:additionalFarms,plot:plot,plot2:plot2,plot3:plot3,plot4:plot4,container:container,cls:cls,wax:wax,packing:packing,labelling:labelling,cartonCompany:cartonCompany,cartonCompany2:cartonCompany2,cartonColor:cartonColor,pallets:pallets,decision:decision,
+  snapRef.current={seasonId:config.activeSeasonId||null,lot:lot,date:date,variety:variety,category:category,varietyType:varietyType,variety2:variety2,category2:category2,client:client,country:country,farm:farm,farm2:farm2,farm3:farm3,farm4:farm4,additionalFarms:additionalFarms,plot:plot,plot2:plot2,plot3:plot3,plot4:plot4,container:container,cls:cls,wax:wax,packing:packing,labelling:labelling,cartonCompany:cartonCompany,cartonCompany2:cartonCompany2,cartonColor:cartonColor,pallets:pallets,decision:decision,
     traceCodes:traceCodes,ggn:ggn,phCode:phCode,farmCode:farmCode,netWt:netWt,
     importer:importer,importerAddr:importerAddr,stickerImg:stickerImg,
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
@@ -1304,7 +1304,7 @@ function InspectionForm(props){
           });});
           /* Clear sessionStorage key so next form gets a fresh draftId */
           try{
-            var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+tabId);
+            var suffix=isEdit&&batch?('_edit_'+batch.id):('_new_'+(config.activeSeasonId||'')+'_'+tabId);
             sessionStorage.removeItem('dalos_draftid_'+(packhouse.id||'')+'_'+(cropId||'grapes')+suffix);
           }catch(e){}
         }
@@ -4607,9 +4607,27 @@ function MissingContainerRow(props){
 /* ─── BATCH LIST (FG QC) ─── */
 /* Draft banner: which inspection does the draft belong to? The real ID is only given on first save, so a new one
    has no inspection_id — except grapes, whose new forms carry a temporary GR-XX-YYYYMMDD-NNN id. */
+function draftIsNew(dr){var id=String(dr.inspection_id||'');return !id||/^[A-Z]+-[^-]+-\d{8}-\d{3}$/.test(id);}
+/* Which season is each draft for? Edit = the inspection's own season; new = the season open when it was typed.
+   seasonId null = unknown (older new drafts, or the lookup failed) → shown in every season so it is never lost.
+   saved = the inspection exists (or could not be checked), so it must never be restored as a new one. */
+function draftsWithSeason(rows){
+  rows=rows||[];
+  var ids=rows.filter(function(d){return !draftIsNew(d);}).map(function(d){return d.inspection_id;});
+  function tag(map){return rows.map(function(d){
+    if(draftIsNew(d)) return Object.assign({},d,{seasonId:d.season||(d.snapshot||{}).seasonId||null,saved:false});
+    return Object.assign({},d,{seasonId:(map&&map[d.inspection_id])||null,saved:!map||!!map[d.inspection_id]});
+  });}
+  if(!ids.length) return Promise.resolve(tag({}));
+  return supabase.from('inspections').select('id,season_id').in('id',ids).then(function(r){
+    if(r.error) return tag(null);
+    var m={};(r.data||[]).forEach(function(x){m[x.id]=x.season_id;});return tag(m);
+  },function(){return tag(null);});
+}
+function draftInSeason(d,sid){return !d.seasonId||!sid||d.seasonId===sid;}
 function draftBannerHead(dr){
   var id=String(dr.inspection_id||''),lot=String((dr.snapshot||{}).lot||'').trim();
-  var isNew=!id||/^[A-Z]+-[^-]+-\d{8}-\d{3}$/.test(id);
+  var isNew=draftIsNew(dr);
   return {title:isNew?'New inspection, not saved yet':'Unsaved changes to '+id,
     lot:lot?'lot '+lot:(dr.product_id==='grapes'?'':'no lot number')};
 }
@@ -4794,6 +4812,8 @@ function FGView(props){
     if(!packhouse||!packhouse.id||!cropId) return;
     var uid=props.currentUser&&(props.currentUser.id||props.currentUser.userId);
     if(!uid) return;
+    var live=true;
+    setDraftRecoveries(null); /* never show the previous crop's drafts while loading */
     supabase.from('save_drafts')
       .select('id,packhouse_id,product_id,inspection_id,snapshot,last_autosaved_at')
       .eq('user_id',uid)
@@ -4802,14 +4822,16 @@ function FGView(props){
       .is('save_confirmed_at',null)
       .order('last_autosaved_at',{ascending:false})
       .then(function(r){
+        if(!live) return;
         if(r.error){console.warn('[DalOS] Draft recovery query failed:',r.error.message);return;}
         if(r.data&&r.data.length>0){
           console.log('[DalOS] Found',r.data.length,'unconfirmed draft(s)');
-          setDraftRecoveries(r.data);
+          draftsWithSeason(r.data).then(function(L){if(live)setDraftRecoveries(L);});
         } else {
           setDraftRecoveries([]);
         }
       });
+    return function(){live=false;};
   },[packhouse&&packhouse.id,cropId]);
   var stateCQC=useState(null); var cqcBatch=stateCQC[0]; var setCqcBatch=stateCQC[1];
   var stateContEdit=useState(false); var showContEdit=stateContEdit[0]; var setShowContEdit=stateContEdit[1];
@@ -5213,8 +5235,8 @@ function FGView(props){
       )
     ),
     /* ── Draft recovery banner ─────────────────────────────────────────────── */
-    draftRecoveries&&draftRecoveries.length>0&&ce('div',{style:{margin:'0 0 12px 0'}},
-      draftRecoveries.map(function(dr){
+    draftRecoveries&&draftRecoveries.some(function(d){return draftInSeason(d,config.activeSeasonId);})&&ce('div',{style:{margin:'0 0 12px 0'}},
+      draftRecoveries.filter(function(d){return draftInSeason(d,config.activeSeasonId);}).map(function(dr){
         var snap=dr.snapshot||{};
         var savedAt=new Date(dr.last_autosaved_at);
         var savedTime=(savedAt.toDateString()===new Date().toDateString()?'':savedAt.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+', ')+savedAt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -5257,8 +5279,12 @@ function FGView(props){
                   setRecoveryDraft(dr);
                   setEditBatch(existingBatch);
                   setSel(null);
+                } else if(dr.saved){
+                  /* it IS a saved inspection, just not in the loaded list — opening it as new would save a duplicate */
+                  window.alert(dr.inspection_id+' is not in the list yet. Refresh the page and try again.\nYour draft is kept.');
+                  return;
                 } else {
-                  /* Batch not in local state (may not be in this season view) — open as new */
+                  /* temporary grapes id, or the inspection no longer exists — open as new */
                   setRecoveryDraft(dr);
                   setShowNew(true);
                 }
@@ -7409,9 +7435,10 @@ function HomeView(props){
   var sDraftN=useState(null); var draftN=sDraftN[0]; var setDraftN=sDraftN[1];
   var _uid=currentUser&&(currentUser.id||currentUser.userId);
   React.useEffect(function(){if(!_uid)return;var live=true;
-    supabase.from('save_drafts').select('id',{count:'exact',head:true}).eq('user_id',_uid).is('save_confirmed_at',null)
-      .then(function(r){if(live)setDraftN(r.error?null:(r.count||0));},function(){if(live)setDraftN(null);});
-    return function(){live=false;};},[_uid]);
+    supabase.from('save_drafts').select('id,inspection_id,season:snapshot->>seasonId').eq('user_id',_uid).is('save_confirmed_at',null)
+      .then(function(r){if(r.error)throw r.error;return draftsWithSeason(r.data);})
+      .then(function(L){if(live)setDraftN(L.filter(function(d){return draftInSeason(d,config.activeSeasonId);}).length);},function(){if(live)setDraftN(null);});
+    return function(){live=false;};},[_uid,config.activeSeasonId]);
   var escalated=seasonBatches.filter(function(b){return b.status==='Escalated';});
 
   /* distinct crops in season */
