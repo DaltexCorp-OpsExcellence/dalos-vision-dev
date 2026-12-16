@@ -457,6 +457,15 @@ function PivotsInspectionForm(props){
   var sVsl=useState(batch?_ptRef0.vessel:(_d.vessel||'')); var vessel=sVsl[0]; var setVessel=sVsl[1];
   var sTrk=useState(batch?_ptRef0.truck:(_d.truckNo||'')); var truckNo=sTrk[0]; var setTruckNo=sTrk[1];
   var sVsOpts=useState([]); var vesselOpts=sVsOpts[0]; var setVesselOpts=sVsOpts[1];
+  /* potatoes: packing location + harvest type (Tarek 2026-12-16). 'ok' only once the saved values were read, and only then are they sent */
+  var sPkL=useState(_d.packLoc||(props.recoveryDraft||{}).packLoc||''); var packLoc=sPkL[0]; var setPackLoc=sPkL[1];
+  var sHvT=useState(_d.harvestType||(props.recoveryDraft||{}).harvestType||''); var harvestType=sHvT[0]; var setHarvestType=sHvT[1];
+  var sPhSt=useState('wait'); var ptPhState=sPhSt[0]; var setPtPhState=sPhSt[1];
+  React.useEffect(function(){var alive=true,rd=props.recoveryDraft||{};
+    ptFetchPackHarvest(isEdit&&batch?batch.id:'-').then(function(v){if(!alive)return;if(!v){setPtPhState('off');return;}
+      if(isEdit){if(rd.packLoc===undefined)setPackLoc(v.packing_location||'');if(rd.harvestType===undefined)setHarvestType(v.harvest_type||'');}
+      setPtPhState('ok');});
+    return function(){alive=false;};},[]);
   /* potatoes: SAVED bags removed in this edit, with reason + snapshot (written by the edit RPC) */
   var sRmB=useState(_d.removedBags||[]); var removedBags=sRmB[0]; var setRemovedBags=sRmB[1];
   var sRmAsk=useState(null); var rmAsk=sRmAsk[0]; var setRmAsk=sRmAsk[1];
@@ -574,7 +583,8 @@ function PivotsInspectionForm(props){
     var src=userUnits.length>0?userUnits[0]:sorted[0];
     setContainer(src.container||'');
     {var _pr=ptParseRef(src.container);setTransportMode(_pr.mode);setVessel(_pr.vessel);setTruckNo(_pr.truck);if(_pr.mode==='vessel')setContainer('');
-      if(src.id)supabase.from('inspections').select('transport_mode,vessel,truck_no').eq('id',src.id).single().then(function(r){if(r.error||!r.data||r.data.transport_mode!=='vessel')return;setTransportMode('vessel');setVessel(r.data.vessel||'');setTruckNo(r.data.truck_no||'');setContainer('');});}
+      if(src.id)supabase.from('inspections').select('transport_mode,vessel,truck_no').eq('id',src.id).single().then(function(r){if(r.error||!r.data||r.data.transport_mode!=='vessel')return;setTransportMode('vessel');setVessel(r.data.vessel||'');setTruckNo(r.data.truck_no||'');setContainer('');});
+      if(src.id)ptFetchPackHarvest(src.id).then(function(v){if(!v)return;if(v.packing_location)setPackLoc(v.packing_location);if(v.harvest_type)setHarvestType(v.harvest_type);});}
     setVariety(src.variety||'');
     setCls(src.cls||'');
     setFarm(src.farm||'');
@@ -645,7 +655,7 @@ function PivotsInspectionForm(props){
     traceCodes:traceCodes,ggn:ggn,phCode:phCode,farmCode:farmCode,netWt:netWt,
     importer:importer,importerAddr:importerAddr,stickerImg:stickerImg,
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
-    cartonType:cartonType,grpSessionId:grpSessionId||null,extraVarieties:extraVarieties,outcome:outcome,transportMode:transportMode,vessel:vessel,truckNo:truckNo,removedBags:removedBags,
+    cartonType:cartonType,grpSessionId:grpSessionId||null,extraVarieties:extraVarieties,outcome:outcome,transportMode:transportMode,vessel:vessel,truckNo:truckNo,removedBags:removedBags,packLoc:ptPhState==='ok'?packLoc:undefined,harvestType:ptPhState==='ok'?harvestType:undefined,
     pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:p.caption};}):undefined};
   var sDeletedPallets=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedPalletIds)||[]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
   snapRef.current.deletedPalletIds=deletedPalletIds;
@@ -949,7 +959,7 @@ function PivotsInspectionForm(props){
     var newBatch={
       id:batch?batch.id:(grpSessionId?grpSessionId:function(){var prod=(config.products||[]).find(function(p){return p.id===cropId;})||{prefix:'CT'};return (prod.inspection_prefix||prod.prefix||'CT')+'-'+new Date().getFullYear()+'-'+String(Math.floor(1000+Math.random()*8999)).padStart(4,'0');}()),
       loadedVersion:loadedVersionRef.current||null,
-      date:date,lot:lot,container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),removedBags:removedBags,pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:(p.caption||'').trim()||null};}):undefined,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
+      date:date,lot:lot,container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),packLoc:ptPhState==='ok'?packLoc:undefined,harvestType:ptPhState==='ok'?harvestType:undefined,removedBags:removedBags,pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:(p.caption||'').trim()||null};}):undefined,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
       season:config.activeSeason||'2025/26',
       client:client,
       country:country,
@@ -1267,6 +1277,7 @@ function PivotsInspectionForm(props){
       kvRow([['LOT No',lot],transportMode==='vessel'?['Vessel',(vessel||'—')+(truckNo?'  ·  Truck '+truckNo:'')]:['Container',(container||'—')+(truckNo?'  ·  Truck '+truckNo:'')],['Client',client],['Destination',country]]);
       kvRow([['Varieties',vtxt],['Farms · pivots',farmsTxt||'—'],['Client sticker',labelling||'—'],['Date',date]]);
       if(!isClient) kvRow([['Trace codes',traceCodes.map(function(tc){return typeof tc==='string'?tc:(tc&&tc.code)||'';}).filter(Boolean).join(', ')||'—'],['Outcome',outcome||'—'],['Inspector',(props.currentUser&&props.currentUser.name)||'—'],['Completion',(batch&&batch.completionMinutes!=null&&batch.completionMinutes!=='')?(batch.completionMinutes+' min'):(isEdit?'—':Math.max(0,Math.round((Date.now()-formOpenedAtRef.current.getTime())/60000))+' min')]]);
+      if(!isClient&&(packLoc||harvestType)) kvRow([['Packing location',ptPhName(PT_PACK_LOC,packLoc)||'—'],['Harvest type',ptPhName(PT_HARVEST,harvestType)||'—'],['',' '],['',' ']]);
       secHead('Quality summary');
       var cards=[['Total rots',ptRots.toFixed(2)+'%'],['Total skin',ptSkin.toFixed(2)+'%'],['Grand total',avgTotal.toFixed(2)+'%'],['Grade',ptLotGrade+(ptMoth?' · moth':'')],['Decision',decisionText()]];
       var sw=cw/cards.length;
@@ -1850,6 +1861,12 @@ function PivotsInspectionForm(props){
     setFarm4(L[3]?(L[3].name||'__selecting__'):'');setPlot4(g(3,'plot'));
     setAdditionalFarms(L.slice(4).map(function(x){return {farmId:(config.farmsIdMap&&config.farmsIdMap[x.name])||'',farmName:x.name||'',plot:x.plot||''};}));
   }
+  function ptPhSelect(label,opts,val,set){
+    return ce('div',{className:'form-field'},ce('label',{className:'form-label'},label),
+      ce('select',{className:'form-select','aria-label':label,value:val,disabled:ptPhState!=='ok',onChange:function(e){markDirty();set(e.target.value);}},
+        ce('option',{value:''},'— Select —'),opts.map(function(o){return ce('option',{key:o[0],value:o[0]},o[1]+' '+o[2]);})),
+      ptPhState==='off'&&ce('div',{style:{fontSize:11,color:'var(--amber)',marginTop:3}},'Not available yet'));
+  }
   function ptHeaderBody(){
     var pairs=ptPairs();
     var farmOpts=function(cur){var o=farms.slice();if(cur&&o.indexOf(cur)<0)o.push(cur);return o;};
@@ -1875,7 +1892,9 @@ function PivotsInspectionForm(props){
               ce('datalist',{id:'pt-vessels'},vesselOpts.map(function(v){return ce('option',{key:v,value:v});})),
               vessel.trim()&&ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:3}},'Shipment reference ',ce('span',{style:{fontFamily:'var(--font-mono)'}},ptShipRef())))
           :ce('div',{className:'form-field pt-s2'},ptLbl('Container No','container',ce('span',{style:{fontWeight:400,color:'var(--text3)',textTransform:'none',letterSpacing:0}},' — optional, set at loading')),
-              ce('input',{className:'form-input',value:container,onChange:function(e){markDirty();setContainer(e.target.value);if(preFilled)confirmUnit('container');},placeholder:'e.g. AMCU 9327595',style:ptAmber('container')}))
+              ce('input',{className:'form-input',value:container,onChange:function(e){markDirty();setContainer(e.target.value);if(preFilled)confirmUnit('container');},placeholder:'e.g. AMCU 9327595',style:ptAmber('container')})),
+        ptPhSelect('Packing location',PT_PACK_LOC,packLoc,setPackLoc),
+        ptPhSelect('Harvest type',PT_HARVEST,harvestType,setHarvestType)
       ),
       /* VARIETY */
       ce('div',{className:'hdr-grp'},'Variety — الصنف'),
@@ -2894,6 +2913,8 @@ function buildPotatoesSavePayload(ctx, newBatch, userId, seasonId, isEditFlag, e
   pl.inspection.transport_mode=_tm;
   pl.inspection.vessel=_tm==='vessel'?(newBatch.vessel||null):null;
   pl.inspection.truck_no=newBatch.truckNo||null;
+  if(newBatch.packLoc!==undefined) pl.inspection.packing_location=newBatch.packLoc||null;
+  if(newBatch.harvestType!==undefined) pl.inspection.harvest_type=newBatch.harvestType||null;
   /* pictures: sent only when the form could read the saved list, so a failed read never wipes it */
   if(newBatch.pictures) pl.inspection.pictures=newBatch.pictures;
   /* removed SAVED bags with their reason — edit only; the edit RPC logs them in the same transaction */
@@ -2999,6 +3020,19 @@ function PtRemovals(props){
   if(!list.length) return null;
   return ce('div',{style:{display:'flex',flexDirection:'column',gap:4,margin:'0 0 8px'}},list.map(function(e,i){return ptRmLine(e,'r'+i);}));
 }
+/* ── PACKING LOCATION + HARVEST TYPE (2026-12-16) — inspections.packing_location / harvest_type store the code ── */
+var PT_PACK_LOC=[['field','Field','صادر حقلي'],['packhouse','Packhouse','صادر محطة']];
+var PT_HARVEST=[['harvester','Harvester','هارفستر'],['labor','Labor','عمالة']];
+function ptPhName(L,v){var o=L.filter(function(x){return x[0]===v;})[0];return o?o[1]:'';}
+/* null = columns missing or the read failed → fields disabled and never sent */
+function ptFetchPackHarvest(id){return supabase.from('inspections').select('packing_location,harvest_type').eq('id',id).maybeSingle().then(function(r){return r.error?null:(r.data||{});},function(){return null;});}
+function PtPackHarvest(props){
+  var s=React.useState(null);var v=s[0];var setV=s[1];
+  React.useEffect(function(){var alive=true;setV(null);if(props.id)ptFetchPackHarvest(props.id).then(function(x){if(alive)setV(x);});return function(){alive=false;};},[props.id]);
+  if(!v||!(v.packing_location||v.harvest_type)) return null;
+  var c=function(l,L,x){var o=L.filter(function(q){return q[0]===x;})[0];return o&&ce('div',{key:l,style:{fontSize:12}},ce('span',{style:{color:'var(--text3)'}},l+' '),ce('strong',{style:{fontWeight:600}},o[1]+' '+o[2]));};
+  return ce('div',{style:{display:'flex',flexWrap:'wrap',gap:'4px 18px',margin:'0 0 8px'}},c('Packing location',PT_PACK_LOC,v.packing_location),c('Harvest type',PT_HARVEST,v.harvest_type));
+}
 /* ── PICTURES (2026-12-16) — private bucket; inspections.pictures = [{path,caption}] ── */
 /* the app preloads the Orchards checklist keys: potatoes have Size instead of Class */
 function ptStickerKeys(sc){var o=Object.assign({size:false},sc);delete o.cls;return o;}
@@ -3090,7 +3124,7 @@ var listing={
   hidePacking:true,
   hideClearance:true,
   /* lot grade from the الشحن bands (rots / skin bag averages); tuber moth = C */
-  detailExtra:function(selB,bd,defSections){return ce(React.Fragment,null,listing._grade(selB,bd,defSections),ce(PtRemovals,{id:selB.id}),ce(PtPhotos,{key:'ph'+selB.id,batch:selB}));},
+  detailExtra:function(selB,bd,defSections){return ce(React.Fragment,null,listing._grade(selB,bd,defSections),ce(PtPackHarvest,{id:selB.id}),ce(PtRemovals,{id:selB.id}),ce(PtPhotos,{key:'ph'+selB.id,batch:selB}));},
   _grade:function(selB,bd,defSections){
     bd=bd||{};if(bd.loading||bd.error) return null;
     var d=bd.defects||{};var R=ptSectionTotal(d,'Rots',defSections),S=ptSectionTotal(d,'Skin',defSections);var moth=(d.pt_tuber_moth||0)>0;var g=moth?'C':ptGrade(R,S);
