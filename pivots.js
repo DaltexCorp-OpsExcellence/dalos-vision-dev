@@ -28,7 +28,7 @@ try{
 .pt-addtile-wrap{display:flex;align-items:flex-end}
 .pt-addtile{width:100%;min-height:38px;border:1.5px dashed var(--border2);border-radius:6px;background:transparent;color:var(--accent);font-family:var(--font-body);font-size:13px;font-weight:600;cursor:pointer}
 .pt-addtile:hover{border-color:var(--accent);background:var(--green-bg)}
-@media(max-width:767px){.form-topbar-right .pt-pdf{flex:0 1 auto!important;min-width:0;white-space:normal;padding:4px 10px;line-height:1.15;text-align:center}}
+@media(max-width:767px){html.vmf .form-topbar .form-topbar-right .pt-pdf{flex:0 1 auto!important;min-width:0;white-space:normal;padding:4px 8px!important;font-size:12px!important;line-height:1.2;text-align:center}}
 .pt-seg{display:flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden;min-height:38px;background:var(--card)}
 .pt-seg button{flex:1;border:0;background:transparent;font-family:var(--font-body);font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;padding:0 8px}
 .pt-seg button+button{border-left:1px solid var(--border2)}
