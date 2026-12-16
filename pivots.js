@@ -511,8 +511,22 @@ function PivotsInspectionForm(props){
         callback(url);
       });
   }
-  var sSC=useState(batch&&batch.stickerChecks?batch.stickerChecks:{product:false,variety:false,cls:false,phName:false,phCode:false,farmCode:false,packDate:false,netWt:false,trace:false,ggn:false,lot:false,importer:false,origin:false});
+  var sSC=useState(batch&&batch.stickerChecks?ptStickerKeys(batch.stickerChecks):{product:false,variety:false,size:false,phName:false,phCode:false,farmCode:false,packDate:false,netWt:false,trace:false,ggn:false,lot:false,importer:false,origin:false});
   var stickerChecks=sSC[0]; var setStickerChecks=sSC[1];
+  /* pictures: {key,path,caption,url,status:'done'|'uploading'|'failed',saved}; state 'wait' until the saved list is read */
+  var sPtPics=useState([]); var ptPics=sPtPics[0]; var setPtPics=sPtPics[1];
+  var sPtPicsSt=useState('wait'); var ptPicsState=sPtPicsSt[0]; var setPtPicsState=sPtPicsSt[1];
+  var sPtBox=useState(null); var ptBox=sPtBox[0]; var setPtBox=sPtBox[1];
+  React.useEffect(function(){
+    var alive=true,dr=restoredDraft&&Array.isArray(restoredDraft.pictures)?restoredDraft.pictures:null;
+    ptFetchPics(isEdit&&batch?batch.id:'-').then(function(saved){if(!alive)return;
+      if(saved===null){setPtPicsState('off');return;}
+      var base=(dr||saved).map(function(p){return {key:ptRid(),path:p.path,caption:p.caption||'',url:'',status:'done',saved:saved.some(function(x){return x.path===p.path;})};});
+      setPtPics(function(L){return base.concat(L);});setPtPicsState('ok');
+      ptSignPics(base.map(function(p){return p.path;})).then(function(m){if(alive)setPtPics(function(L){return L.map(function(p){return !p.url&&m[p.path]?Object.assign({},p,{url:m[p.path]}):p;});});});
+    });
+    return function(){alive=false;};
+  },[]);
   
   /* Lazy-load this inspection's label-sticker checklist on edit-open. Sticker checks are no
      longer bulk-loaded with the list (that was an 8-page fetch); we pull just this one
@@ -527,7 +541,7 @@ function PivotsInspectionForm(props){
         setStickerChecks(function(prev){
           var sc=Object.assign({},prev);
           r.data.forEach(function(c){sc[c.field_key]=c.confirmed;});
-          return sc;
+          return ptStickerKeys(sc);
         });
       });
   },[]);
@@ -631,7 +645,8 @@ function PivotsInspectionForm(props){
     traceCodes:traceCodes,ggn:ggn,phCode:phCode,farmCode:farmCode,netWt:netWt,
     importer:importer,importerAddr:importerAddr,stickerImg:stickerImg,
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
-    cartonType:cartonType,grpSessionId:grpSessionId||null,extraVarieties:extraVarieties,outcome:outcome,transportMode:transportMode,vessel:vessel,truckNo:truckNo,removedBags:removedBags};
+    cartonType:cartonType,grpSessionId:grpSessionId||null,extraVarieties:extraVarieties,outcome:outcome,transportMode:transportMode,vessel:vessel,truckNo:truckNo,removedBags:removedBags,
+    pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:p.caption};}):undefined};
   var sDeletedPallets=useState([]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
   var sActivePallet=useState(0); var activePalletIdx=sActivePallet[0]; var setActivePalletIdx=sActivePallet[1];
   var sExp=useState(null); var expandedRow=sExp[0]; var setExpandedRow=sExp[1];
@@ -772,6 +787,7 @@ function PivotsInspectionForm(props){
   var sExtraLabels=useState(batch&&batch.extraLabels?batch.extraLabels:[]);
   var extraLabels=sExtraLabels[0]; var setExtraLabels=sExtraLabels[1];
   
+  function addExtraLabel(){if(extraLabels.length>=1) return;markDirty();setExtraLabels(function(prev){return prev.concat([{img:'',checks:{}}]);});}
   function removeExtraLabel(idx){markDirty();setExtraLabels(function(prev){return prev.filter(function(_,i){return i!==idx;});});}
   function setExtraLabelImg(idx,v){markDirty();setExtraLabels(function(prev){return prev.map(function(l,i){return i!==idx?l:Object.assign({},l,{img:v});});});}
   function toggleExtraLabelCheck(idx,key){markDirty();setExtraLabels(function(prev){return prev.map(function(l,i){if(i!==idx)return l;var c=Object.assign({},l.checks);c[key]=!c[key];return Object.assign({},l,{checks:c});});});}
@@ -825,6 +841,11 @@ function PivotsInspectionForm(props){
        nothing to validate here (no typed label). */
     if(transportMode==='vessel'&&!vessel.trim())errs.push('Vessel Name');
     if(!variety.trim()) errs.push('Variety');
+    (function(){var no=[],gt=[];allRows.forEach(function(r,i){var t=ptDefKgSum(r),w=ptNum((r.extraFields||{}).sample_kg);if(t>0&&!w)no.push('B'+(i+1));else if(w&&t>w)gt.push('B'+(i+1));});
+      if(no.length) errs.push('Sample weight (kg) on '+no.join(', ')+' — needed to calculate the defect %');
+      if(gt.length) errs.push('Defect kg is more than the sample weight on '+gt.join(', '));
+      if(ptPics.some(function(p){return p.status==='uploading';})) errs.push('Pictures — wait for the upload to finish');
+      if(ptPics.some(function(p){return p.status==='failed';})) errs.push('Pictures — retry or remove the ones that did not upload');})();
     if(!decision) errs.push('Decision \u2014 Accept or Reject must be selected');
     var _rejId=batch?batch.id:(sGrpSession[0]||null);
     var _needRej=vrOn()&&window.VisionReject.needsPanel(_rejId?{id:_rejId}:null,decision);
@@ -922,7 +943,7 @@ function PivotsInspectionForm(props){
     var newBatch={
       id:batch?batch.id:(grpSessionId?grpSessionId:function(){var prod=(config.products||[]).find(function(p){return p.id===cropId;})||{prefix:'CT'};return (prod.inspection_prefix||prod.prefix||'CT')+'-'+new Date().getFullYear()+'-'+String(Math.floor(1000+Math.random()*8999)).padStart(4,'0');}()),
       loadedVersion:loadedVersionRef.current||null,
-      date:date,lot:lot,container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),removedBags:removedBags,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
+      date:date,lot:lot,container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),removedBags:removedBags,pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:(p.caption||'').trim()||null};}):undefined,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
       season:config.activeSeason||'2025/26',
       client:client,
       country:country,
@@ -1249,7 +1270,7 @@ function PivotsInspectionForm(props){
       y+=18;
       secHead('Sampled bags ('+allRows.length+')');
       var head=isClient?['Bag','Variety','Farm','Pivot','Bag type','Size','Bag kg','Rots','Skin','Size%','Total%']
-                       :['Bag','Date','Variety','Farm','Pivot','Trace','Bag type','Size','Bag kg','Peat g','Sewing','Rots','Skin','Size%','Total%','P/F'];
+                       :['Bag','Date','Variety','Farm','Pivot','Trace','Bag type','Size','Sample kg','Bag kg','Actual kg','Peat kg','Sand kg','Sand %','Sewing','Rots','Skin','Size%','Total%','P/F'];
       var body=allRows.map(function(r,ri){var ef=r.extraFields||{};var R=ptRowSec(r,'Rots'),S=ptRowSec(r,'Skin'),Z=ptRowSec(r,'Size');
         var vv=ptIsMixed?(variety+' / '+variety2):(r.sampleVariety||variety||'');
         var fm=ptIsMixed?((ef.sampleFarm||'—')+' / '+(ef.sampleFarm2||'—')):(ef.sampleFarm||'');
@@ -1257,7 +1278,7 @@ function PivotsInspectionForm(props){
         var tr=ptIsMixed?((ef.sampleTrace||'—')+' / '+(ef.sampleTrace2||'—')):(ef.sampleTrace||'');
         var t=(R+S+Z).toFixed(2);
         return isClient?['B'+(ri+1),vv,fm,pv,ef.package_type||'',ef.size_grade||'',r.cartonWt||'',R.toFixed(2),S.toFixed(2),Z.toFixed(2),t]
-                       :['B'+(ri+1),(r.opDate||'').slice(5),vv,fm,pv,tr,ef.package_type||'',ef.size_grade||'',r.cartonWt||'',ef.peat_g||'',ef.sewing||'',R.toFixed(2),S.toFixed(2),Z.toFixed(2),t,r.pass===true?'P':r.pass===false?'F':''];});
+                       :['B'+(ri+1),(r.opDate||'').slice(5),vv,fm,pv,tr,ef.package_type||'',ef.size_grade||'',ef.sample_kg||'',r.cartonWt||'',ef.actual_bag_kg||'',ptPeatKg(ef),ef.sand_kg||'',(ptNum(ef.sand_kg)&&ptNum(ef.actual_bag_kg))?ptKgPct(ef.sand_kg,ef.actual_bag_kg).toFixed(2):'',ef.sewing||'',R.toFixed(2),S.toFixed(2),Z.toFixed(2),t,r.pass===true?'P':r.pass===false?'F':''];});
       doc.autoTable({startY:y,head:[head],body:body,margin:{left:mg,right:mg},headStyles:{fillColor:GREEN,textColor:WHITE,fontSize:7,fontStyle:'bold',cellPadding:2},bodyStyles:{fontSize:isClient?8:7,cellPadding:1.8},theme:'grid',tableLineColor:[220,220,220],tableLineWidth:0.1,columnStyles:(function(){var o={};o[head.length-(isClient?1:2)]={fontStyle:'bold'};return o;})()});
       y=doc.lastAutoTable.finalY+6;
       /* non-zero defects, lot average */
@@ -1534,7 +1555,7 @@ function PivotsInspectionForm(props){
      Equals the DB live_avg_total_defect (mean over samples of each sample's total, nulls as zero). */
   function avgDefectRaw(key){var vals=allRows.map(function(r){return parseFloat(r.defects[key])||0;});return vals.length?vals.reduce(function(a,b){return a+b;},0)/vals.length:0;}
   var avgTotal=0;defSections.forEach(function(sec){sec.items.forEach(function(d){avgTotal+=avgDefectRaw(d.key);});});avgTotal=Math.round(avgTotal*100)/100;
-  var hasCrit=defSections.some(function(sec){return sec.items.some(function(d){return d.sev==='Critical'&&avgDefect(d.key)>0;});});
+  var hasCrit=defSections.some(function(sec){return sec.items.some(function(d){return d.sev==='Critical'&&avgDefectRaw(d.key)>0;});});
   /* ── POTATOES (Pivots): sampled-bag helpers ─────────────────────────────────────────
      Potatoes have no pallets: the form keeps ONE implicit pallet (so the save path, edit
      load and reports stay identical to orchards) and every sample row is a sampled bag.
@@ -1566,7 +1587,7 @@ function PivotsInspectionForm(props){
   /* lot = plain mean of the bags (sum unrounded per-defect means, as orchards) */
   function ptLotSec(name){var sec=defSections.find(function(s){return s.section===name;});if(!sec)return 0;return sec.items.reduce(function(t,d){return t+avgDefectRaw(d.key);},0);}
   var ptRots=ptLotSec('Rots'), ptSkin=ptLotSec('Skin'), ptSizeTot=ptLotSec('Size');
-  var ptMoth=(avgDefect('pt_tuber_moth')>0);
+  var ptMoth=(avgDefectRaw('pt_tuber_moth')>0);
   /* tuber moth is zero tolerance: any reading makes the lot grade C, whatever rots/skin say */
   var ptLotGrade=(ptMoth?'C':ptGrade(ptRots,ptSkin));
   function ptVarCell(row,pIdx,mobile){
@@ -1596,6 +1617,81 @@ function PivotsInspectionForm(props){
       style:{padding:mobile?'6px 12px':'2px 7px',fontSize:mobile?13:10,fontWeight:700,borderRadius:4,cursor:'pointer',lineHeight:1.2,border:'1px solid '+(on?col:'var(--border2)'),background:on?col:'transparent',color:on?'#fff':'var(--text3)'}},lbl);};
     return ce('div',{style:{display:'flex',gap:3}},b('Ok','OK',v==='Ok','var(--green)'),b('Not Ok','✕',v==='Not Ok','var(--red)'));
   }
+  /* ── weights in kg (Tarek 2026-12-16): defects are weighed, % = kg / sample weight; sand % = kg / actual bag weight ── */
+  function ptNum(x){var n=parseFloat(x);return isNaN(n)||n<0?0:n;}
+  function ptPeatKg(ef){ef=ef||{};if(ef.peat_kg!==undefined)return ef.peat_kg;var g=parseFloat(ef.peat_g);return isNaN(g)?'':String(Math.round(g)/1000);}
+  function ptKgPct(kg,base){base=ptNum(base);return base>0?Math.round(ptNum(kg)/base*1000000)/10000:0;} /* 4 decimals: a trace of tuber moth must not round to 0 */
+  function ptRecalc(r,ef){var kg=ef.defect_kg||{},d=Object.assign({},r.defects);Object.keys(kg).forEach(function(k){d[k]=String(ptKgPct(kg[k],ef.sample_kg));});return Object.assign({},r,{extraFields:ef,defects:d});}
+  function ptRowUpd(pIdx,rId,fn){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){return i!==pIdx?p:Object.assign({},p,{rows:p.rows.map(function(r){return r.id!==rId?r:fn(r);})});});});}
+  function ptSetSampleKg(pIdx,rId,val){ptRowUpd(pIdx,rId,function(r){return ptRecalc(r,Object.assign({},r.extraFields||{},{sample_kg:val}));});}
+  function ptSetDefKg(pIdx,rId,key,val){ptRowUpd(pIdx,rId,function(r){var ef=Object.assign({},r.extraFields||{});ef.defect_kg=Object.assign({},ef.defect_kg||{});ef.defect_kg[key]=val;return ptRecalc(r,ef);});}
+  function ptKgStep(cur,dir){var n=Math.round((ptNum(cur)+dir*0.05)*100)/100;return n>0?String(n):'';}
+  function ptDefKgSum(row){var kg=(row.extraFields||{}).defect_kg||{};return Object.keys(kg).reduce(function(t,k){return t+ptNum(kg[k]);},0);}
+  function ptSampleIssue(row){var t=ptDefKgSum(row),w=ptNum((row.extraFields||{}).sample_kg);return t>0&&!w?'needed for %':(w&&t>w?'less than defects':'');}
+  function ptKgCell(val,onCh,label,mobile,note,bad){
+    return ce('div',{style:{display:'flex',flexDirection:'column',gap:1}},
+      ce('input',{type:'number',step:'0.01',min:'0',value:val||'',placeholder:'kg','aria-label':label,onChange:function(e){onCh(e.target.value);},
+        style:Object.assign({},PT_CELL,{fontSize:mobile?15:12,fontFamily:'var(--font-mono)',textAlign:'right'},mobile?{padding:'8px 10px',minHeight:40}:{},bad?{borderColor:'var(--red-border)',background:'var(--red-bg)',color:'var(--red)'}:{})}),
+      note&&ce('span',{style:{fontSize:mobile?11:9,color:bad?'var(--red)':'var(--text3)',lineHeight:1.1,textAlign:'right',fontFamily:bad?undefined:'var(--font-mono)'}},note));
+  }
+  function ptSampleInput(row,pIdx,m){var is=ptSampleIssue(row);return ptKgCell((row.extraFields||{}).sample_kg,function(v){ptSetSampleKg(pIdx,row.id,v);},'Sample weight kg',m,is,!!is);}
+  function ptActualInput(row,pIdx,m){return ptKgCell((row.extraFields||{}).actual_bag_kg,function(v){ptPatchEF(pIdx,row.id,{actual_bag_kg:v});},'Actual bag weight kg',m);}
+  function ptPeatInput(row,pIdx,m){return ptKgCell(ptPeatKg(row.extraFields),function(v){ptPatchEF(pIdx,row.id,{peat_kg:v,peat_g:v===''?'':String(Math.round(ptNum(v)*1000))});},'Peat kg',m);}
+  function ptSandInput(row,pIdx,m){var ef=row.extraFields||{},kg=ptNum(ef.sand_kg),a=ptNum(ef.actual_bag_kg);var miss=kg>0&&!a;
+    return ptKgCell(ef.sand_kg,function(v){ptPatchEF(pIdx,row.id,{sand_kg:v});},'Sand kg',m,kg>0?(miss?'needs actual kg':ptKgPct(kg,a).toFixed(2)+'%'):'',miss);}
+  /* one defect line: kg in, % out, limit from Config */
+  function ptDefLine(pIdx,row,def,mobile){
+    var v=parseFloat(row.defects[def.key])||0,kg=((row.extraFields||{}).defect_kg||{})[def.key];
+    var thresh=(Number(def.thresh)>0)?Number(def.thresh):(thresholds[def.key]!==undefined?thresholds[def.key]:0);
+    var over=thresh===0?(v>0||ptNum(kg)>0):v>thresh;var isCrit=def.sev==='Critical';
+    return ce('div',{key:def.key,className:'vf-def-row','data-zero':(v>0||ptNum(kg)>0)?'0':'1',style:{display:'flex',alignItems:'center',gap:6,padding:mobile?'5px 0':'3px 0',borderBottom:'1px solid var(--border)'}},
+      ce('div',{className:'defect-name-cell',style:{flex:1,minWidth:0}},
+        ce('div',{className:'defect-en',style:{fontSize:mobile?12:11,color:over?(isCrit?'var(--red)':'var(--amber)'):'var(--text2)',fontWeight:over?600:400,lineHeight:1.3}},def.en,
+          def.ar&&ce('span',{style:{fontSize:mobile?10:9,color:'var(--text3)',fontWeight:400,marginLeft:5,direction:'rtl',display:'inline-block'}},def.ar)),
+        isCrit&&ce('div',{style:{fontSize:9,color:'var(--red)'}},'\u26a0 Zero tolerance')),
+      !mobile&&ce('button',{type:'button',className:'vstep','aria-label':'Decrease '+def.en,onClick:function(){ptSetDefKg(pIdx,row.id,def.key,ptKgStep(kg,-1));}},'\u2212'),
+      ce('input',{className:'defect-row-input',style:mobile?{width:62,padding:'5px 6px',border:'1.5px solid '+(over?'var(--red)':'var(--border2)'),borderRadius:5,fontSize:15,fontFamily:'var(--font-mono)',textAlign:'right',background:over?'var(--red-bg)':'var(--card)',color:over?'var(--red)':'var(--text)',flexShrink:0,minHeight:38}
+        :{width:58,padding:'2px 5px',border:'1px solid '+(over?'var(--red)':'var(--border2)'),borderRadius:4,fontSize:12,fontFamily:'var(--font-mono)',textAlign:'right',background:over?'var(--red-bg)':'var(--card)',color:over?'var(--red)':'var(--text)',flexShrink:0},
+        type:'number',step:'0.01',min:'0',placeholder:'kg','aria-label':def.en+' kg',value:kg||'',onChange:function(e){ptSetDefKg(pIdx,row.id,def.key,e.target.value);}}),
+      !mobile&&ce('button',{type:'button',className:'vstep','aria-label':'Increase '+def.en,onClick:function(){ptSetDefKg(pIdx,row.id,def.key,ptKgStep(kg,1));}},'+'),
+      ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:mobile?12:11,width:46,textAlign:'right',flexShrink:0,fontWeight:v>0?600:400,color:over?'var(--red)':v>0?'var(--text)':'var(--text3)'}},v>0?v.toFixed(2)+'%':'\u2014'),
+      ce('span',{style:{fontSize:9,color:'var(--text3)',width:26,textAlign:'right',flexShrink:0}},thresh===0?'Zero':thresh+'%'));
+  }
+  function ptDefCols(mobile){var c=function(w,t){return ce('span',{style:{width:w,textAlign:'right',flexShrink:0}},t);};
+    return ce('div',{style:{display:'flex',gap:6,fontSize:9,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.05em',padding:'0 0 3px'}},ce('span',{style:{flex:1}},'Defect'),c(62,'kg'),c(mobile?46:76,'%'),c(26,'Limit'));}
+  /* ── pictures (any photo of the lot): private bucket inspection-pictures, paths saved in inspections.pictures ── */
+  function ptPicPatch(key,patch){setPtPics(function(L){return L.map(function(p){return p.key===key?Object.assign({},p,patch):p;});});}
+  function ptPicUpload(key,file){ptPicStore(file).then(function(path){ptPicPatch(key,{path:path,status:'done',file:null});setIsDirty(true);},function(){ptPicPatch(key,{status:'failed'});});}
+  function ptPicAdd(files){
+    var arr=Array.prototype.slice.call(files||[],0,Math.max(0,PT_PIC_MAX-ptPics.length));if(!arr.length)return;
+    var add=arr.map(function(f){return {key:ptRid(),path:'',url:URL.createObjectURL(f),caption:'',status:'uploading',file:f};});
+    setIsDirty(true);setPtPics(function(L){return L.concat(add);});add.forEach(function(p){ptPicUpload(p.key,p.file);});
+  }
+  function ptPicRemove(p){setIsDirty(true);setPtPics(function(L){return L.filter(function(x){return x.key!==p.key;});});
+    /* only an unsaved upload is deleted; storage refuses to delete a picture that a saved lot still uses */
+    if(p.path&&!p.saved)supabase.storage.from(PT_PIC_BUCKET).remove([p.path]).then(function(){},function(){});}
+  function ptPicturesCard(){
+    if(ptPicsState!=='ok') return null; /* column/bucket not there yet, or the saved list could not be read: hidden, and never sent on save */
+    var shown=ptPics.filter(function(p){return p.url;});
+    return ce('div',{className:'card',style:{marginTop:12,marginBottom:12},'data-field':'pictures'},
+      ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}},
+        ce('div',{className:'section-title',style:{marginBottom:0}},ce('div',{className:'section-title-bar',style:{background:'#5a7ab0'}}),'Pictures — صور',ce('span',{style:{fontSize:10,color:'var(--text3)',fontWeight:400,marginLeft:6}},'Optional — any picture of this lot')),
+        ptPics.length>0&&ce('span',{style:{fontSize:11,color:'var(--text3)'}},ptPics.length+' picture'+(ptPics.length!==1?'s':''))),
+      ce('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))',gap:10}},
+        ptPics.map(function(p,i){var bad=p.status==='failed';return ce('div',{key:p.key,style:{border:'1px solid '+(bad?'var(--red-border)':'var(--border)'),borderRadius:8,overflow:'hidden',background:'var(--card)'}},
+          ce('div',{style:{position:'relative',height:110,background:'var(--bg2)'}},
+            p.url?ce('button',{type:'button','aria-label':'View picture '+(i+1),title:'Click to view',onClick:function(){setPtBox({items:shown,i:shown.indexOf(p)});},style:{border:0,padding:0,width:'100%',height:'100%',cursor:'zoom-in',background:'none',display:'block'}},
+                ce('img',{src:p.url,alt:p.caption||('Picture '+(i+1)),style:{width:'100%',height:110,objectFit:'cover',display:'block',opacity:p.status==='done'?1:.45}}))
+              :ce('div',{style:{height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,color:'var(--text3)'}},'Loading…'),
+            p.status==='uploading'&&ce('span',{style:{position:'absolute',left:6,bottom:6,fontSize:11,background:'#fff',borderRadius:10,padding:'2px 8px',color:'var(--text2)'}},'Uploading…'),
+            bad&&ce('button',{type:'button',onClick:function(){if(p.file){ptPicPatch(p.key,{status:'uploading'});ptPicUpload(p.key,p.file);}},style:{position:'absolute',left:6,bottom:6,fontSize:11,fontWeight:600,background:'var(--red)',color:'#fff',border:0,borderRadius:10,padding:'4px 10px',cursor:'pointer'}},'Not uploaded — retry')),
+          ce('div',{style:{display:'flex',alignItems:'center',gap:4,padding:6}},
+            ce('input',{style:Object.assign({},PT_CELL,{fontSize:12,padding:'5px 6px'}),placeholder:'Caption (optional)','aria-label':'Caption for picture '+(i+1),maxLength:200,value:p.caption,onChange:function(e){setIsDirty(true);ptPicPatch(p.key,{caption:e.target.value});}}),
+            ce('button',{type:'button','aria-label':'Remove picture '+(i+1),style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:16,padding:'4px 8px'},onClick:function(){ptPicRemove(p);}},'\u00d7')));}),
+        ptPics.length<PT_PIC_MAX&&ce('label',{style:{border:'1.5px dashed var(--green-border)',borderRadius:8,minHeight:148,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,color:'var(--green)',fontWeight:600,fontSize:13,cursor:'pointer'}},'\uff0b Add pictures',
+          ce('span',{style:{fontSize:11,color:'var(--text3)',fontWeight:400}},'Camera or gallery'),
+          ce('input',{type:'file',accept:'image/*',multiple:true,style:{display:'none'},onChange:function(e){ptPicAdd(e.target.files);e.target.value='';}}))));
+  }
   function ptWeightInput(row,pIdx,mobile){
     var warn=ptWeightWarn(row);var n=ptBagKg((row.extraFields||{}).package_type);
     return ce('div',{style:{display:'flex',flexDirection:'column',gap:1}},
@@ -1604,25 +1700,15 @@ function PivotsInspectionForm(props){
       warn&&ce('span',{style:{fontSize:9,color:'var(--red)',lineHeight:1.1}},'not '+n+' kg?'));
   }
   function ptDefectPanel(pIdx,row,ri){
-    return ce('div',{style:{background:'#f8f4f0',borderBottom:'1px solid var(--border)',padding:'10px 14px'}},
-      ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',marginBottom:8,textTransform:'uppercase',letterSpacing:'.06em'}},'Bag B'+(ri+1)+' — all defects'+((row.extraFields||{}).size_grade?' · size measured against '+(row.extraFields||{}).size_grade:'')),
-      ce('div',{className:'defect-expand-grid',style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:8}},
+    return ce('div',{style:{background:'#f8f4f0',borderBottom:'1px solid var(--border)',padding:'10px 14px',position:'sticky',left:0,width:'100cqw',boxSizing:'border-box'}},
+      ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',marginBottom:8,textTransform:'uppercase',letterSpacing:'.06em'}},'Bag B'+(ri+1)+' — all defects'+((row.extraFields||{}).size_grade?' · size measured against '+(row.extraFields||{}).size_grade:''),ce('span',{style:{marginLeft:10,fontWeight:500,textTransform:'none',letterSpacing:0,color:ptSampleIssue(row)?'var(--red)':'var(--text3)'}},ptNum((row.extraFields||{}).sample_kg)>0?'Enter kg — % is calculated from the '+(row.extraFields||{}).sample_kg+' kg sample':'Enter the sample weight first — % is calculated from it')),
+      ce('div',{className:'defect-expand-grid',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(330px,1fr))',gap:8,alignItems:'start'}},
         defSections.map(function(sec){
           var secBg=secBgFor(sec),secText=secTextFor(sec);
           return ce('div',{key:sec.section,style:{background:'var(--card)',borderRadius:8,border:'1px solid var(--border)',overflow:'hidden'}},
             ce('div',{style:{background:secBg,color:secText,padding:'4px 10px',fontSize:10,fontWeight:700,letterSpacing:'.05em',textTransform:'uppercase'}},sec.section+' — '+(sec.sectionAr||'')+' · '+ptRowSec(row,sec.section).toFixed(2)),
             ce('div',{style:{padding:'6px 8px'}},
-              sec.items.map(function(def){
-                var v=parseFloat(row.defects[def.key])||0;
-                var thresh=(Number(def.thresh)>0)?Number(def.thresh):(thresholds[def.key]!==undefined?thresholds[def.key]:0);
-                var over=thresh===0?v>0:v>thresh;var isCrit=def.sev==='Critical';
-                return ce('div',{key:def.key,className:'vf-def-row','data-zero':v>0?'0':'1',style:{display:'flex',alignItems:'center',gap:6,padding:'3px 0',borderBottom:'1px solid var(--border)'}},
-                  ce('div',{className:'defect-name-cell',style:{flex:1,minWidth:0}},
-                    ce('div',{className:'defect-en',style:{fontSize:11,color:over?(isCrit?'var(--red)':'var(--amber)'):'var(--text2)',fontWeight:over?600:400,lineHeight:1.3}},def.en,
-                      def.ar&&ce('span',{style:{fontSize:9,color:'var(--text3)',fontWeight:400,marginLeft:5,direction:'rtl',display:'inline-block'}},def.ar)),
-                    isCrit&&ce('div',{style:{fontSize:9,color:'var(--red)'}},'⚠ Zero tolerance')),
-                  ce('button',{type:'button',className:'vstep','aria-label':('Decrease ')+def.en,onClick:function(){updateRowDefect(pIdx,row.id,def.key,visionStepVal(row.defects[def.key],-1));}},'\u2212'),ce('input',{className:'defect-row-input',style:{width:58,padding:'2px 5px',border:'1px solid '+(over?'var(--red)':'var(--border2)'),borderRadius:4,fontSize:12,fontFamily:'var(--font-mono)',textAlign:'right',background:over?'var(--red-bg)':'var(--card)',color:over?'var(--red)':'var(--text)',flexShrink:0},type:'number',step:'0.1',min:'0','aria-label':def.en+' bag '+(ri+1),value:row.defects[def.key],onChange:function(e){updateRowDefect(pIdx,row.id,def.key,e.target.value);}}),ce('button',{type:'button',className:'vstep','aria-label':('Increase ')+def.en,onClick:function(){updateRowDefect(pIdx,row.id,def.key,visionStepVal(row.defects[def.key],1));}},'+'));
-              })));
+              ptDefCols(),sec.items.map(function(def){return ptDefLine(pIdx,row,def,false);})));
         })));
   }
   function ptTiles(row,isExp,mobile){
@@ -1641,11 +1727,11 @@ function PivotsInspectionForm(props){
   function ptBagsDesktop(pIdx,pallet,pRows){
     var secCols=defSections.map(function(){return '62px';}).join(' ')||'62px';
     var pair=ptIsMixed;
-    var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 104px 76px 74px 64px 66px '+secCols+' 64px 120px 50px 20px';
-    var hdr=['','Variety','Farm','Pivot','Trace code','Date','Bag type','Size','Bag kg','Peat g','Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
+    var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 72px 104px 76px 74px 76px 64px 78px 66px '+secCols+' 64px 120px 50px 20px';
+    var hdr=['','Variety','Farm','Pivot','Trace code','Date',['Sample kg','وزن العينة'],'Bag type','Size','Bag kg',['Actual kg','الوزن الفعلي'],'Peat kg',['Sand kg','رمل او شوائب'],'Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
     return ce('div',{style:{minWidth:'max-content'}},
       ce('div',{style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',background:'var(--bg2)',borderBottom:'1px solid var(--border2)'}},
-        hdr.map(function(h,i){return ce('div',{key:i,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:i>=11?'center':'left'}},h);})),
+        hdr.map(function(h,i){return ce('div',{key:i,style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.04em',textAlign:i>=14?'center':'left'}},Array.isArray(h)?[h[0],ce('div',{key:'ar',style:{fontSize:9,fontWeight:400,textTransform:'none',letterSpacing:0}},h[1])]:h);})),
       pRows.map(function(row,ri){
         var isExp=expandedRow===row.id;var ef=row.extraFields||{};
         var rowCrit=(parseFloat(row.defects.pt_tuber_moth)||0)>0;
@@ -1659,10 +1745,13 @@ function PivotsInspectionForm(props){
             ptVarCell(row,pIdx,false),
             fc[0],fc[1],fc[2],
             ce('input',{type:'date',value:row.opDate||'',onChange:function(e){updateRowField(pIdx,row.id,'opDate',e.target.value);},'aria-label':'Bag date',style:Object.assign({},PT_CELL,{fontSize:11,fontFamily:'var(--font-mono)'})}),
+            ptSampleInput(row,pIdx,false),
             ptSelect(ef.package_type||'',PT_BAG_TYPES.map(function(b){return b.name;}),function(v){ptPatchEF(pIdx,row.id,{package_type:v});},null,'Bag type',null,true),
             ptSelect(ef.size_grade||'',PT_SIZE_GRADES,function(v){ptPatchEF(pIdx,row.id,{size_grade:v});},{fontFamily:'var(--font-mono)'},'Size grade',null,true),
             ptWeightInput(row,pIdx,false),
-            ce('input',{type:'number',step:'1',min:'0',value:ef.peat_g||'',placeholder:'g','aria-label':'Peat grams',onChange:function(e){ptPatchEF(pIdx,row.id,{peat_g:e.target.value});},style:Object.assign({},PT_CELL,{fontSize:12,fontFamily:'var(--font-mono)',textAlign:'right'})}),
+            ptActualInput(row,pIdx,false),
+            ptPeatInput(row,pIdx,false),
+            ptSandInput(row,pIdx,false),
             ptSewing(row,pIdx,false),
             ptTiles(row,isExp,false),
             ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:700,textAlign:'right',color:rowCrit?'var(--red)':'var(--text)'}},tot.toFixed(2)+'%'),
@@ -1689,10 +1778,13 @@ function PivotsInspectionForm(props){
       ce('div',null,lab('Pivot'),fc[1]),
       ce('div',{style:{gridColumn:'span 2'}},lab('Trace code'),fc[2]),
       ce('div',{style:{gridColumn:'span 2'}},lab('Date'),ce('input',{style:big,type:'date',value:row.opDate||'',onChange:function(e){updateRowField(pIdx,row.id,'opDate',e.target.value);}})),
+      ce('div',{style:{gridColumn:'span 2'}},lab('Sample weight kg — وزن العينة'),ptSampleInput(row,pIdx,true)),
       ce('div',null,lab('Bag type'),ptSelect(ef.package_type||'',PT_BAG_TYPES.map(function(b){return b.name;}),function(v){ptPatchEF(pIdx,row.id,{package_type:v});},{fontSize:14,padding:'8px 10px',minHeight:40},'Bag type',null,true)),
       ce('div',null,lab('Size'),ptSelect(ef.size_grade||'',PT_SIZE_GRADES,function(v){ptPatchEF(pIdx,row.id,{size_grade:v});},{fontSize:14,padding:'8px 10px',minHeight:40,fontFamily:'var(--font-mono)'},'Size grade',null,true)),
       ce('div',null,lab('Bag kg'),ptWeightInput(row,pIdx,true)),
-      ce('div',null,lab('Peat g'),ce('input',{style:Object.assign({},big,{textAlign:'right'}),type:'number',step:'1',min:'0',placeholder:'g',value:ef.peat_g||'',onChange:function(e){ptPatchEF(pIdx,row.id,{peat_g:e.target.value});}})),
+      ce('div',null,lab('Actual kg — الوزن الفعلي'),ptActualInput(row,pIdx,true)),
+      ce('div',null,lab('Peat kg'),ptPeatInput(row,pIdx,true)),
+      ce('div',null,lab('Sand kg — رمل او شوائب'),ptSandInput(row,pIdx,true)),
       ce('div',null,lab('Sewing'),ptSewing(row,pIdx,true)),
       ce('div',{style:{gridColumn:'span 2'}},lab('Notes'),ce('input',{style:Object.assign({},big,{fontFamily:'var(--font-body)',fontSize:14}),placeholder:'Notes…',value:row.notes||'',onChange:function(e){updateRowField(pIdx,row.id,'notes',e.target.value);}})));
   }
@@ -1873,7 +1965,8 @@ function PivotsInspectionForm(props){
     setPHCode('40.01.20.02/CIP');setFarmCode('');setNetWt('');
     setImporter('');setImporterAddr('');
     setStickerImg('');
-    setStickerChecks({product:false,variety:false,cls:false,phName:false,phCode:false,farmCode:false,packDate:false,netWt:false,trace:false,ggn:false,lot:false,importer:false,origin:false});
+    setPtPics([]);
+    setStickerChecks({product:false,variety:false,size:false,phName:false,phCode:false,farmCode:false,packDate:false,netWt:false,trace:false,ggn:false,lot:false,importer:false,origin:false});
     setExtraLabels([]);
     /* LOT pre-fill confirmation flags — fresh entry behaves like initial useState (no batch) */
     setUnitConfirmed({container:true,variety:true,cls:true,farm:true});
@@ -2285,6 +2378,7 @@ function PivotsInspectionForm(props){
       )
     ),
     ce('div',{className:'inspection-page',style:{padding:'18px 24px',maxWidth:1200,margin:'0 auto'}},
+      ptBox&&ce(PtLightbox,{items:ptBox.items,index:ptBox.i,onClose:function(){setPtBox(null);}}),
       rmAsk&&ce(PtRemoveAsk,{key:'rm'+rmAsk.label,ask:rmAsk,onCancel:function(){setRmAsk(null);},onConfirm:ptConfirmRemove}),
       /* potatoes: undo a removed bag */
       ptUndo&&ce('div',{role:'status',style:{position:'fixed',left:'50%',bottom:24,transform:'translateX(-50%)',zIndex:70,display:'flex',alignItems:'center',gap:14,background:'#1e2d22',color:'#fff',borderRadius:10,padding:'10px 12px 10px 16px',boxShadow:'0 8px 28px rgba(0,0,0,.25)',fontSize:13}},
@@ -2330,14 +2424,63 @@ function PivotsInspectionForm(props){
           ptHeaderBody()
         )
       ),
-      /* LABEL STICKER — not used for potatoes */
-      false,
+      /* LABEL STICKER */
+      ce('div',{className:'card',style:{marginBottom:12}},
+        ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}},
+          ce('div',{className:'section-title',style:{marginBottom:0}},ce('div',{className:'section-title-bar',style:{background:'#5a3a8a'}}),'Label sticker — اللصقة',ce('span',{style:{fontSize:10,color:'var(--text3)',fontWeight:400,marginLeft:6}},'Confirmed once per LOT')),
+          doneChecks===totalChecks?ce('span',{style:{fontSize:11,background:'var(--green-bg)',color:'var(--green)',border:'1px solid var(--green-border)',borderRadius:10,padding:'2px 10px',fontWeight:600}},'✓ All '+totalChecks+' verified'):ce('span',{style:{fontSize:11,background:'var(--amber-bg)',color:'var(--amber)',border:'1px solid var(--amber-border)',borderRadius:10,padding:'2px 10px',fontWeight:500}},doneChecks+' / '+totalChecks+' verified')
+        ),
+        ce('div',{className:'sticker-grid',style:{display:'grid',gridTemplateColumns:stickerImg?'2fr 1fr':'1fr 1fr',gap:14}},
+          ce('div',null,
+            ce('div',{className:'form-field',style:{marginBottom:10}},
+              ce('label',{className:'form-label'},'Sticker photo or Google Drive link'),
+              ce('div',{style:{display:'flex',gap:6}},
+                ce('input',{className:'form-input',value:stickerImg,onChange:function(e){markDirty()||setStickerImg(e.target.value);},placeholder:'Paste link...',style:{flex:1}}),
+                ce('label',{style:{display:'flex',alignItems:'center',gap:4,padding:'6px 10px',background:'var(--bg2)',border:'1px solid var(--border2)',borderRadius:6,cursor:'pointer',fontSize:12,color:'var(--text2)',whiteSpace:'nowrap'}},
+                  stickerUploading?'Uploading…':'↑ Upload',ce('input',{type:'file',accept:'image/*',style:{display:'none'},disabled:stickerUploading,onChange:function(e){var file=e.target.files&&e.target.files[0];if(file){uploadStickerToStorage(file, batch&&batch.id, setStickerImg);}}})
+                )
+              )
+            ),
+            stickerImg&&ce('div',{style:{marginBottom:10,border:'1px solid var(--border)',borderRadius:8,overflow:'hidden',background:'var(--bg2)',padding:4}},
+              (stickerImg.startsWith('data:')||stickerImg.startsWith('http'))?ce('img',{src:stickerImg,alt:'Label sticker',title:'Click to view',onClick:function(){setPtBox({items:[{url:stickerImg,caption:'Label sticker'}],i:0});},style:{width:'100%',maxHeight:420,objectFit:'contain',display:'block',borderRadius:4,cursor:'zoom-in'}}):ce('div',{style:{padding:'8px',fontSize:11,color:'var(--accent)'}},'Drive link attached')
+            ),
+null /* GGN, PH code, Farm code, Net weight moved to header — removed from sticker section */
+          ),
+          ce('div',null,
+            ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.07em',marginBottom:8}},'Tick each field confirmed on the physical label'),
+            ce('div',{style:{border:'1px solid var(--border)',borderRadius:8,overflow:'hidden'}},
+              (function(){
+                /* Derive product label per crop instead of hardcoding 'Oranges'. For citrus the
+                   inspector-visible label depends on category (Oranges / Lemons / Grapefruit /
+                   Mandarins). For other crops use the configured product name. */
+                var productLabel=(function(){
+                  if(cropId==='grapes') return 'Grapes';
+                  if(cropId==='citrus') return category||'Oranges';
+                  var prod=(config.products||[]).find(function(p){return p.id===cropId;});
+                  return prod&&prod.name?prod.name:(cropId?cropId.charAt(0).toUpperCase()+cropId.slice(1):'Product');
+                })();
+                var baseItems=[{key:'product',label:'Product',value:productLabel},{key:'variety',label:'Variety',value:variety},{key:'size',label:'Size',value:''},{key:'phName',label:'Packhouse',value:packhouse.name},{key:'phCode',label:'PH code',value:phCode||'—'},{key:'farmCode',label:'Farm code',value:farmCode||'—'},{key:'packDate',label:'Packing date',value:date},{key:'netWt',label:'Net weight',value:netWt||'—'},{key:'trace',label:'Trace code',value:traceCodes.filter(Boolean).join(', ')||'—'},{key:'ggn',label:'GGN',value:ggn||'—'},{key:'lot',label:'LOT No',value:lot||'—'},{key:'importer',label:'Imported by',value:importer||'—'},{key:'origin',label:'Country of origin',value:'Egypt'}];
+                return cropId==='grapes'?baseItems.filter(function(i){return i.key!=='lot';}):[].concat(baseItems);
+              })().map(function(item){
+                var checked=stickerChecks[item.key];
+                return ce('div',{key:item.key,className:'vf-lab-row',style:{display:'flex',alignItems:'center',gap:8,padding:'7px 10px',borderBottom:'1px solid var(--border)',background:checked?'var(--green-bg)':'transparent',cursor:'pointer'},onClick:function(){toggleCheck(item.key);}},
+                  ce('div',{className:'vf-lab-box','data-on':checked?'1':'0',style:{width:16,height:16,borderRadius:3,border:'1.5px solid '+(checked?'var(--green)':'var(--border2)'),background:checked?'var(--green)':'var(--card)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}},
+                    checked&&ce('svg',{width:9,height:9,viewBox:'0 0 9 9'},ce('path',{d:'M1 4.5l2.5 2.5 4-4',stroke:'#fff',strokeWidth:1.5,fill:'none',strokeLinecap:'round',strokeLinejoin:'round'}))
+                  ),
+                  ce('div',{style:{fontSize:12,color:checked?'var(--green)':'var(--text2)',fontWeight:checked?600:400}},item.label)
+                );
+              })
+            ),
+            ce('button',{style:{marginTop:6,width:'100%',padding:'5px',background:'var(--bg2)',border:'1px solid var(--border)',borderRadius:6,fontSize:11,color:'var(--text2)',cursor:'pointer'},onClick:function(){var all=Object.assign({},stickerChecks);var anyOff=Object.values(all).some(function(v){return !v;});Object.keys(all).forEach(function(k){all[k]=anyOff;});markDirty()||setStickerChecks(all);}},doneChecks===totalChecks?'Uncheck all':'Mark all verified')
+          )
+        )
+      ),
       /* EXTRA LABEL STICKERS */
-      ([]).map(function(elabel,eli){
+      extraLabels.map(function(elabel,eli){
         var elChecks=elabel.checks||{};
         var elDone=Object.values(elChecks).filter(Boolean).length;
         var checkItems=(function(){
-          var baseItems=[{key:'product',label:'Product'},{key:'variety',label:'Variety'},{key:'cls',label:'Class'},{key:'phName',label:'Packhouse'},{key:'phCode',label:'PH code'},{key:'farmCode',label:'Farm code'},{key:'packDate',label:'Packing date'},{key:'netWt',label:'Net weight'},{key:'trace',label:'Trace code'},{key:'ggn',label:'GGN'},{key:'lot',label:'LOT No'},{key:'importer',label:'Imported by'},{key:'origin',label:'Country of origin'}];
+          var baseItems=[{key:'product',label:'Product'},{key:'variety',label:'Variety'},{key:'size',label:'Size'},{key:'phName',label:'Packhouse'},{key:'phCode',label:'PH code'},{key:'farmCode',label:'Farm code'},{key:'packDate',label:'Packing date'},{key:'netWt',label:'Net weight'},{key:'trace',label:'Trace code'},{key:'ggn',label:'GGN'},{key:'lot',label:'LOT No'},{key:'importer',label:'Imported by'},{key:'origin',label:'Country of origin'}];
           return baseItems;
         })();
         return ce('div',{key:eli,className:'card',style:{marginBottom:12,border:'1px solid var(--green-border)'}},
@@ -2367,7 +2510,7 @@ function PivotsInspectionForm(props){
                 )
               ),
               elabel.img&&ce('div',{style:{marginBottom:10,border:'1px solid var(--border)',borderRadius:8,overflow:'hidden',background:'var(--bg2)',padding:4}},
-                (elabel.img.startsWith('data:')||elabel.img.startsWith('http'))?ce('img',{src:elabel.img,style:{width:'100%',maxHeight:420,objectFit:'contain',display:'block',borderRadius:4}}):ce('div',{style:{padding:'8px',fontSize:11,color:'var(--accent)'}},'Drive link attached')
+                (elabel.img.startsWith('data:')||elabel.img.startsWith('http'))?ce('img',{src:elabel.img,alt:'Label sticker',title:'Click to view',onClick:function(){setPtBox({items:[{url:elabel.img,caption:'Label sticker'}],i:0});},style:{width:'100%',maxHeight:420,objectFit:'contain',display:'block',borderRadius:4,cursor:'zoom-in'}}):ce('div',{style:{padding:'8px',fontSize:11,color:'var(--accent)'}},'Drive link attached')
               )
             ),
             ce('div',null,
@@ -2391,7 +2534,9 @@ function PivotsInspectionForm(props){
         );
       }),
       /* Add extra label button */
-      false,
+      extraLabels.length<1&&ce('button',{className:'btn btn-secondary',style:{marginBottom:12,width:'100%',justifyContent:'center',border:'1.5px dashed var(--green-border)',color:'var(--green)'},
+        onClick:addExtraLabel
+      },'＋ Add extra label sticker'),
       /* TRACE CODES — grapes only: above pallets for per-pallet assignment */
       ce('div',{className:'card',style:{marginBottom:12},'data-field':'traceCodes'},
         ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}},
@@ -2470,7 +2615,7 @@ function PivotsInspectionForm(props){
         
         function pAvgDefRaw(key){var vals=pRows.map(function(r){return parseFloat(r.defects[key])||0;});return vals.length?vals.reduce(function(a,b){return a+b;},0)/vals.length:0;}
         var pTotal=0;defSections.forEach(function(sec){sec.items.forEach(function(d){pTotal+=pAvgDefRaw(d.key);});});pTotal=Math.round(pTotal*100)/100;
-        var pCrit=defSections.some(function(sec){return sec.items.some(function(d){return d.sev==='Critical'&&pAvgDef(d.key)>0;});});
+        var pCrit=defSections.some(function(sec){return sec.items.some(function(d){return d.sev==='Critical'&&pAvgDefRaw(d.key)>0;});});
         var isMixed=varietyType==='mixed'&&variety&&variety2;
         return ce('div',{key:pallet.palletId},
           /* Pallet separator — clearly marks where each pallet starts */
@@ -2497,7 +2642,7 @@ function PivotsInspectionForm(props){
           /* removed-bag notes (saved log + pending) */
           isEdit&&ptRemovalNotes(),
           /* Sample rows table — desktop */
-          ce('div',{className:'sample-table-desktop',style:{overflowX:'auto',WebkitOverflowScrolling:'touch',position:'relative'}},
+          ce('div',{className:'sample-table-desktop',style:{containerType:'inline-size',overflowX:'auto',WebkitOverflowScrolling:'touch',position:'relative'}},
             ptBagsDesktop(pIdx,pallet,pRows)
           ),
           /* ── MOBILE SAMPLE CARDS ── */
@@ -2549,7 +2694,7 @@ function PivotsInspectionForm(props){
                 /* Expanded — all defects */
                 isExp&&ce('div',{style:{padding:'10px 12px',background:'#f8f4f0'}},
                   ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:8}},'All defects'),
-                  ce('div',{className:'defect-expand-grid',style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))',gap:6}},
+                  ce('div',{className:'defect-expand-grid',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(290px,1fr))',gap:6}},
                     defSections.map(function(sec){
                       var secBg=secBgFor(sec);
                       var secText=secTextFor(sec);
@@ -2558,22 +2703,7 @@ function PivotsInspectionForm(props){
                         ce('div',{style:{padding:'6px 8px'}},
                           (sec.items||[]).length===0
                             ? ce('div',{style:{fontSize:10,color:'var(--text3)',fontStyle:'italic',padding:'4px 0',textAlign:'center'}},'No defects defined yet')
-                            : sec.items.map(function(def){
-                            var v=parseFloat(row.defects[def.key])||0;
-                            var thresh=(Number(def.thresh)>0)?Number(def.thresh):(thresholds[def.key]!==undefined?thresholds[def.key]:0);
-                            var over=thresh===0?v>0:v>thresh;
-                            var isCrit=def.sev==='Critical';
-                            return ce('div',{key:def.key,className:'vf-def-row','data-zero':(parseFloat(row.defects[def.key])||0)>0?'0':'1',style:{display:'flex',alignItems:'center',gap:6,padding:'5px 0',borderBottom:'1px solid var(--border)'}},
-                              ce('div',{className:'defect-name-cell',style:{flex:1,minWidth:0}},
-                                ce('div',{className:'defect-en',style:{fontSize:12,color:over?(isCrit?'var(--red)':'var(--amber)'):'var(--text2)',fontWeight:over?600:400,lineHeight:1.3,wordBreak:'break-word'}},def.en),
-                                isCrit&&ce('div',{style:{fontSize:9,color:'var(--red)'}},'⚠ Zero tolerance')
-                              ),
-                              ce('button',{type:'button',className:'vstep','aria-label':'Decrease '+def.en,onClick:function(i,id,key,cur){return function(){updateRowDefect(i,id,key,visionStepVal(cur,-1));};}(pIdx,row.id,def.key,row.defects[def.key])},'\u2212'),
-                              ce('input',{className:'defect-row-input',style:{width:60,padding:'5px 6px',border:'1.5px solid '+(over?'var(--red)':'var(--border2)'),borderRadius:5,fontSize:15,fontFamily:'var(--font-mono)',textAlign:'right',background:over?'var(--red-bg)':'var(--card)',color:over?'var(--red)':'var(--text)',flexShrink:0,minHeight:38},type:'number',step:'0.1',min:'0',value:row.defects[def.key],onChange:function(i,id,key){return function(e){updateRowDefect(i,id,key,e.target.value);};}(pIdx,row.id,def.key)}),
-                              ce('button',{type:'button',className:'vstep','aria-label':'Increase '+def.en,onClick:function(i,id,key,cur){return function(){updateRowDefect(i,id,key,visionStepVal(cur,1));};}(pIdx,row.id,def.key,row.defects[def.key])},'+'),
-                              ce('span',{style:{fontSize:9,color:'var(--text3)',width:20,textAlign:'right',flexShrink:0}},thresh===0?'✕':thresh+'%')
-                            );
-                          })
+                            : [ce('div',{key:'__c'},ptDefCols(true))].concat(sec.items.map(function(def){return ptDefLine(pIdx,row,def,true);}))
                         )
                       );
                     })
@@ -2707,6 +2837,7 @@ function PivotsInspectionForm(props){
             return ce('button',{key:o,type:'button','aria-pressed':on,onClick:function(){markDirty();setOutcome(on?'':o);},style:{padding:'6px 12px',borderRadius:20,fontSize:12,fontWeight:on?600:500,cursor:'pointer',border:'1.5px solid '+(on?'var(--accent)':'var(--border2)'),background:on?'var(--accent)':'var(--card)',color:on?'#fff':'var(--text2)'}},o,ce('span',{style:{fontSize:10,opacity:.75,marginLeft:5}},PT_OUTCOME_AR[o]));})),
           outcome==='Exception'&&ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:6}},'Exceptions go through Escalate on the listing — the approver is recorded there (Special Accept).'))
       ),
+      ptPicturesCard(),
       /* SECOND SAVE BUTTON */
       ce('div',{style:{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:10,paddingBottom:24}},
         unitConfirmWarn&&ce('div',{style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',borderRadius:8,padding:'10px 14px',fontSize:13,color:'var(--amber)',display:'flex',alignItems:'center',gap:8,alignSelf:'stretch'}},
@@ -2736,13 +2867,14 @@ function buildPotatoesSavePayload(ctx, newBatch, userId, seasonId, isEditFlag, e
   var srcRows=[];(newBatch.pallets||[]).forEach(function(p){(p.rows||[]).forEach(function(r){srcRows.push(r);});});
   var k=0;
   (pl.pallets||[]).forEach(function(pr){(pr.samples||[]).forEach(function(sm){var r=srcRows[k++]||{};sm.sample_variety_text=r.sampleVariety||null;});});
-  pl.sticker_checks=[];
   pl.clearance=[];
   /* shipment type (columns added 2026-12-14; an older DB ignores the keys) */
   var _tm=newBatch.transportMode==='vessel'?'vessel':'container';
   pl.inspection.transport_mode=_tm;
   pl.inspection.vessel=_tm==='vessel'?(newBatch.vessel||null):null;
   pl.inspection.truck_no=newBatch.truckNo||null;
+  /* pictures: sent only when the form could read the saved list, so a failed read never wipes it */
+  if(newBatch.pictures) pl.inspection.pictures=newBatch.pictures;
   /* removed SAVED bags with their reason — edit only; the edit RPC logs them in the same transaction */
   if(isEditFlag) pl.removed_bags=(newBatch.removedBags||[]).map(function(b){return {sample_row_id:b.sample_row_id,label:b.label,reason:b.reason,note:b.note||null,snapshot:b.snapshot||{}};});
   return pl;
@@ -2846,6 +2978,54 @@ function PtRemovals(props){
   if(!list.length) return null;
   return ce('div',{style:{display:'flex',flexDirection:'column',gap:4,margin:'0 0 8px'}},list.map(function(e,i){return ptRmLine(e,'r'+i);}));
 }
+/* ── PICTURES (2026-12-16) — private bucket; inspections.pictures = [{path,caption}] ── */
+/* the app preloads the Orchards checklist keys: potatoes have Size instead of Class */
+function ptStickerKeys(sc){var o=Object.assign({size:false},sc);delete o.cls;return o;}
+var PT_PIC_BUCKET='inspection-pictures',PT_PIC_MAX=20;
+function ptRid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2));}
+/* null = not available (column missing or read failed) → the form hides the card and never sends pictures */
+function ptFetchPics(id){return supabase.from('inspections').select('pictures').eq('id',id).maybeSingle().then(function(r){return r.error?null:(((r.data||{}).pictures)||[]);},function(){return null;});}
+function ptSignPics(paths){if(!paths.length)return Promise.resolve({});
+  return supabase.storage.from(PT_PIC_BUCKET).createSignedUrls(paths,3600).then(function(r){var m={};((r&&r.data)||[]).forEach(function(x){if(x.signedUrl)m[x.path]=x.signedUrl;});return m;},function(){return {};});}
+function ptPicStore(file){
+  var VR=window.VisionReject;
+  return supabase.auth.getUser().then(function(u){var uid=u&&u.data&&u.data.user&&u.data.user.id;if(!uid)throw new Error('Not signed in');
+    return (VR&&VR.compress?VR.compress(file,VR.EVIDENCE):Promise.resolve(file)).then(function(f){
+      var t=f.type||'image/jpeg',ext=/png/.test(t)?'png':/webp/.test(t)?'webp':/hei[cf]/.test(t)?'heic':'jpg';
+      var path=uid+'/'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'/'+ptRid()+'.'+ext;
+      var late=new Promise(function(_,no){setTimeout(function(){no(new Error('Upload timed out'));},60000);});
+      return Promise.race([supabase.storage.from(PT_PIC_BUCKET).upload(path,f,{contentType:t,upsert:false}),late]).then(function(r){if(r.error)throw r.error;return path;});});});
+}
+/* picture viewer on top of the same page: arrows / swipe-free buttons, Esc or a click outside closes */
+function PtLightbox(props){
+  var L=props.items||[];var s=React.useState(Math.max(0,props.index||0));var i=s[0];var setI=s[1];
+  function go(d){setI(function(x){return (x+d+L.length)%L.length;});}
+  React.useEffect(function(){function k(e){if(e.key==='Escape'){e.stopPropagation();e.preventDefault();props.onClose();}else if(L.length>1&&e.key==='ArrowRight')go(1);else if(L.length>1&&e.key==='ArrowLeft')go(-1);}
+    window.addEventListener('keydown',k,true);return function(){window.removeEventListener('keydown',k,true);};});
+  var it=L[i];if(!it)return null;
+  var b={border:0,borderRadius:22,width:44,height:44,background:'rgba(255,255,255,.16)',color:'#fff',fontSize:22,lineHeight:1,cursor:'pointer',flexShrink:0};
+  var box=ce('div',{role:'dialog','aria-modal':'true','aria-label':'Picture viewer',onClick:function(e){if(e.target===e.currentTarget)props.onClose();},style:{position:'fixed',inset:0,zIndex:400,background:'rgba(12,18,14,.88)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:12,padding:16}},
+    ce('button',{type:'button',autoFocus:true,'aria-label':'Close',onClick:props.onClose,style:Object.assign({},b,{position:'absolute',top:14,right:14})},'×'),
+    ce('img',{src:it.url,alt:it.caption||'Picture',style:{maxWidth:'100%',maxHeight:'calc(100vh - 150px)',objectFit:'contain',borderRadius:8,background:'#fff'}}),
+    ce('div',{style:{display:'flex',alignItems:'center',gap:14,color:'#fff',fontSize:13,maxWidth:'100%'}},
+      L.length>1&&ce('button',{type:'button','aria-label':'Previous picture',onClick:function(){go(-1);},style:b},'‹'),
+      ce('div',{style:{textAlign:'center',minWidth:0}},it.caption||'',L.length>1&&ce('div',{style:{fontSize:11,opacity:.7}},(i+1)+' / '+L.length)),
+      L.length>1&&ce('button',{type:'button','aria-label':'Next picture',onClick:function(){go(1);},style:b},'›')));
+  return window.ReactDOM&&ReactDOM.createPortal?ReactDOM.createPortal(box,document.body):box;
+}
+/* side panel: sticker photo(s) + pictures of a saved lot (nothing when there are none) */
+function PtPhotos(props){
+  var b=props.batch;var s=React.useState([]);var pics=s[0];var setPics=s[1];var o=React.useState(null);var open=o[0];var setOpen=o[1];
+  React.useEffect(function(){var alive=true;ptFetchPics(b.id).then(function(L){if(!alive||!L||!L.length)return;ptSignPics(L.map(function(p){return p.path;})).then(function(m){if(alive)setPics(L.filter(function(p){return m[p.path];}).map(function(p){return {url:m[p.path],caption:p.caption||''};}));});});return function(){alive=false;};},[b.id,b.savedAt]);
+  var st=[[b.stickerImg,'Label sticker']].concat((b.extraLabels||[]).map(function(x){return [x&&x.img,'Extra label'];})).filter(function(x){return /^http/.test(x[0]||'');});
+  var links=st.filter(function(x){return /google\.com/.test(x[0]);}),all=st.filter(function(x){return !/google\.com/.test(x[0]);}).map(function(x){return {url:x[0],caption:x[1]};}).concat(pics);
+  if(!all.length&&!links.length)return null;
+  return ce('div',{style:{margin:'0 0 10px'}},
+    ce('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:5}},'Pictures — صور'),
+    ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},all.map(function(p,i){return ce('button',{key:i,type:'button',title:p.caption||'Click to view','aria-label':'View '+(p.caption||('picture '+(i+1))),onClick:function(){setOpen(i);},style:{border:'1px solid var(--border)',borderRadius:6,padding:0,overflow:'hidden',cursor:'zoom-in',background:'var(--bg2)',width:72,height:72}},ce('img',{src:p.url,alt:p.caption||'',style:{width:'100%',height:'100%',objectFit:'cover',display:'block'}}));}),
+      links.map(function(x,i){return ce('a',{key:'l'+i,href:x[0],target:'_blank',rel:'noopener noreferrer',style:{fontSize:12,color:'var(--accent)',alignSelf:'center'}},x[1]+' link ↗');})),
+    open!==null&&ce(PtLightbox,{items:all,index:open,onClose:function(){setOpen(null);}}));
+}
 /* reason popup (modal on desktop, bottom sheet on phones via the existing .modal-overlay rules) */
 function PtRemoveAsk(props){
   var a=props.ask;var s1=React.useState('');var reason=s1[0];var setReason=s1[1];var s2=React.useState('');var note=s2[0];var setNote=s2[1];
@@ -2889,7 +3069,7 @@ var listing={
   hidePacking:true,
   hideClearance:true,
   /* lot grade from the الشحن bands (rots / skin bag averages); tuber moth = C */
-  detailExtra:function(selB,bd,defSections){return ce(React.Fragment,null,listing._grade(selB,bd,defSections),ce(PtRemovals,{id:selB.id}));},
+  detailExtra:function(selB,bd,defSections){return ce(React.Fragment,null,listing._grade(selB,bd,defSections),ce(PtRemovals,{id:selB.id}),ce(PtPhotos,{key:'ph'+selB.id,batch:selB}));},
   _grade:function(selB,bd,defSections){
     bd=bd||{};if(bd.loading||bd.error) return null;
     var d=bd.defects||{};var R=ptSectionTotal(d,'Rots',defSections),S=ptSectionTotal(d,'Skin',defSections);var moth=(d.pt_tuber_moth||0)>0;var g=moth?'C':ptGrade(R,S);
