@@ -725,18 +725,36 @@ function InspectionForm(props){
      inspection's rows here — a single uncapped .eq query, fast even on a weak connection.
      Skipped for new inspections and when a recovery draft is present (the draft's checklist
      takes priority and is applied by the recovery effect above). */
+  /* EDIT-LOAD GUARD (same as pivots.js): Save rewrites the pallets and the label checklist, so it stays closed until both
+     were read. A failed read used to be saved back as empty. */
+  var ldRef=React.useRef(null); if(!ldRef.current) ldRef.current=isEdit?{pallets:'wait',ticks:'wait'}:{};
+  var ldMsg=React.useRef(false); /* our own message is on screen */
+  var sLdN=useState(0); var ldTry=sLdN[0]; var setLdTry=sLdN[1];
+  function ldSet(k,st){ldRef.current[k]=st;
+    if(st==='fail'){ldMsg.current=true;setSaveStatus('error');setSaveErrMsg(LOAD_FAIL_MSG);}
+    else if(ldMsg.current&&Object.keys(ldRef.current).every(function(x){return ldRef.current[x]==='ok';})){ldMsg.current=false;setSaveStatus('idle');setSaveErrMsg('');}}
+  function ldBlock(){ /* true = do not save yet */
+    var L=ldRef.current,ks=Object.keys(L).filter(function(k){return L[k]!=='ok';});if(!ks.length)return false;
+    var bad=ks.filter(function(k){return L[k]==='fail';});
+    ldMsg.current=true;setSaveStatus('error');setSaveErrMsg(bad.length?LOAD_FAIL_MSG+' Loading it again now, tap Save in a moment.':'Still loading the saved inspection. Wait a moment, then tap Save.');
+    if(bad.length){bad.forEach(function(k){L[k]='wait';});setLdTry(function(n){return n+1;});}
+    return true;
+  }
   React.useEffect(function(){
-    if(!isEdit||!batch||!batch.id||props.recoveryDraft) return;
+    if(!isEdit||!batch||!batch.id||ldRef.current.ticks==='ok') return;
+    if(props.recoveryDraft){ldSet('ticks','ok');return;}
     supabase.from('inspection_sticker_checks').select('field_key,confirmed').eq('inspection_id',batch.id)
       .then(function(r){
-        if(r.error||!r.data||!r.data.length) return;
+        if(r.error||!r.data){ldSet('ticks','fail');return;}
+        ldSet('ticks','ok');
+        if(!r.data.length) return;
         setStickerChecks(function(prev){
           var sc=Object.assign({},prev);
           r.data.forEach(function(c){sc[c.field_key]=c.confirmed;});
           return sc;
         });
-      });
-  },[]);
+      },function(){ldSet('ticks','fail');});
+  },[ldTry]);
   var totalChecks=Object.keys(stickerChecks).length;
   var doneChecks=Object.values(stickerChecks).filter(Boolean).length;
 
@@ -837,6 +855,12 @@ function InspectionForm(props){
     cartonType:cartonType,grpSessionId:grpSessionId||null};
   var sDeletedPallets=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedPalletIds)||[]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
   snapRef.current.deletedPalletIds=deletedPalletIds;
+  /* LOST-REPLY GUARD: a draft remembers when its form was opened (= inspections.draft_started_at). A restored one may already
+     have reached the server, so its next Save looks for that inspection first. The completion timer still starts now. */
+  var formTimerRef=React.useRef(new Date());
+  var openedRef=React.useRef(false); if(!openedRef.current){openedRef.current=true;var _op=!isEdit&&(_d.saveTried||(props.recoveryDraft||{}).saveTried);
+    if(_op&&!isNaN(Date.parse(_op))){formOpenedAtRef.current=new Date(_op);if(!SENT_SAVES[_op])SENT_SAVES[_op]=Promise.resolve();}}
+  snapRef.current.saveTried=isEdit?undefined:formOpenedAtRef.current.toISOString();
   var sMovedOut=useState([]); var movedOut=sMovedOut[0]; var setMovedOut=sMovedOut[1];
   var sRemovedP=useState([]); var removedPallets=sRemovedP[0]; var setRemovedPallets=sRemovedP[1];
   var sActivePallet=useState(0); var activePalletIdx=sActivePallet[0]; var setActivePalletIdx=sActivePallet[1];
@@ -902,12 +926,13 @@ function InspectionForm(props){
 
   /* Load sample rows + defect readings from DB when editing */
   React.useEffect(function(){
-    if(!isEdit||!batch||!batch.id) return;
+    if(!isEdit||!batch||!batch.id||ldRef.current.pallets==='ok') return;
     fetchMovedOut(batch.id).then(setMovedOut);
     fetchRemoved(batch.id).then(setRemovedPallets);
     supabase.from('pallets').select('*').eq('inspection_id',batch.id).order('pallet_number')
       .then(function(pr){
-        if(pr.error||!pr.data||pr.data.length===0) return;
+        if(pr.error||!pr.data){ldSet('pallets','fail');return;}
+        if(pr.data.length===0){ldSet('pallets','ok');return;}
         pr.data.sort(function(a,b){return palletNoCmp(a.pallet_number,b.pallet_number);});   /* numeric order: 1,2,…,10 (DB text order puts 10 after 1) */
         var palletIds=pr.data.map(function(p){return p.id;});
         supabase.from('sample_rows').select('*,sample_defect_readings(value,defects(key))')
@@ -915,7 +940,8 @@ function InspectionForm(props){
           .then(function(sr){
             /* NOTE: do NOT early-return when sr.data is empty — a pallet with
                no sample rows yet is still a valid pallet that should be shown */
-            if(sr.error) return;
+            if(sr.error||!sr.data){ldSet('pallets','fail');return;}
+            ldSet('pallets','ok');
             var srData=sr.data||[];
             var newPallets=pr.data.map(function(pal){
               var palRows=srData.filter(function(row){return row.pallet_id===pal.id;});
@@ -975,10 +1001,10 @@ function InspectionForm(props){
               });
             }
             console.log('[DalOS] Loaded',newPallets.length,'pallets for edit');
-          });
+          }).then(null,function(e){console.error('[DalOS] Load edit samples error:',e);ldSet('pallets','fail');});
       })
-      .catch(function(e){console.error('[DalOS] Load edit samples error:',e);});
-  },[]);
+      .then(null,function(e){console.error('[DalOS] Load edit samples error:',e);ldSet('pallets','fail');});
+  },[ldTry]);
 
   /* derived: all rows across all pallets (for averages, totals, save) */
   var allRows=pallets.reduce(function(acc,p){return acc.concat(p.rows);},[]);
@@ -1056,6 +1082,7 @@ function InspectionForm(props){
     if(isSaving) return; /* prevent double-save */
     /* If pre-filled from LOT and inspector hasn't confirmed identity fields, warn once */
     if(preFilled&&!allUnitConfirmed()&&!unitConfirmWarn){setUnitConfirmWarn(true);return;}
+    if(ldBlock()) return;
     var errs=[];
     if(cropId!=='grapes'&&!lot.trim()) errs.push('LOT No');
     if(cropId==='grapes'){
@@ -1184,7 +1211,7 @@ function InspectionForm(props){
          The edit RPC deletes ONLY these ids — never by absence from the payload. */
       deletedPalletIds:deletedPalletIds||[],
       /* Audit timing — for draft_started_at + completion_minutes (only used on new inserts) */
-      formOpenedAt:formOpenedAtRef.current,
+      formOpenedAt:formOpenedAtRef.current,timerStart:formTimerRef.current,
       /* DB-ready structure: pallets with their sample rows */
       /* Pallet trace chips are limited to codes still in the header list (a renamed/removed header code
          used to linger on pallets — GR-DUMMY-0101 TS-7102). */
@@ -1267,6 +1294,9 @@ function InspectionForm(props){
       }
       /* Show the real DB-assigned session ID on the confirmation screen */
       if(!isEdit&&realId){
+        /* saved: whatever is typed next in this form ("Add another unit") is a different inspection */
+        loadedVersionRef.current=null;
+        formOpenedAtRef.current=new Date();formTimerRef.current=new Date();
         setSavePending(false);
         setSavedInspId(realId);
         setSavedLot(cropId==='grapes'?realId:(newBatch.lot||realId));
@@ -1909,7 +1939,7 @@ function InspectionForm(props){
     /* Validation & dirty tracking */
     setValidErrs([]);setIsDirty(false);setShowDraftBanner(false);
     /* Reset audit timer — this becomes a brand-new draft so completion_minutes restarts here */
-    if(formOpenedAtRef&&formOpenedAtRef.current!==undefined) formOpenedAtRef.current=new Date();
+    formOpenedAtRef.current=new Date();formTimerRef.current=new Date();
     /* Close the new-pallet/new-session modal */
     setShowNP(false);
   }
@@ -4607,6 +4637,36 @@ function MissingContainerRow(props){
   );
 }
 
+var LOAD_FAIL_MSG='Part of the saved inspection did not load, so saving now could erase it.';
+/* new saves already sent from this browser, by form opening time (= inspections.draft_started_at) */
+var SENT_SAVES={};
+function isNetErr(m){return /failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m||'');}
+/* Did an earlier try of this NEW save reach the server? Resolves {none} | {row} | {stop:message} | {conflict:id} */
+function findEarlierSave(nb){
+  var key=nb.formOpenedAt.toISOString(),NO='No connection. Your data is still here. Check your connection and tap Save again.';
+  return Promise.race([SENT_SAVES[key].then(function(){return 1;},function(){return 1;}),new Promise(function(r){setTimeout(function(){r(0);},12000);})]).then(function(done){
+    if(!done) return {stop:'The first save is still on its way. Your data is still here. Wait a moment, then tap Save again.'};
+    return supabase.auth.getUser().then(function(u){
+      var uid=u.data&&u.data.user&&u.data.user.id; if(!uid) return {stop:NO};
+      return supabase.from('inspections').select('id,updated_at,last_edited_at,pallets!pallets_inspection_id_fkey(id,pallet_number)').eq('created_by',uid).eq('draft_started_at',key).order('created_at').limit(1).then(function(r){
+        if(r.error) return {stop:NO};
+        var x=r.data&&r.data[0]; if(!x) return {none:1};
+        console.log('[DalOS] First save had reached the server:',x.id);
+        /* edited since (or an old draft of a finished inspection): never update it without asking */
+        if(x.last_edited_at&&!sameVersion(x.updated_at,nb.loadedVersion)) return {conflict:x.id};
+        x.pallets=(x.pallets||[]).sort(function(a,b){return String(a.pallet_number).localeCompare(String(b.pallet_number),undefined,{numeric:true});});
+        return {row:x};
+      });
+    });
+  }).then(null,function(){return {stop:NO};});
+}
+/* citrus / pomegranate: the server numbers new pallets, so line the form's pallets up with the ones the first try created */
+function alignPallets(payload,found){
+  if(!found) return payload;
+  (payload.pallets||[]).forEach(function(p,i){if(!p.pallet_id&&found.pallets[i]){p.pallet_id=found.pallets[i].id;p.pallet_number=found.pallets[i].pallet_number;}});
+  payload.deleted_pallet_ids=(payload.deleted_pallet_ids||[]).concat(found.pallets.slice((payload.pallets||[]).length).map(function(p){return p.id;}));
+  return payload;
+}
 /* ── SAVE CONFLICT (all products) ─────────────────────────────────────────────
    Another device saved this inspection after it was opened here. The edit form keeps its OLD lock version, so a
    second Save can never overwrite silently: the person sees what changed and picks one side. */
@@ -17985,7 +18045,7 @@ function App(){
     header.additional_farms=(newBatch.additionalFarms||[]).map(function(af){return {farm_id:af.farmId||null,plot:af.plot||null};});
     if(newBatch.formOpenedAt instanceof Date){
       header.draft_started_at=newBatch.formOpenedAt.toISOString();
-      header.completion_minutes=Math.max(0,Math.round((Date.now()-newBatch.formOpenedAt.getTime())/60000));
+      header.completion_minutes=Math.max(0,Math.round((Date.now()-(newBatch.timerStart||newBatch.formOpenedAt).getTime())/60000));
     }
     /* Pallets → samples → defect readings (defects passed by KEY, resolved server-side) */
     var pallets=(newBatch.pallets||[]).map(function(p){
@@ -18082,6 +18142,7 @@ function App(){
   function mangoServerErrMsg(rawMsg, isEditMode){
     var m=(rawMsg||'').toLowerCase();
     var noun=isEditMode?'your changes are':'your data is';
+    if(isNetErr(m)) return 'RETRY:No answer from the server. '+(isEditMode?'Your changes are':'Your data is')+' still here. Check your connection and tap Save again.';
     if(m.indexOf('duplicate key')>=0||m.indexOf('already exists')>=0){
       return 'RETRY:Save was blocked by a record conflict on the server \u2014 '+noun+' still here. Please contact support before retrying.';
     }
@@ -18092,6 +18153,19 @@ function App(){
        Replayed dispatches (observed as duplicate identical inserts seconds
        apart) are ignored — the original dispatch's callback owns the UX. */
     if(newBatch&&newBatch._dispatched){console.warn('[DalOS] Duplicate addBatch dispatch ignored:',newBatch.id);return;}
+    /* NEW save, second try (all products): if the first one did reach the server, update that inspection, never create another */
+    var _sentKey=newBatch&&newBatch.formOpenedAt instanceof Date&&!batches.some(function(b){return b.id===newBatch.id;})?newBatch.formOpenedAt.toISOString():null;
+    if(_sentKey&&SENT_SAVES[_sentKey]&&!newBatch._looked){
+      if(newBatch._looking) return; newBatch._looking=true;
+      findEarlierSave(newBatch).then(function(f){
+        if(f.stop){if(onDone)onDone('RETRY:'+f.stop);return;}
+        if(f.conflict){if(onDone)onDone('CONFLICT',f.conflict);return;}
+        newBatch._looked=true;
+        if(f.row){newBatch._found=f.row;newBatch.id=f.row.id;newBatch.loadedVersion=f.row.updated_at;}
+        addBatch(newBatch,onDone);
+      });
+      return;
+    }
     /* Re-send throttle: block any dispatch for the same inspection id that arrives
        within 3s of the previous one. A human tapping Save again is always slower
        than this; a runaway automatic re-send is much faster, so this stops the loop
@@ -18111,8 +18185,13 @@ function App(){
       if(_now-_prev<3000){console.warn('[DalOS] Rapid re-dispatch throttled for',newBatch.id,'(',(_now-_prev),'ms since last)');return;}
       DALOS_LAST_DISPATCH[newBatch.id]=_now;
     }
+    if(_sentKey||newBatch._found){
+      var _key2=newBatch.formOpenedAt.toISOString(),_od=onDone,_settle;
+      SENT_SAVES[_key2]=new Promise(function(r){_settle=r;});
+      onDone=function(err,id){_settle();if(!err)delete SENT_SAVES[_key2];if(_od)_od(err,id);};
+    }
     if(newBatch) newBatch._dispatched=true;
-    var isEditMode=batches.some(function(b){return b.id===newBatch.id;});
+    var isEditMode=!!newBatch._found||batches.some(function(b){return b.id===newBatch.id;});
     supabase.auth.getUser().then(function(userRes){
       var userId=userRes.data&&userRes.data.user?userRes.data.user.id:null;
       /* Save into the season the user currently has OPEN (activeSeasonId = the
@@ -18234,7 +18313,7 @@ function App(){
          all-or-nothing; stale lock surfaces as CONFLICT. */
       if(isEditMode && (newBatch.crop||'').toLowerCase()==='citrus'){
         try{
-          var cep=buildCitrusSavePayload(newBatch, userId, seasonId, true, newBatch.id);
+          var cep=alignPallets(buildCitrusSavePayload(newBatch, userId, seasonId, true, newBatch.id),newBatch._found);
           return supabase.rpc('edit_citrus_inspection_full',{payload:cep}).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
@@ -18298,7 +18377,7 @@ function App(){
          all-or-nothing; stale lock surfaces as CONFLICT. */
       if(isEditMode && (newBatch.crop||'').toLowerCase()==='pomegranate'){
         try{
-          var pep=buildPomegranateSavePayload(newBatch, userId, seasonId, true, newBatch.id);
+          var pep=alignPallets(buildPomegranateSavePayload(newBatch, userId, seasonId, true, newBatch.id),newBatch._found);
           return supabase.rpc('edit_pomegranate_inspection_full',{payload:pep}).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
@@ -18428,7 +18507,7 @@ function App(){
       /* New inspection: record when the form was opened, and how long it took */
       if(newBatch.formOpenedAt instanceof Date){
         inspectionRow.draft_started_at=newBatch.formOpenedAt.toISOString();
-        var elapsedMs=Date.now()-newBatch.formOpenedAt.getTime();
+        var elapsedMs=Date.now()-(newBatch.timerStart||newBatch.formOpenedAt).getTime();
         inspectionRow.completion_minutes=Math.max(0,Math.round(elapsedMs/60000));
       }
     } else {
@@ -18475,7 +18554,8 @@ function App(){
           return;
         }
         console.error('[DalOS] Insert error:',res.error.message,'code:',res.error.code,'details:',res.error.details);
-        if(onDone){ onDone(res.error.message||'Database insert error'); onDone=null; }
+        if(!isEditMode) setBatches(function(prev){return prev.filter(function(b){return b.id!==realId;});}); /* it is not known to be saved */
+        if(onDone){ onDone(isNetErr(res.error.message)?'RETRY:No answer from the server. Your data is still here. Check your connection and tap Save again.':(res.error.message||'Database insert error')); onDone=null; }
         return;
       }
       /* Optimistic lock: if edit returned 0 rows, another device saved first */

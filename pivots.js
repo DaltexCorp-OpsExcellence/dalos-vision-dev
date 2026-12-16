@@ -689,9 +689,12 @@ function PivotsInspectionForm(props){
     pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:p.caption};}):undefined};
   var sDeletedPallets=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedPalletIds)||[]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
   snapRef.current.deletedPalletIds=deletedPalletIds;
-  var saveTriedRef=React.useRef((!isEdit&&(_d.saveTried||(props.recoveryDraft||{}).saveTried))||null);
-  if(saveTriedRef.current&&!ptSent[saveTriedRef.current]){ptSent[saveTriedRef.current]=Promise.resolve();formOpenedAtRef.current=new Date(saveTriedRef.current);}
-  snapRef.current.saveTried=saveTriedRef.current||undefined;
+  /* LOST-REPLY GUARD: a draft remembers when its form was opened (= inspections.draft_started_at). A restored one may already
+     have reached the server, so its next Save looks for that inspection first. The completion timer still starts now. */
+  var formTimerRef=React.useRef(new Date());
+  var openedRef=React.useRef(false); if(!openedRef.current){openedRef.current=true;var _op=!isEdit&&(_d.saveTried||(props.recoveryDraft||{}).saveTried);
+    if(_op&&!isNaN(Date.parse(_op))){formOpenedAtRef.current=new Date(_op);if(!SENT_SAVES[_op])SENT_SAVES[_op]=Promise.resolve();}}
+  snapRef.current.saveTried=isEdit?undefined:formOpenedAtRef.current.toISOString();
   var sActivePallet=useState(0); var activePalletIdx=sActivePallet[0]; var setActivePalletIdx=sActivePallet[1];
   var sExp=useState(null); var expandedRow=sExp[0]; var setExpandedRow=sExp[1];
   /* pfTried: tracks rows where P/F was clicked while fields were incomplete — triggers red highlights */
@@ -1061,7 +1064,7 @@ function PivotsInspectionForm(props){
          The edit RPC deletes ONLY these ids — never by absence from the payload. */
       deletedPalletIds:deletedPalletIds||[],
       /* Audit timing — for draft_started_at + completion_minutes (only used on new inserts) */
-      formOpenedAt:formOpenedAtRef.current,
+      formOpenedAt:formOpenedAtRef.current,timerStart:formTimerRef.current,
       /* DB-ready structure: pallets with their sample rows */
       /* Pallet trace chips are limited to codes still in the header list (a renamed/removed header code
          used to linger on pallets — GR-DUMMY-0101 TS-7102). */
@@ -1146,6 +1149,9 @@ function PivotsInspectionForm(props){
       }
       /* Show the real DB-assigned session ID on the confirmation screen */
       if(!isEdit&&realId){
+        /* saved: whatever is typed next in this form ("Add another unit") is a different inspection */
+        loadedVersionRef.current=null;
+        formOpenedAtRef.current=new Date();formTimerRef.current=new Date();
         setSavePending(false);
         setSavedInspId(realId);
         setSavedLot((newBatch.lot||realId));
@@ -1226,7 +1232,6 @@ function PivotsInspectionForm(props){
         setIsSaving(false);
       }
     };
-    if(!isEdit&&newBatch.formOpenedAt instanceof Date){saveTriedRef.current=newBatch.formOpenedAt.toISOString();snapRef.current.saveTried=saveTriedRef.current;}
     if(props.onAddBatch) props.onAddBatch(newBatch, saveCallback);
     /* Confirmation is shown from saveCallback for ALL crops once the server
        confirms — never before, so a failed save can no longer display
@@ -2155,8 +2160,7 @@ function PivotsInspectionForm(props){
     /* Validation & dirty tracking */
     setValidErrs([]);setIsDirty(false);setShowDraftBanner(false);
     /* Reset audit timer — this becomes a brand-new draft so completion_minutes restarts here */
-    if(formOpenedAtRef&&formOpenedAtRef.current!==undefined) formOpenedAtRef.current=new Date();
-    saveTriedRef.current=null;
+    formOpenedAtRef.current=new Date();formTimerRef.current=new Date();
     /* Close the new-pallet/new-session modal */
     setShowNP(false);
   }
@@ -3054,31 +3058,14 @@ function buildPotatoesSavePayload(ctx, newBatch, userId, seasonId, isEditFlag, e
   return pl;
 }
 var PT_LD_FAIL='Part of the saved inspection did not load, so saving now could erase it.';
-/* new saves already sent from this browser, by form opening time (= inspections.draft_started_at) */
-var ptSent={};
 function ptNetErr(res){var m=(res.error&&res.error.message)||'';return res.status===0||/failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m);}
 /* a chosen name with no id would be saved as empty: stop instead */
 function ptNoId(nb,h){
   var o=[];[['Variety',nb.variety,h.variety_id],['Variety 2',nb.varietyType==='mixed'&&nb.variety2,h.variety2_id],['Farm',nb.farm,h.farm_id],['Farm 2',nb.farm2,h.farm2_id],['Farm 3',nb.farm3,h.farm3_id],['Farm 4',nb.farm4,h.farm4_id],['Client',nb.client,h.sub_client_id||h.client_id],['Country',nb.country,h.country_id]]
     .forEach(function(x){if(x[1]&&!x[2])o.push(x[0]+' “'+x[1]+'”');});return o;
 }
-/* NEW save, second try: if the first one did reach the server, update that inspection instead of creating another */
-function save(newBatch, ctx){
-  var key=!ctx.isEditMode&&newBatch.formOpenedAt instanceof Date?newBatch.formOpenedAt.toISOString():null;
-  if(!key) return ptSend(newBatch,ctx,null);
-  var prev=ptSent[key];
-  function go(found){var p=ptSend(newBatch,ctx,found);ptSent[key]=Promise.resolve(p);return p;}
-  if(!prev) return go(null);
-  var done=ctx.onDone,stop=function(m){if(done)done('RETRY:'+m);return {__handled:true};};
-  return Promise.race([prev.then(function(){return 1;},function(){return 1;}),new Promise(function(r){setTimeout(function(){r(0);},12000);})]).then(function(ok){
-    if(!ok) return stop('The first save is still on its way. Your data is still here. Wait a moment, then tap Save again.');
-    return supabase.from('inspections').select('id,updated_at').eq('product_id','potatoes').eq('created_by',ctx.userId).eq('draft_started_at',key).order('created_at').limit(1).then(function(r){
-      if(r.error) return stop('No connection. Your data is still here. Check your connection and tap Save again.');
-      if(r.data&&r.data[0]) console.log('[DalOS] First save had reached the server, updating it:',r.data[0].id);
-      return go((r.data&&r.data[0])||null);
-    });
-  }).then(null,function(){return stop('No connection. Your data is still here. Check your connection and tap Save again.');});
-}
+/* a second try of a NEW save arrives with _found (looked up in addBatch, vision.js) and updates that inspection */
+function save(newBatch, ctx){return ptSend(newBatch,ctx,newBatch._found||null);}
 function ptSend(newBatch, ctx, found){
   var isEditMode=ctx.isEditMode||!!found, onDone=ctx.onDone;
   if(found){newBatch.id=found.id;newBatch.loadedVersion=found.updated_at;}
