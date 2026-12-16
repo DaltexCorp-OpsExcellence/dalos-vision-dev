@@ -788,6 +788,7 @@ function PivotsInspectionForm(props){
   var extraLabels=sExtraLabels[0]; var setExtraLabels=sExtraLabels[1];
   
   function addExtraLabel(){if(extraLabels.length>=1) return;markDirty();setExtraLabels(function(prev){return prev.concat([{img:'',checks:{}}]);});}
+  function toggleCheck(k){markDirty();setStickerChecks(function(prev){var n=Object.assign({},prev);n[k]=!n[k];return n;});}
   function removeExtraLabel(idx){markDirty();setExtraLabels(function(prev){return prev.filter(function(_,i){return i!==idx;});});}
   function setExtraLabelImg(idx,v){markDirty();setExtraLabels(function(prev){return prev.map(function(l,i){return i!==idx?l:Object.assign({},l,{img:v});});});}
   function toggleExtraLabelCheck(idx,key){markDirty();setExtraLabels(function(prev){return prev.map(function(l,i){if(i!==idx)return l;var c=Object.assign({},l.checks);c[key]=!c[key];return Object.assign({},l,{checks:c});});});}
