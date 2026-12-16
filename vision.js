@@ -4641,6 +4641,8 @@ var LOAD_FAIL_MSG='Part of the saved inspection did not load, so saving now coul
 /* new saves already sent from this browser, by form opening time (= inspections.draft_started_at) */
 var SENT_SAVES={};
 function isNetErr(m){return /failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m||'');}
+/* grapes saves in several steps: our own edit stamp (last_edited_at) while one is unfinished, so saving again is not taken for another device */
+var OWN_EDITS={};
 /* Did an earlier try of this NEW save reach the server? Resolves {none} | {row} | {stop:message} | {conflict:id} */
 function findEarlierSave(nb){
   var key=nb.formOpenedAt.toISOString(),NO='No connection. Your data is still here. Check your connection and tap Save again.';
@@ -4653,7 +4655,7 @@ function findEarlierSave(nb){
         var x=r.data&&r.data[0]; if(!x) return {none:1};
         console.log('[DalOS] First save had reached the server:',x.id);
         /* edited since (or an old draft of a finished inspection): never update it without asking */
-        if(x.last_edited_at&&!sameVersion(x.updated_at,nb.loadedVersion)) return {conflict:x.id};
+        if(x.last_edited_at&&!sameVersion(x.updated_at,nb.loadedVersion)&&!sameVersion(x.last_edited_at,OWN_EDITS[x.id])) return {conflict:x.id};
         x.pallets=(x.pallets||[]).sort(function(a,b){return String(a.pallet_number).localeCompare(String(b.pallet_number),undefined,{numeric:true});});
         return {row:x};
       });
@@ -18408,7 +18410,12 @@ function App(){
         }
       }
       if(isEditMode){
-        return Promise.resolve({realId:newBatch.id,userId:userId,seasonId:seasonId});
+        var _ectx={realId:newBatch.id,userId:userId,seasonId:seasonId};
+        if(!OWN_EDITS[newBatch.id]) return Promise.resolve(_ectx);
+        return supabase.from('inspections').select('updated_at,last_edited_at').eq('id',newBatch.id).limit(1).then(function(r){
+          var x=r.data&&r.data[0]; if(x&&sameVersion(x.last_edited_at,OWN_EDITS[newBatch.id])) newBatch.loadedVersion=x.updated_at;
+          return _ectx;
+        });
       }
       /* Generate sequential ID server-side */
       return supabase.rpc('generate_inspection_id',{
@@ -18424,6 +18431,31 @@ function App(){
     }).then(function(ctx){
       if(ctx&&ctx.__handled) return; /* atomic mango save already completed */
       var realId=ctx.realId;
+      /* Label checklist + clearance: written last, and only when the header was accepted. They used to be written even when the
+         save was refused as a CONFLICT, and a failure still showed "Saved". */
+      function saveChecks(){
+        var _ticks=newBatch.stickerChecks?Object.keys(newBatch.stickerChecks).map(function(k){return {inspection_id:realId,field_key:k,confirmed:!!newBatch.stickerChecks[k]};}):[];
+        /* on-screen labels, answered items only, no 'Compliant' default (same as the atomic payload) */
+        var _clr=CLEARANCE_ITEMS.map(function(label,idx){
+          var st=(newBatch.clearance||{})['c'+idx];
+          return (st==='Compliant'||st==='Non-Compliant')?{inspection_id:realId,item_index:idx,item_label:label,status:st}:null;
+        }).filter(Boolean);
+        function put(t,rows,name){
+          if(!rows.length) return null;
+          return supabase.from(t).delete().eq('inspection_id',realId).then(function(d){
+            if(d.error) return name;
+            return supabase.from(t).insert(rows).then(function(r){return r.error?name:null;});
+          }).then(null,function(){return name;});
+        }
+        return Promise.all([put('inspection_sticker_checks',_ticks,'the label checklist'),put('inspection_clearance',_clr,'the line clearance')]).then(function(r){
+          var bad=r.filter(Boolean); return bad.length?'Some changes did not save: '+bad.join(' and ')+'. Please check your connection and save again.':null;
+        });
+      }
+      var _done0=onDone;
+      onDone=function(err,id){
+        if(err){if(_done0)_done0(err,id);return;}
+        saveChecks().then(function(m){if(!m)delete OWN_EDITS[realId];if(_done0)_done0(m,id);});
+      };
       /* Parallel array to sampleRows — maps sampleRows[i] defects so we can correctly
          assign defect readings to savedSamples[i] after insert.
          Fixes the multi-pallet bug where matching by sample_number alone caused Pallet 2's
@@ -18536,6 +18568,7 @@ function App(){
         if(newBatch.loadedVersion) q=q.eq('updated_at',newBatch.loadedVersion);
         return q.select();
       })();
+    if(isEditMode) OWN_EDITS[realId]=inspectionRow.last_edited_at;
     dbOp
     .then(function(res){
       if(!res){
@@ -18585,7 +18618,7 @@ function App(){
             palletUpdate.carton_company=p.palletCartonCompany||null;
             console.log('[DalOS] updating pallet',palletId,'with',JSON.stringify(palletUpdate));
             return supabase.from('pallets').update(palletUpdate).eq('id',palletId).then(function(r){
-              if(r.error) console.error('[DalOS] pallet update error:',r.error.message,r.error);
+              if(r.error){console.error('[DalOS] pallet update error:',r.error.message,r.error);if(!childWriteError)childWriteError='A pallet failed to save: '+r.error.message;}
               else console.log('[DalOS] pallet label/container updated OK — new pallet_number:',palletUpdate.pallet_number);
             });
           });
@@ -18655,7 +18688,7 @@ function App(){
              Wrapped in a tracked promise (resolves when ALL rows processed) so
              onDone waits for defect writes before showing 'Saved'. */
           existingDefectsPromise=supabase.from('defects').select('id,key').then(function(defRes){
-            if(defRes.error||!defRes.data) return;
+            if(defRes.error||!defRes.data){if(!childWriteError)childWriteError='The defect list could not be read, so defect values were not saved.';return;}
             var defMap={};
             defRes.data.forEach(function(d){defMap[d.key]=d.id;});
             /* Process rows one at a time to avoid race conditions; resolve when done */
@@ -18736,7 +18769,7 @@ function App(){
           newRowsChainPromise=insertNewPalletsPromise.then(function(insertedPallets){
           /* Get all pallet IDs from DB (existing + newly inserted) */
           return supabase.from('pallets').select('id,pallet_number').eq('inspection_id',realId).then(function(pr){
-            if(pr.error||!pr.data) return;
+            if(pr.error||!pr.data){if(!childWriteError)childWriteError='The pallets could not be read, so new samples were not saved.';return;}
             /* DUPLICATE-SAMPLE FIX — reconcile against the DB instead of trusting client ids.
                The client never receives the ids of rows it inserted during an edit, so on
                every later save those rows still look "new" and were re-inserted verbatim,
@@ -18843,6 +18876,7 @@ function App(){
             });
             /* Apply reconciled updates (row + refreshed defect readings) before inserting */
             var _reconcilePromise=reconcileUpdates.length===0?Promise.resolve():supabase.from('defects').select('id,key').then(function(dRes){
+              if(dRes.error||!dRes.data){if(!childWriteError)childWriteError='The defect list could not be read, so some samples were not saved.';return;}
               var dMap={};(dRes.data||[]).forEach(function(d){dMap[d.key]=d.id;});
               return new Promise(function(resolveAll){
                 function stepU(i){
@@ -18871,7 +18905,7 @@ function App(){
               if(r.error){console.error('[DalOS] new sample rows insert error:',r.error.message);if(!childWriteError)childWriteError='New sample rows failed to save: '+r.error.message;return;}
               console.log('[DalOS] New sample rows inserted:',inserts.length);
               return supabase.from('defects').select('id,key').then(function(defRes){
-                if(defRes.error||!defRes.data) return;
+                if(defRes.error||!defRes.data){if(!childWriteError)childWriteError='The defect list could not be read, so defect values were not saved.';return;}
                 var defMap={};
                 defRes.data.forEach(function(d){defMap[d.key]=d.id;});
                 var readings=[];
@@ -19036,7 +19070,7 @@ function App(){
         sampleDefectsMap[key]=_rowDefects[i]||{};
       });
       supabase.from('defects').select('id,key').then(function(defRes){
-        if(defRes.error||!defRes.data){console.error('[DalOS] Defects fetch error — skipping defect readings');if(onDone){onDone(null,realId);onDone=null;}return;}
+        if(defRes.error||!defRes.data){console.error('[DalOS] Defects fetch error');if(onDone){onDone('The defect list could not be read, so defect values were not saved. Your data is still here. Check your connection and save again.');onDone=null;}return;}
         var defMap={};
         defRes.data.forEach(function(d){defMap[d.key]=d.id;});
         var readings=[];
@@ -19066,37 +19100,7 @@ function App(){
           if(onDone){onDone(null,realId);onDone=null;}
         });
       });
-    }).catch(function(e){console.error('[DalOS] Save failed:',e.message);});
-
-    /* ── Save sticker checks ── */
-    if(newBatch.stickerChecks){
-      var stickerRows=Object.keys(newBatch.stickerChecks).map(function(k){
-        return {inspection_id:realId,field_key:k,confirmed:!!newBatch.stickerChecks[k]};
-      });
-      if(stickerRows.length>0){
-        supabase.from('inspection_sticker_checks').delete().eq('inspection_id',realId).then(function(){
-          supabase.from('inspection_sticker_checks').insert(stickerRows).then(function(r){
-            if(r.error) console.error('[DalOS] Sticker checks save error:',r.error.message);
-            else console.log('[DalOS] Sticker checks saved:',stickerRows.length);
-          });
-        });
-      }
-    }
-    /* ── Save clearance items ── */
-    /* Same rule as the atomic payload: on-screen labels, answered items only, no 'Compliant' default. */
-    var clearanceRows=CLEARANCE_ITEMS.map(function(label,idx){
-      var st=(newBatch.clearance||{})['c'+idx];
-      return (st==='Compliant'||st==='Non-Compliant')?{inspection_id:realId,item_index:idx,item_label:label,status:st}:null;
-    }).filter(Boolean);
-    if(clearanceRows.length>0){
-      /* Delete existing first (handles edit), then insert fresh */
-      supabase.from('inspection_clearance').delete().eq('inspection_id',realId).then(function(){
-        supabase.from('inspection_clearance').insert(clearanceRows).then(function(r){
-          if(r.error) console.error('[DalOS] Clearance save error:',r.error.message);
-          else console.log('[DalOS] Clearance saved:',clearanceRows.length);
-        });
-      });
-    }
+    }).catch(function(e){console.error('[DalOS] Save failed:',e.message);if(onDone){onDone('RETRY:Save didn’t finish. Your data is still here. Check your connection and tap Save again.');onDone=null;}});
   }).catch(function(e){
     console.error('[DalOS] ID generation failed:',e);
     if(onDone){ onDone((e&&e.message)||'ID generation failed'); onDone=null; }
