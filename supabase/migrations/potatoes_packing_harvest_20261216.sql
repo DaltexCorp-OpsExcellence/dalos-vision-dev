@@ -1,5 +1,5 @@
 -- ============================================================================
--- potatoes_packing_harvest_20261216  —  NOT APPLIED YET (needs Tarek's OK; shared DB = prod)
+-- potatoes_packing_harvest_20261216  —  APPLIED 2026-12-16 (Tarek "Yes, apply it"; shared DB = prod)
 -- Two optional header fields on a potato inspection:
 --   packing_location = 'field' (صادر حقلي) | 'packhouse' (صادر محطة)
 --   harvest_type     = 'harvester' (هارفستر) | 'labor' (عمالة)
