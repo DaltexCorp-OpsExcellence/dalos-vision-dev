@@ -2027,18 +2027,18 @@ function InspectionForm(props){
         hasCrit&&ce('span',{className:'badge badge-fail',style:{flexShrink:0,fontSize:10}},'Crit'),
         /* Draft indicator: synced / failed / pending */
         draftSyncFailed
-          ?ce('span',{title:'Cloud backup failed - data safe locally. Will retry.',style:{fontSize:10,color:'#e09b2d',whiteSpace:'nowrap',flexShrink:0,display:'inline-flex',alignItems:'center',gap:3,cursor:'default'}},
+          ?ce('span',{className:'ft-note',title:'Cloud backup failed - data safe locally. Will retry.',style:{fontSize:10,color:'#e09b2d',whiteSpace:'nowrap',flexShrink:0,display:'inline-flex',alignItems:'center',gap:3,cursor:'default'}},
               '\u26A0\uFE0F Draft not synced'
             )
           :draftSavedAt
-          ?ce('span',{style:{fontSize:10,color:'var(--text3)',whiteSpace:'nowrap',flexShrink:0,display:'inline-flex',alignItems:'center',gap:3}},
+          ?ce('span',{className:'ft-note',style:{fontSize:10,color:'var(--text3)',whiteSpace:'nowrap',flexShrink:0,display:'inline-flex',alignItems:'center',gap:3}},
               ce('span',{style:{fontSize:11}},'\uD83D\uDCBE'),
               'Autosaved '+draftSavedAt
             )
-          :isDirty&&dalosDraftHasContent(snapRef.current)&&ce('span',{style:{fontSize:10,color:'var(--text3)',whiteSpace:'nowrap',flexShrink:0}},'⋯ Saving draft…'),
+          :isDirty&&dalosDraftHasContent(snapRef.current)&&ce('span',{className:'ft-note',style:{fontSize:10,color:'var(--text3)',whiteSpace:'nowrap',flexShrink:0}},'⋯ Saving draft…'),
         /* PDF download buttons — show in edit mode or after save */
-        (isEdit||savedLot)&&ce('button',{className:'btn btn-sm',title:'Download client-facing PDF report',style:{background:'var(--bg2)',border:'1px solid var(--border2)',color:'var(--text2)',fontSize:11,flexShrink:0,display:'inline-flex',alignItems:'center',gap:4},onClick:function(){generatePDF('client');}},'\u2193 Client PDF'),
-        (isEdit||savedLot)&&ce('button',{className:'btn btn-sm',title:'Download internal inspection record PDF',style:{background:'var(--bg2)',border:'1px solid var(--border2)',color:'var(--text2)',fontSize:11,flexShrink:0,display:'inline-flex',alignItems:'center',gap:4},onClick:function(){generatePDF('internal');}},'\u2193 Internal PDF'),
+        (isEdit||savedLot)&&ce('button',{className:'btn btn-sm ft-pdf',title:'Download client-facing PDF report',style:{background:'var(--bg2)',border:'1px solid var(--border2)',color:'var(--text2)',fontSize:11,flexShrink:0,display:'inline-flex',alignItems:'center',gap:4},onClick:function(){generatePDF('client');}},'\u2193 Client PDF'),
+        (isEdit||savedLot)&&ce('button',{className:'btn btn-sm ft-pdf',title:'Download internal inspection record PDF',style:{background:'var(--bg2)',border:'1px solid var(--border2)',color:'var(--text2)',fontSize:11,flexShrink:0,display:'inline-flex',alignItems:'center',gap:4},onClick:function(){generatePDF('internal');}},'\u2193 Internal PDF'),
         cropId==='grapes'
         ?ce('button',{className:'btn btn-sm form-topbar-newpallet',style:{background:'#eef4ff',border:'1px solid #a0b8e8',color:'#2a5aa0',fontWeight:500,flexShrink:0,whiteSpace:'nowrap'},onClick:function(){addPalletSameLOT();}},'+ Pallet')
         :ce('button',{className:'btn btn-sm form-topbar-newpallet',style:{background:'#eef4ff',border:'1px solid #a0b8e8',color:'#2a5aa0',fontWeight:500,flexShrink:0,whiteSpace:'nowrap'},onClick:function(){if(isEdit){addPalletSameLOT();}else{setShowNP(true);}}}, isEdit?'+ Pallet':'New pallet'),
@@ -2053,11 +2053,11 @@ function InspectionForm(props){
         ),
         /* Connection status pill */
         isReconnecting
-          ?ce('span',{style:{fontSize:11,fontWeight:500,padding:'3px 8px',borderRadius:4,background:'#FAEEDA',border:'0.5px solid #FAC775',color:'#854F0B',flexShrink:0,display:'inline-flex',alignItems:'center',gap:4}},
+          ?ce('span',{className:'ft-note',style:{fontSize:11,fontWeight:500,padding:'3px 8px',borderRadius:4,background:'#FAEEDA',border:'0.5px solid #FAC775',color:'#854F0B',flexShrink:0,display:'inline-flex',alignItems:'center',gap:4}},
               ce('span',{style:{width:6,height:6,borderRadius:'50%',background:'#BA7517',display:'inline-block'}}),
               'Reconnecting\u2026')
           :!isOnline
-          ?ce('span',{style:{fontSize:11,fontWeight:500,padding:'3px 8px',borderRadius:4,background:'#FCEBEB',border:'0.5px solid #F7C1C1',color:'#A32D2D',flexShrink:0,display:'inline-flex',alignItems:'center',gap:4}},
+          ?ce('span',{className:'ft-note',style:{fontSize:11,fontWeight:500,padding:'3px 8px',borderRadius:4,background:'#FCEBEB',border:'0.5px solid #F7C1C1',color:'#A32D2D',flexShrink:0,display:'inline-flex',alignItems:'center',gap:4}},
               ce('span',{style:{width:6,height:6,borderRadius:'50%',background:'#E24B4A',display:'inline-block'}}),
               'Offline')
           :null

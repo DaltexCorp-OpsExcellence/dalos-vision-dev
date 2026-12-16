@@ -343,7 +343,11 @@ button.lg-panel:focus-visible,.lg-stp button:focus-visible,.lg-back:focus-visibl
   html.vmf .form-topbar .form-topbar-right{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex!important;align-items:center;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))!important;background:rgba(251,250,247,.98);border-top:1px solid rgba(30,45,34,.1);box-shadow:0 -6px 20px rgba(30,45,34,.08)}
   html.vmf .form-topbar .form-topbar-right .form-topbar-avg{font-size:22px!important;margin-right:auto}
   html.vmf .form-topbar .form-topbar-right .btn{min-height:48px!important;font-size:15px!important;padding:0 16px!important}
-  html.vmf .form-topbar .form-topbar-right .btn-primary{min-width:108px}
+  html.vmf .form-topbar .form-topbar-right .btn-primary{min-width:108px;justify-content:center}
+  /* phone bar: PDF buttons share what is left, draft / connection notes get their own line, so Save is never pushed off screen */
+  html.vmf .form-topbar .form-topbar-right{flex-wrap:wrap}
+  html.vmf .form-topbar .form-topbar-right .ft-pdf{flex:1 1 56px!important;min-width:0;justify-content:center;white-space:normal;padding:4px 6px!important;font-size:12px!important;line-height:1.2;text-align:center}
+  html.vmf .form-topbar .form-topbar-right .ft-note{order:-1;flex:1 1 100%!important}
   html.vmf .page:has(.form-topbar){padding-bottom:110px!important}
   html.vmf .page:has(.form-topbar) .card{scroll-margin-top:130px}
   html.vmf .page:has(.form-topbar) .card .section-title{cursor:pointer}
@@ -949,7 +953,7 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;box-sizing:border-b
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.8"></script>
 <!-- Pivots line (Potatoes) lives in pivots.js so potato fixes never touch this file -->
-<script src="pivots.js?v=c22fcabf0c"></script>
+<script src="pivots.js?v=057d971e49"></script>
 <script src="shipments_lists.js?v=811971d1fc"></script>
 <script src="shipments_lists_config.js?v=b9702bcb94"></script>
 <script src="shipments_lists_queue.js?v=5f39269361"></script>
@@ -996,7 +1000,7 @@ var SV2_SALES_REGION_ENABLED=VISION_IS_DEV;
 var REJECT_FLOW_ENABLED=VISION_IS_DEV;</script>
 <script src="rejection.js?v=82444c6fd0"></script>
 <script src="viewas.js?v=c40341fb5f"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
-<script src="vision.js?v=adc837636a"></script>
+<script src="vision.js?v=fc1ee27aa0"></script>
 <script>
 /* Fade the entry splash once the app shell first paints (React commits to #root),
    with a hard fallback so it can never stick. */
