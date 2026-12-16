@@ -1646,9 +1646,10 @@ function PivotsInspectionForm(props){
   /* one box split in two: kg (typed) | % (calculated) — sand and every defect (Tarek 2026-12-16) */
   function ptSplit(o){var m=o.mobile,bd=o.bad?'var(--red-border)':'var(--border2)';
     return ce('div',{style:Object.assign({boxSizing:'border-box',display:'flex',alignItems:'stretch',height:m?40:28,border:'1px solid '+bd,borderRadius:5,overflow:'hidden',background:o.bad?'var(--red-bg)':'var(--card)'},o.width?{width:o.width,flexShrink:0}:{})},
-      ce('input',{type:'number',step:'0.01',min:'0',value:o.val||'',placeholder:'kg','aria-label':o.label+' kg',onChange:function(e){o.onCh(e.target.value);},
-        style:Object.assign({},PT_CELL,{flex:'1 1 0',width:0,minWidth:0,height:'100%',minHeight:0,border:'none',borderRadius:0,boxShadow:'none',background:'transparent',padding:m?'0 8px':'0 6px',fontSize:m?15:12,fontFamily:'var(--font-mono)',textAlign:'right',color:o.bad?'var(--red)':'var(--text)'})}),
-      ce('div',{'aria-label':o.label+' %',title:o.title,style:{flex:'0 0 auto',width:m?68:58,display:'flex',alignItems:'center',justifyContent:'center',borderLeft:'1px solid '+bd,background:o.bad?'transparent':'var(--bg2)',fontSize:m?15:13,fontWeight:700,fontFamily:'var(--font-mono)',color:o.bad?'var(--red)':o.pct>0?'var(--text)':'var(--text3)'}},o.pct>0?o.pct.toFixed(2)+'%':'\u2014'));}
+      ce('input',{type:'number',step:'0.01',min:'0',value:o.val||'','aria-label':o.label+' kg',onChange:function(e){o.onCh(e.target.value);},
+        style:Object.assign({},PT_CELL,{flex:'1 1 0',width:0,minWidth:0,height:'100%',minHeight:0,border:'none',borderRadius:0,boxShadow:'none',background:'transparent',padding:m?'0 3px 0 6px':'0 2px 0 4px',fontSize:m?15:12,fontFamily:'var(--font-mono)',textAlign:'right',color:o.bad?'var(--red)':'var(--text)'})}),
+      ce('span',{'aria-hidden':true,style:{flexShrink:0,alignSelf:'center',paddingRight:m?7:5,fontSize:m?12:10,color:o.bad?'var(--red)':'var(--text3)'}},'kg'),
+      ce('div',{'aria-label':o.label+' %',title:o.title,style:{flex:'0 0 auto',width:m?60:54,display:'flex',alignItems:'center',justifyContent:'center',borderLeft:'1px solid '+bd,background:o.bad?'transparent':'var(--bg2)',fontSize:m?14:12,fontWeight:700,fontFamily:"'Instrument Sans',sans-serif",fontVariantNumeric:'tabular-nums',color:o.bad?'var(--red)':o.pct>0?'var(--text)':'var(--text3)'}},o.pct>0?o.pct.toFixed(2)+'%':'\u2014'));}
   function ptSandInput(row,pIdx,m){var ef=row.extraFields||{},miss=ptNum(ef.sand_kg)>0&&!ptNum(ef.actual_bag_kg);
     return ce('div',{style:{display:'flex',flexDirection:'column',gap:1}},
       ptSplit({val:ef.sand_kg,pct:ptKgPct(ef.sand_kg,ef.actual_bag_kg),label:'Sand',title:'Sand kg \u00f7 actual bag kg',mobile:m,bad:miss,onCh:function(v){ptPatchEF(pIdx,row.id,{sand_kg:v});}}),
@@ -1668,12 +1669,12 @@ function PivotsInspectionForm(props){
           def.ar&&ce('span',{style:{fontSize:mobile?10:9,color:'var(--text3)',fontWeight:400,marginLeft:5,direction:'rtl',display:'inline-block'}},def.ar)),
         isCrit&&ce('div',{style:{fontSize:9,color:'var(--red)'}},'\u26a0 Zero tolerance')),
       !mobile&&ce('button',{type:'button',className:'vstep','aria-label':'Decrease '+def.en,onClick:function(){ptSetDefKg(pIdx,row.id,def.key,ptKgStep(kg,-1));}},'\u2212'),
-      ptSplit({val:kg,pct:v,label:def.en,title:'Defect kg \u00f7 sample kg',mobile:mobile,bad:over,width:mobile?130:118,onCh:function(x){ptSetDefKg(pIdx,row.id,def.key,x);}}),
+      ptSplit({val:kg,pct:v,label:def.en,title:'Defect kg \u00f7 sample kg',mobile:mobile,bad:over,width:mobile?146:122,onCh:function(x){ptSetDefKg(pIdx,row.id,def.key,x);}}),
       !mobile&&ce('button',{type:'button',className:'vstep','aria-label':'Increase '+def.en,onClick:function(){ptSetDefKg(pIdx,row.id,def.key,ptKgStep(kg,1));}},'+'),
       ce('span',{style:{fontSize:9,color:'var(--text3)',width:26,textAlign:'right',flexShrink:0}},thresh===0?'Zero':thresh+'%'));
   }
   function ptDefCols(mobile){var c=function(w,t,al){return ce('span',{style:{width:w,textAlign:al||'right',flexShrink:0}},t);};
-    return ce('div',{style:{display:'flex',gap:6,fontSize:9,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.05em',padding:'0 0 3px'}},ce('span',{style:{flex:1}},'Defect'),c(mobile?130:118,'kg \u00b7 %','center'),c(26,'Limit'));}
+    return ce('div',{style:{display:'flex',gap:6,fontSize:9,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.05em',padding:'0 0 3px'}},ce('span',{style:{flex:1}},'Defect'),c(mobile?146:122,'kg \u00b7 %','center'),c(26,'Limit'));}
   /* ── pictures (any photo of the lot): private bucket inspection-pictures, paths saved in inspections.pictures ── */
   function ptPicPatch(key,patch){setPtPics(function(L){return L.map(function(p){return p.key===key?Object.assign({},p,patch):p;});});}
   function ptPicUpload(key,file){ptPicStore(file).then(function(path){ptPicPatch(key,{path:path,status:'done',file:null});setIsDirty(true);},function(){ptPicPatch(key,{status:'failed'});});}
@@ -1717,10 +1718,10 @@ function PivotsInspectionForm(props){
   function ptDefectPanel(pIdx,row,ri){
     return ce('div',{style:{background:'#f8f4f0',borderBottom:'1px solid var(--border)',padding:'10px 14px',position:'sticky',left:0,width:'100cqw',boxSizing:'border-box'}},
       ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',marginBottom:8,textTransform:'uppercase',letterSpacing:'.06em'}},'Bag B'+(ri+1)+' — all defects'+((row.extraFields||{}).size_grade?' · size measured against '+(row.extraFields||{}).size_grade:''),ce('span',{style:{marginLeft:10,fontWeight:500,textTransform:'none',letterSpacing:0,color:ptSampleIssue(row)?'var(--red)':'var(--text3)'}},ptNum((row.extraFields||{}).sample_kg)>0?'Enter kg — % is calculated from the '+(row.extraFields||{}).sample_kg+' kg sample':'Enter the sample weight first — % is calculated from it')),
-      ce('div',{className:'defect-expand-grid',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(330px,1fr))',gap:8,alignItems:'start'}},
+      ce('div',{className:'pt-def-grid',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,256px),1fr))',gridTemplateRows:'auto 1fr',gap:8,alignItems:'start'}},
         defSections.map(function(sec){
           var secBg=secBgFor(sec),secText=secTextFor(sec);
-          return ce('div',{key:sec.section,style:{background:'var(--card)',borderRadius:8,border:'1px solid var(--border)',overflow:'hidden'}},
+          return ce('div',{key:sec.section,style:{gridRow:(sec.items||[]).length>12?'span 2':undefined,background:'var(--card)',borderRadius:8,border:'1px solid var(--border)',overflow:'hidden'}},
             ce('div',{style:{background:secBg,color:secText,padding:'4px 10px',fontSize:10,fontWeight:700,letterSpacing:'.05em',textTransform:'uppercase'}},sec.section+' — '+(sec.sectionAr||'')+' · '+ptRowSec(row,sec.section).toFixed(2)),
             ce('div',{style:{padding:'6px 8px'}},
               ptDefCols(),sec.items.map(function(def){return ptDefLine(pIdx,row,def,false);})));
@@ -1742,7 +1743,7 @@ function PivotsInspectionForm(props){
   function ptBagsDesktop(pIdx,pallet,pRows){
     var secCols=defSections.map(function(){return '62px';}).join(' ')||'62px';
     var pair=ptIsMixed;
-    var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 72px 104px 76px 74px 94px 64px 118px 66px '+secCols+' 64px 120px 50px 20px';
+    var gridTpl='30px '+(pair?'92px ':'110px ')+(pair?'118px 82px 160px ':'118px 76px 160px ')+'108px 72px 104px 76px 74px 94px 64px 122px 66px '+secCols+' 64px 120px 50px 20px';
     var hdr=['','Variety','Farm','Pivot','Trace code','Date',['Sample kg','وزن العينة'],'Bag type','Size',['Bag kg','وزن معياري'],['Actual Bag kg','وزن مقياسي'],'Peat kg',['Sand kg · %','رمل او شوائب'],'Sewing'].concat(defSections.map(function(s){return s.section;})).concat(['Total','Notes','P/F','']);
     return ce('div',{style:{minWidth:'max-content'}},
       ce('div',{style:{display:'grid',gridTemplateColumns:gridTpl,gap:4,padding:'5px 14px',background:'var(--bg2)',borderBottom:'1px solid var(--border2)'}},
