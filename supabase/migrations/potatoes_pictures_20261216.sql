@@ -1,5 +1,5 @@
 -- ============================================================================
--- potatoes_pictures_20261216  —  DRAFT, NOT APPLIED (needs Tarek's go-ahead; shared DB = prod)
+-- potatoes_pictures_20261216  —  APPLIED 2026-12-16 (Tarek "Yes, apply it"; shared DB = prod)
 -- Optional pictures on a potato inspection (form card "Pictures — صور").
 --  * private bucket inspection-pictures (images only, 10 MB each)
 --  * inspections.pictures jsonb = [{"path","caption"}], NULL for everything else
