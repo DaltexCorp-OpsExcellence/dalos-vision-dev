@@ -4647,9 +4647,42 @@ var LOAD_FAIL_MSG='Part of the saved inspection did not load, so saving now coul
 /* new saves already sent from this browser, by form opening time (= inspections.draft_started_at) */
 var SENT_SAVES={};
 function isNetErr(m){return /failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m||'');}
-/* grapes: our own edit stamp (last_edited_at) until the save is confirmed, so saving again after a lost reply is not taken for another device */
-var OWN_EDITS={};
+/* our own edit stamps (last_edited_at) until the save is confirmed, so saving again after a lost reply is not taken for another device */
+var OWN_EDITS={},OWN_FORM={};
 function isOwnEdit(id,at){return [].concat(OWN_EDITS[id]||[]).some(function(t){return sameVersion(at,t);});}
+/* One-call edit, all Orchards crops. If an earlier try of THIS open form did reach the server, the version it left is ours: use it, and reuse the
+   pallets it created instead of adding them twice. Anything else keeps the old version, so a real change by another device is still a CONFLICT. */
+function sendEdit(fn,payload,form){
+  var h=payload.inspection,id=h.id; form=String(form&&form.getTime?form.getTime():form);
+  if(OWN_FORM[id]!==form){OWN_FORM[id]=form;delete OWN_EDITS[id];}
+  function go(){
+    h.last_edited_at=new Date().toISOString();
+    OWN_EDITS[id]=[].concat(OWN_EDITS[id]||[],h.last_edited_at);
+    return supabase.rpc(fn,{payload:payload}).then(function(res){if(!res.error)delete OWN_EDITS[id];return res;});
+  }
+  if(!OWN_EDITS[id]) return go();
+  return supabase.from('inspections').select('updated_at,last_edited_at,pallets!pallets_inspection_id_fkey(id,pallet_number,created_at)').eq('id',id).limit(1).then(function(r){
+    if(r.error) return r;
+    var x=r.data&&r.data[0];
+    if(x&&isOwnEdit(id,x.last_edited_at)){reuseSentPallets(payload,x.pallets||[]);h.loaded_version=x.updated_at;}
+    return go();
+  });
+}
+/* pallets created after the form was opened and unknown to it = created by our lost try */
+function reuseSentPallets(payload,saved){
+  var known={},from=Date.parse(payload.inspection.loaded_version),list=payload.pallets||[];
+  list.forEach(function(p){if(p.pallet_id)known[p.pallet_id]=1;});
+  (payload.deleted_pallet_ids||[]).forEach(function(i){known[i]=1;});
+  var mine=saved.filter(function(p){return !known[p.id]&&Date.parse(p.created_at)>from;}).sort(function(a,b){return String(a.pallet_number).localeCompare(String(b.pallet_number),undefined,{numeric:true});});
+  list.forEach(function(p){
+    if(p.pallet_id) return;
+    /* typed number: same number; numbered by the server (sent empty): same order */
+    var i=p.pallet_number?mine.findIndex(function(m){return m.pallet_number===p.pallet_number;}):(mine.length?0:-1);
+    if(i<0) return;
+    p.pallet_id=mine[i].id;p.pallet_number=mine[i].pallet_number;mine.splice(i,1);
+  });
+  payload.deleted_pallet_ids=(payload.deleted_pallet_ids||[]).concat(mine.map(function(p){return p.id;}));
+}
 /* grapes: the whole inspection in one server call, like the other crops. false = the old step-by-step save (kept for one release) */
 var GRAPES_ONE_STEP=true;
 /* Did an earlier try of this NEW save reach the server? Resolves {none} | {row} | {stop:message} | {conflict:id} */
@@ -18289,7 +18322,7 @@ function App(){
       if(isEditMode && (newBatch.crop||'').toLowerCase()==='mango'){
         try{
           var mep=buildMangoSavePayload(newBatch, userId, seasonId, true, newBatch.id);
-          return supabase.rpc('edit_mango_inspection_full',{payload:mep}).then(function(res){
+          return sendEdit('edit_mango_inspection_full',mep,newBatch.formOpenedAt).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
               if(msg.indexOf('CONFLICT')>=0){
@@ -18353,7 +18386,7 @@ function App(){
       if(isEditMode && (newBatch.crop||'').toLowerCase()==='citrus'){
         try{
           var cep=alignPallets(buildCitrusSavePayload(newBatch, userId, seasonId, true, newBatch.id),newBatch._found);
-          return supabase.rpc('edit_citrus_inspection_full',{payload:cep}).then(function(res){
+          return sendEdit('edit_citrus_inspection_full',cep,newBatch.formOpenedAt).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
               if(msg.indexOf('CONFLICT')>=0){
@@ -18417,7 +18450,7 @@ function App(){
       if(isEditMode && (newBatch.crop||'').toLowerCase()==='pomegranate'){
         try{
           var pep=alignPallets(buildPomegranateSavePayload(newBatch, userId, seasonId, true, newBatch.id),newBatch._found);
-          return supabase.rpc('edit_pomegranate_inspection_full',{payload:pep}).then(function(res){
+          return sendEdit('edit_pomegranate_inspection_full',pep,newBatch.formOpenedAt).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
               if(msg.indexOf('CONFLICT')>=0){
@@ -18456,15 +18489,7 @@ function App(){
         try{
           var gp=buildGrapesSavePayload(newBatch,userId,seasonId,isEditMode,newBatch.id);
           if(isEditMode) gp=dropExtraPallets(gp,newBatch._found);
-          var gSend=function(){
-            if(isEditMode){gp.inspection.last_edited_at=new Date().toISOString();OWN_EDITS[newBatch.id]=[].concat(OWN_EDITS[newBatch.id]||[],gp.inspection.last_edited_at);}
-            return supabase.rpc(isEditMode?'edit_grapes_inspection_full':'save_grapes_inspection_full',{payload:gp});
-          };
-          /* an earlier edit whose reply was lost may have been saved: then its version is ours, not another device's */
-          return (isEditMode&&OWN_EDITS[newBatch.id]?supabase.from('inspections').select('updated_at,last_edited_at').eq('id',newBatch.id).limit(1).then(function(r){
-            var x=r.data&&r.data[0]; if(x&&isOwnEdit(newBatch.id,x.last_edited_at)) gp.inspection.loaded_version=x.updated_at;
-            return gSend();
-          }):gSend()).then(function(res){
+          return (isEditMode?sendEdit('edit_grapes_inspection_full',gp,newBatch.formOpenedAt):supabase.rpc('save_grapes_inspection_full',{payload:gp})).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
               console.error('[DalOS] Grapes save failed:',msg);
@@ -18474,7 +18499,7 @@ function App(){
             }
             var gid=(res.data&&res.data.id)||newBatch.id;
             console.log('[DalOS] Grapes save OK:',gid,res.data);
-            if(isEditMode){dalosClearConflicts(gid);delete OWN_EDITS[gid];}
+            if(isEditMode) dalosClearConflicts(gid);
             if(onDone){onDone(null,gid);onDone=null;}
             try{ setTimeout(function(){refreshBatchesById([gid]);},1200); }catch(e){}
             return {__handled:true};
