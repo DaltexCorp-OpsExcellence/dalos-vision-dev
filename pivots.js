@@ -3502,7 +3502,8 @@ var links={
 function ptTags(b){
   var c=ptChain(b.id),n=c.indexOf(b.id)+1,rep=!!ptLk.next[b.id],r=ptLk.rc[b.id];if(c.length<2&&!r)return null;
   var t=function(k,x,g,h){return ce('span',{key:k,title:h,style:{fontFamily:'var(--font-body)',fontSize:10,fontWeight:600,borderRadius:10,padding:'1px 8px',whiteSpace:'nowrap',border:'1px solid '+(g?'var(--green-border)':'var(--border2)'),background:g?'var(--green-bg)':'var(--bg2)',color:g?'var(--green)':'var(--text3)'}},x);};
-  return ce('span',{style:{display:'inline-flex',flexWrap:'wrap',gap:4,marginLeft:6,verticalAlign:'middle'}},
+  var two=c.length>1&&!!r; /* two tags: own line under the LOT, left-aligned */
+  return ce('span',{style:two?{display:'flex',flexWrap:'wrap',gap:4,margin:'2px 0'}:{display:'inline-flex',flexWrap:'wrap',gap:4,marginLeft:6,verticalAlign:'middle'}},
     c.length>1&&t('i',ptOrd(n)+(rep?' · replaced':' inspection'),!rep,rep?'Replaced by '+ptLk.next[b.id]:'Repeats '+ptLk.of[b.id]),
     r&&t('r','♻ '+r+' bag'+(r>1?'s':'')+' recycled',true,r+' bag'+(r>1?'s':'')+' recycled and sampled again'));
 }
