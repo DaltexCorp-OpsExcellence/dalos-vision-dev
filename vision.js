@@ -4976,6 +4976,7 @@ function FGView(props){
   var stateMissing=useState(false); var showMissing=stateMissing[0]; var setShowMissing=stateMissing[1];
   /* potatoes: linked second inspections + recycled bags (pivots.js links); null for orchards */
   var PL=PV&&PV.links||null; var sPLt=useState(0);
+  function plStatus(id,node,how){return PL&&PL.status?PL.status(id,node,how):node;}
   React.useEffect(function(){return PL?PL.watch(function(){sPLt[1](function(n){return n+1;});}):undefined;},[cropId]);
   React.useEffect(function(){if(PL)PL.load();},[cropId,props.batches]);
   var sReins=useState(null); var reinspect=sReins[0]; var setReinspect=sReins[1];
@@ -5272,7 +5273,7 @@ function FGView(props){
                 ce('div',{style:{display:'flex',alignItems:'center',gap:6,marginBottom:2}},
                   ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:11,fontWeight:600,color:'var(--text)',flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},
                     b.container?b.container+' \u00b7 '+b.id:b.id),
-                  (function(){var _sb=ce('span',{style:{fontSize:10,fontWeight:600,color:statusColor,background:statusColor+'18',borderRadius:4,padding:'1px 5px',flexShrink:0}},b.status||'Draft');return vrOn()?window.VisionReject.StatusLabel({batch:b,compact:true,fallback:_sb}):_sb;})(),
+                  (function(){var _sb=ce('span',{style:{fontSize:10,fontWeight:600,color:statusColor,background:statusColor+'18',borderRadius:4,padding:'1px 5px',flexShrink:0}},b.status||'Draft');return plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,compact:true,fallback:_sb}):_sb,'row');})(),
                   ce('span',{style:{fontSize:9,color:'var(--text3)',fontFamily:'var(--font-mono)',flexShrink:0}},dateStr)
                 ),
                 /* Row 2: Variety · Client */
@@ -5559,11 +5560,11 @@ function FGView(props){
                         ce('div',{style:{fontSize:12,color:'var(--text2)'}},b.client),
                         ce('div',{style:{fontSize:11,color:'var(--text3)'}},b.country)
                       ),
-                      ce('td',{style:{fontSize:12,color:'var(--text2)'}},b.date),
+                      ce('td',{style:{fontSize:12,color:'var(--text2)',whiteSpace:PV?'nowrap':undefined}},b.date),
                       ce('td',{style:{fontFamily:'var(--font-mono)',fontSize:12}},PV?PV.listing.brixCell(b):(b.brix?(parseFloat(b.brix).toFixed(1)+'\u00b0Bx'):'—')),
                       ce('td',null,ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:b.totalDefect>10?'var(--red)':b.totalDefect>5?'var(--amber)':'var(--green)'}},b.totalDefect.toFixed(1)+'%')),
-                      ce('td',null,decisionBadge(b.decision)),
-                      ce('td',null,vrOn()?window.VisionReject.StatusLabel({batch:b,fallback:ce(StatusBadge,{s:b.status})}):ce(StatusBadge,{s:b.status})),
+                      ce('td',null,plStatus(b.id,decisionBadge(b.decision),'mute')),
+                      ce('td',null,plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,fallback:ce(StatusBadge,{s:b.status})}):ce(StatusBadge,{s:b.status}))),
                       ce('td',null,ce('div',{style:{display:'flex',gap:4}},
                         ce('button',{className:'btn btn-secondary btn-sm',onClick:function(bid){return function(e){e.stopPropagation();setEditBatch(batches.find(function(x){return x.id===bid;}));setSel(null);};}(b.id)},'Edit'),
                         !vrOn()&&perms.escalate&&(b.decision==='R'||b.status==='Rejected')&&b.status!=='Escalated'&&b.status!=='Special Accept'&&b.status!=='Special Reject'&&
@@ -5634,7 +5635,7 @@ function FGView(props){
         }),
         ce('div',{className:'dp-hdr'},
           ce('div',null,
-            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id),
+            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id,PL&&PL.titleTag&&PL.titleTag(selB.id)),
             ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},(PV?PV.listing.varietyText(selB):selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:''))+(cropId!=='grapes'?(selB.lot?' · LOT '+selB.lot:' · No LOT'):''))
           ),
           ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕')
@@ -5839,7 +5840,7 @@ function FGView(props){
         }),
         ce('div',{className:'dp-hdr'},
           ce('div',null,
-            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id),
+            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id,PL&&PL.titleTag&&PL.titleTag(selB.id)),
             ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},(PV?PV.listing.varietyText(selB):selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:''))+(cropId!=='grapes'?(selB.lot?' \u00b7 LOT '+selB.lot:' \u00b7 No LOT'):''))
           ),
           ce('span',{style:{display:'inline-flex',gap:6,alignItems:'center'}},visionDetailNav(),ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕'))

@@ -20,6 +20,12 @@
 try{
 /* ── styles (potato header groups) ─────────────────────────────────────────────────────── */
 (function(){var st=document.createElement('style');st.id='pivots-css';st.textContent=`
+.pt-rep{display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.pt-rep.row{flex-direction:row;gap:5px;flex-shrink:0}
+.pt-rep>:first-child,.pt-rep>:first-child *{background:var(--bg2)!important;color:var(--text3)!important;border-color:var(--border)!important}
+.pt-rep>b{font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap}
+.pt-rep.row>b{font-size:10px}
+@media(max-width:1023px),(pointer:coarse){.btn.pt-tap{min-height:44px;min-width:64px;justify-content:center}}
 .hdr-grp{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--text2);margin:4px 0 8px;padding-top:10px;border-top:1px solid var(--border)}
 .grid4>.pt-s2{grid-column:span 2}
 .pt-pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
@@ -3437,7 +3443,7 @@ function PtRecycleSide(p){
           S.map(function(q){return line(q.section,ptSecSum(a.defects,S,q.section).toFixed(2)+'%',w?ptSecSum(w.defects,S,q.section).toFixed(2)+'%':'',ptSecBi(q));}),
           line('Total',ptSecSum(a.defects,S).toFixed(2)+'%',w?ptSecSum(w.defects,S).toFixed(2)+'%':''),line('Result',pf(a.pass),pf(w&&w.pass))),
         ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:7}},ptRcWho(o),' ',ptAr(ptReasonAr(PT_RC_REASONS,o.reason))),
-        ce('button',{type:'button',className:'btn btn-secondary btn-sm',style:{marginTop:7},'aria-expanded':!!op[o.id],onClick:function(){var x={};x[o.id]=!op[o.id];s2[1](Object.assign({},op,x));}},op[o.id]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
+        ce('button',{type:'button',className:'btn btn-secondary btn-sm pt-tap',style:{marginTop:7},'aria-expanded':!!op[o.id],onClick:function(){var x={};x[o.id]=!op[o.id];s2[1](Object.assign({},op,x));}},op[o.id]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
         op[o.id]&&ce(PtDefCompare,{a:a,b:w||null,sections:S}));}));
 }
 /* side view: start / link a 2nd inspection, or compare the ones that exist */
@@ -3474,7 +3480,7 @@ function PtRepeat(p){
         ce('span',null,''),L.map(function(x,i){return ce('b',{key:x.id,style:{fontSize:11,color:i===last?'var(--green)':'var(--text3)'}},ptBi(ptOrd(i+1)+(i===last?' · counts':' · kept'),i===last?'المعتمد':'محفوظ'));}),
         rows.map(function(r){return ce(React.Fragment,{key:r[0]},ce('span',{style:{color:'var(--text2)'}},r[2]||ptBi(r[0])),L.map(function(x,i){return ce('span',{key:x.id,style:cell(i)},x.none&&(r[0]==='Date'||r[0]==='Inspector')?'—':r[1](x));}));}),
         ce('span',null,''),L.map(function(x){return ce('span',{key:x.id},x.id===b.id?ce('span',{style:{fontSize:11,color:'var(--text3)'}},ptBi('Open now','مفتوح الآن')):c.open?ce('button',{type:'button',className:'btn btn-secondary btn-sm',title:x.id,disabled:!!x.none,style:{maxWidth:'100%',whiteSpace:'normal',padding:'3px 8px',lineHeight:1.25},onClick:function(){if(c.open)c.open(x.id);}},ids.length>2?'Open':ptBi('Open','فتح')):null);}),
-        ce('button',{type:'button',className:'btn btn-secondary btn-sm','aria-expanded':s3[0],style:{gridColumn:'1 / -1',justifySelf:'start'},onClick:function(){s3[1](!s3[0]);}},s3[0]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
+        ce('button',{type:'button',className:'btn btn-secondary btn-sm pt-tap','aria-expanded':s3[0],style:{gridColumn:'1 / -1',justifySelf:'start'},onClick:function(){s3[1](!s3[0]);}},s3[0]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
         s3[0]&&S.map(function(q){return q.items.filter(function(d){return ids.some(function(i){return st[i]&&st[i].d[d.key]>0;});}).map(function(d){return ce(React.Fragment,{key:d.key},ce('span',null,ptBi(d.en,d.ar)),L.map(function(x,i){return ce('span',{key:x.id,style:Object.assign({fontFamily:'var(--font-mono)'},cell(i))},(((st[x.id]||{}).d||{})[d.key]||0).toFixed(2)+'%');}));});})),
       ce('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:'4px 10px',padding:'0 10px 8px',fontSize:11,color:'var(--text3)'}},
         ce('span',null,'Why again: '+(ptReason(PT_RE_REASONS,why.reason)||'—')+(why.note?' — “'+why.note+'”':''),' ',ptAr('سبب الإعادة: '+(ptReasonAr(PT_RE_REASONS,why.reason)||'—')))),
@@ -3485,6 +3491,10 @@ function PtRepeat(p){
 var links={
   watch:function(f){var off=ptLkWatch(f);ptOutcomeSubs.push(f);return function(){off();ptOutcomeSubs=ptOutcomeSubs.filter(function(x){return x!==f;});};},load:ptLkLoad,
   replaced:function(id){return !!ptLk.next[id];},
+  /* a replaced inspection keeps its status, greyed, so it is not read as the current result.
+     how: undefined = list cell, 'row' = one line, 'mute' = grey only */
+  status:function(id,node,how){return !ptLk.next[id]?node:ce('span',{className:'pt-rep'+(how==='row'?' row':'')},node,how!=='mute'&&ce('b',null,'Replaced'));},
+  titleTag:function(id){return ptLk.next[id]?ce('span',{className:'badge badge-neutral',style:{marginLeft:8,fontWeight:600,verticalAlign:'middle'}},'Replaced'):null;},
   /* inspections of the same goods stay next to each other, newest first */
   order:function(units){var m={},done={},out=[];units.forEach(function(u){m[u.id]=u;});units.forEach(function(u){if(done[u.id])return;ptChain(u.id).slice().reverse().forEach(function(i){if(m[i]&&!done[i]){done[i]=1;out.push(m[i]);}});});return out;},
   repeats:function(list){return list.filter(function(b){return ptLk.next[b.id];}).length;}
@@ -3494,7 +3504,13 @@ function ptTags(b){
   var t=function(k,x,g,h){return ce('span',{key:k,title:h,style:{fontFamily:'var(--font-body)',fontSize:10,fontWeight:600,borderRadius:10,padding:'1px 8px',whiteSpace:'nowrap',border:'1px solid '+(g?'var(--green-border)':'var(--border2)'),background:g?'var(--green-bg)':'var(--bg2)',color:g?'var(--green)':'var(--text3)'}},x);};
   return ce('span',{style:{display:'inline-flex',flexWrap:'wrap',gap:4,marginLeft:6,verticalAlign:'middle'}},
     c.length>1&&t('i',ptOrd(n)+(rep?' · replaced':' inspection'),!rep,rep?'Replaced by '+ptLk.next[b.id]:'Repeats '+ptLk.of[b.id]),
-    r&&t('r','♻ '+r+' bag'+(r>1?'s':''),true,r+' bag'+(r>1?'s':'')+' recycled and sampled again'));
+    r&&t('r','♻ '+r+' bag'+(r>1?'s':'')+' recycled',true,r+' bag'+(r>1?'s':'')+' recycled and sampled again'));
+}
+
+/* which inspection replaced this one / which one it repeats: in words, phones and tablets have no hover */
+function ptTagWhy(b){
+  var x=ptLk.next[b.id]?'Replaced by '+ptLk.next[b.id]:ptLk.of[b.id]?'Repeats '+ptLk.of[b.id]:'';
+  return x?ce('div',{style:{fontSize:11,color:'var(--text2)',marginTop:2,lineHeight:1.35}},x):null;
 }
 
 /* ── LOT NUMBER from the listing (2026-12-16): side panel card + 'No LOT' list, like the container ones ── */
@@ -3534,7 +3550,7 @@ function PtLotCard(props){
         ce('div',{style:{fontSize:10,fontWeight:600,color:lot?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},'LOT No'),
         !ed&&(lot?ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:'var(--text)'}},lot)
           :ce('div',{style:{fontSize:12,color:'var(--amber)',fontWeight:500}},'Not assigned yet'))),
-      !ed&&ce('button',{type:'button',className:'btn btn-sm',style:{fontSize:11,background:lot?'var(--card)':'var(--amber)',color:lot?'var(--text2)':'#fff',border:'1px solid '+(lot?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setEd(true);}},lot?'Edit':'+ Add LOT')),
+      !ed&&ce('button',{type:'button',className:'btn btn-sm pt-tap',style:{fontSize:11,background:lot?'var(--card)':'var(--amber)',color:lot?'var(--text2)':'#fff',border:'1px solid '+(lot?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setEd(true);}},lot?'Edit':'+ Add LOT')),
     ed&&ce(PtLotInput,{id:b.id,value:lot,autoFocus:true,mates:ptMates(b,props.batches),onSaved:props.onSaved,onCancel:function(){setEd(false);},onDone:function(v){setNow(v);setEd(false);}}));
 }
 
@@ -3558,7 +3574,7 @@ function PtContCard(props){
         ce('div',{style:{fontSize:10,fontWeight:600,color:ref?'var(--text3)':'var(--amber)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:3}},ves?'Vessel':'Container No'),
         !ed&&(ref?ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:'var(--text)',overflowWrap:'anywhere'}},ref):ce('div',{style:{fontSize:12,color:'var(--amber)',fontWeight:500}},'Not assigned yet')),
         !ed&&truck&&ce('div',{style:{fontSize:11,color:'var(--text2)',marginTop:2}},'Truck ',ce('span',{style:{fontFamily:'var(--font-mono)'}},truck))),
-      !ed&&ce('button',{type:'button',className:'btn btn-sm',disabled:!v||v.err,style:{flexShrink:0,fontSize:11,background:ref?'var(--card)':'var(--amber)',color:ref?'var(--text2)':'#fff',border:'1px solid '+(ref?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setSt('');setEd({ves:ves,ref:ref,truck:truck});}},ref?'Edit':'+ Add container')),
+      !ed&&ce('button',{type:'button',className:'btn btn-sm pt-tap',disabled:!v||v.err,style:{flexShrink:0,fontSize:11,background:ref?'var(--card)':'var(--amber)',color:ref?'var(--text2)':'#fff',border:'1px solid '+(ref?'var(--border2)':'var(--amber)'),fontWeight:500},onClick:function(){setSt('');setEd({ves:ves,ref:ref,truck:truck});}},ref?'Edit':'+ Add container')),
     ed&&ce('div',{style:{marginTop:6}},
       ce('div',{className:'pt-seg',role:'group','aria-label':'Shipment type',style:{marginBottom:8}},[[false,'Container','حاويه'],[true,'Vessel','مركب']].map(function(o){var on=ed.ves===o[0];return ce('button',{key:o[1],type:'button',disabled:busy,'aria-pressed':on,className:on?'on':'',onClick:function(){if(!on)setEd(Object.assign({},ed,{ves:o[0],ref:o[0]===ves?ref:''}));}},o[1]+' ',ce('span',{dir:'rtl',style:{fontWeight:400,fontSize:11,opacity:.8}},o[2]));})),
       ce('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},lab(ed.ves?'Vessel name':'Container No',ed.ves?'اسم المركب':'رقم الحاويه',inp('ref',ed.ves?'e.g. MV Nour Al Sahel':'e.g. AMCU 9327595',ed.ves?'Vessel name':'Container No')),lab('Truck No','رقم العربيه',inp('truck','optional','Truck No'))),
@@ -3600,10 +3616,10 @@ var listing={
     /* no LOT: lead with the vessel / container, else the session ID */
     if(!b.lot) return ce('div',null,
       ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,color:'var(--text)',fontWeight:600}},cont||b.id),ptTags(b),
-      ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},'No LOT'+(cont?' · '+b.id:'')));
+      ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},'No LOT'+(cont?' · '+b.id:'')),ptTagWhy(b));
     return ce('div',null,
       ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,color:'var(--text)',fontWeight:600}},'LOT '+(b.lot||'—')),ptTags(b),
-      ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id+(cont?' · '+cont:'')));
+      ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id+(cont?' · '+cont:'')),ptTagWhy(b));
   },
   /* every variety / farm of the lot, not only the first one */
   varieties:function(b){if(!b)return [];ptOutcomeLoad(b.id);var o=[];[b.variety,b.varietyType==='mixed'?b.variety2:''].concat(ptExtraVars[b.id]||[]).forEach(function(v){if(v&&o.indexOf(v)<0)o.push(v);});return o;},
