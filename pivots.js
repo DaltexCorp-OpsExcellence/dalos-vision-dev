@@ -59,7 +59,7 @@ try{
 .pl-add{display:flex;gap:8px;align-items:center;margin-top:10px}.pl-add>.form-input{flex:1;min-width:0;width:auto}.pl-add .btn{flex:none}
 .pl-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9995;display:flex;align-items:center;justify-content:space-between;gap:18px;background:#fff;border:1px solid var(--border2);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:10px 14px;font-size:13px;width:max-content;max-width:calc(100vw - 24px)}
 @media(max-width:767px){.pl-grid{grid-template-columns:minmax(0,1fr)}.pl-rows.cols{grid-template-columns:minmax(0,1fr)}.pl-mv button{padding:7px 9px}.pl-card{padding:12px 10px}.pl-row .form-input,.pl-add .form-input{font-size:16px;min-height:40px}.pl-seg{width:100%}.pl-seg button{flex:1;min-height:44px}.pl-add .btn,.pl-bar .btn{min-height:44px}}
-@media(max-width:767px){.pl-row .form-input[dir=rtl]{order:5;flex:1 1 calc(100% - 40px);margin-left:34px}.pl-add{flex-wrap:wrap}.pl-add>.form-input[dir=rtl]{order:5;flex-basis:100%}}`;(document.head||document.documentElement).appendChild(st);})();
+@media(max-width:767px){.pl-row .form-input[dir=rtl]{order:5;flex:1 1 calc(100% - 40px);margin-left:34px}.pl-row .pl-kg{order:5;flex:1 1 calc(100% - 40px);margin-left:34px}.pl-kg .form-input{width:90px!important}.pl-row .pl-note{order:6}.pl-add .pl-kg{order:5;flex-basis:100%}.pl-add{flex-wrap:wrap}.pl-add>.form-input[dir=rtl]{order:5;flex-basis:100%}}`;(document.head||document.documentElement).appendChild(st);})();
 
 /* ─── POTATOES (Pivots line) — reference lists ───────────────────────────────────────────
    Client-side until the potato DB part is approved (defect sections/defects, varieties and
