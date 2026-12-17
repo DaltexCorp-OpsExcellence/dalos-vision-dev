@@ -3003,8 +3003,8 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
           ce('button',{className:'decision-btn decision-r'+(decision==='R'?' sel':''),onClick:function(){setDecision('R');setIsDirty(true);}},
             'R — Reject',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Grade C or tuber moth found'))
         ),
-        vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')&&ce('div',{style:{marginTop:12}},window.VisionReject.RejectPanel({value:rejVal,onChange:setRejVal,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,showErrors:validErrs.length>0,onDirty:function(){setIsDirty(true);}})),
-        rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,cropId:'potatoes',inspectionId:batch?batch.id:sGrpSession[0],lot:lot,container:ptShipRef(),client:client,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
+        vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')&&ce('div',{style:{marginTop:12}},window.VisionReject.RejectPanel({value:rejVal,onChange:setRejVal,seasonId:config.activeSeasonId,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,showErrors:validErrs.length>0,onDirty:function(){setIsDirty(true);}})),
+        rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,seasonId:config.activeSeasonId,cropId:'potatoes',inspectionId:batch?batch.id:sGrpSession[0],lot:lot,container:ptShipRef(),client:client,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
         ce('div',{style:{marginTop:12}},
           ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}},'Outcome — ماذا حدث للوط'),
           ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},PT_OUTCOMES.map(function(o){var on=outcome===o;
@@ -3423,7 +3423,7 @@ function PtRepeat(p){
       ce('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1.5fr) repeat('+ids.length+',minmax(0,1fr))',fontSize:12,gap:'6px 12px',padding:'9px 10px'}},
         ce('span',null,''),L.map(function(x,i){return ce('b',{key:x.id,style:{fontSize:11,color:i===last?'var(--green)':'var(--text3)'}},ptBi(ptOrd(i+1)+(i===last?' · counts':' · kept'),i===last?'المعتمد':'محفوظ'));}),
         rows.map(function(r){return ce(React.Fragment,{key:r[0]},ce('span',{style:{color:'var(--text2)'}},r[2]||ptBi(r[0])),L.map(function(x,i){return ce('span',{key:x.id,style:cell(i)},x.none&&(r[0]==='Date'||r[0]==='Inspector')?'—':r[1](x));}));}),
-        ce('span',null,''),L.map(function(x){return ce('span',{key:x.id},x.id===b.id?ce('span',{style:{fontSize:11,color:'var(--text3)'}},ptBi('Open now','مفتوح الآن')):ce('button',{type:'button',className:'btn btn-secondary btn-sm',title:x.id,disabled:!!x.none,style:{maxWidth:'100%',whiteSpace:'normal',padding:'3px 8px',lineHeight:1.25},onClick:function(){if(c.open)c.open(x.id);}},ids.length>2?'Open':ptBi('Open','فتح')));}),
+        ce('span',null,''),L.map(function(x){return ce('span',{key:x.id},x.id===b.id?ce('span',{style:{fontSize:11,color:'var(--text3)'}},ptBi('Open now','مفتوح الآن')):c.open?ce('button',{type:'button',className:'btn btn-secondary btn-sm',title:x.id,disabled:!!x.none,style:{maxWidth:'100%',whiteSpace:'normal',padding:'3px 8px',lineHeight:1.25},onClick:function(){if(c.open)c.open(x.id);}},ids.length>2?'Open':ptBi('Open','فتح')):null);}),
         ce('button',{type:'button',className:'btn btn-secondary btn-sm','aria-expanded':s3[0],style:{gridColumn:'1 / -1',justifySelf:'start'},onClick:function(){s3[1](!s3[0]);}},s3[0]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
         s3[0]&&S.map(function(q){return q.items.filter(function(d){return ids.some(function(i){return st[i]&&st[i].d[d.key]>0;});}).map(function(d){return ce(React.Fragment,{key:d.key},ce('span',null,ptBi(d.en,d.ar)),L.map(function(x,i){return ce('span',{key:x.id,style:Object.assign({fontFamily:'var(--font-mono)'},cell(i))},(((st[x.id]||{}).d||{})[d.key]||0).toFixed(2)+'%');}));});})),
       ce('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:'4px 10px',padding:'0 10px 8px',fontSize:11,color:'var(--text3)'}},
@@ -3618,7 +3618,20 @@ function EscalationSummary(props){
     }));
 }
 
+/* QC Review full page (rejection.js): recycled bags, repeat inspections, removals and pictures of the lot; read-only, nothing when there are none */
+function PtReviewExtras(p){
+  var i=p.insp,ds=(p.config||{}).defectSections,S=(ds&&!Array.isArray(ds)&&ds.potatoes)||[];ptUseLk();
+  var s=React.useState([]);var all=s[0];var setAll=s[1];var ids=ptChain(i.id),key=ids.join(',');
+  React.useEffect(function(){if(ptLk.state==='wait')ptLkLoad();},[]);
+  React.useEffect(function(){if(ids.length<2)return;var alive=true;
+    supabase.from('inspections').select('id,date,status,created_by').in('id',ids).then(function(r){if(alive&&!r.error)setAll((r.data||[]).map(function(x){return {id:x.id,date:x.date,status:x.status,createdBy:x.created_by};}));});
+    return function(){alive=false;};},[key]);
+  var b={id:i.id,date:i.date,status:i.status};
+  return ce('div',{style:{margin:'0 0 12px'}},ce(PtRecycleSide,{batch:b,sections:S}),ids.length>1&&ce(PtRepeat,{batch:b,ctx:{sections:S,batches:all,canCreate:false}}),ce(PtRemovals,{id:i.id}),ce(PtPhotos,{batch:b}));
+}
 window.Pivots={
+  ReviewExtras:PtReviewExtras,
+  phLabel:function(k,v){return ptPhName(k==='pack'?PT_PACK_LOC:PT_HARVEST,v);},
   version:'pivots.js 1',
   bootstrapConfig:ptApplyBootstrap,
   InspectionForm:PivotsInspectionForm,
