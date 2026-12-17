@@ -3266,7 +3266,7 @@ function PtLoggers(p){
         (L.length>1)&&ce('button',{type:'button',disabled:p.disabled,'aria-label':'Remove data logger '+(i+1),title:'Remove',onClick:function(){p.onChange(L.filter(function(x,j){return j!==i;}));},style:{border:'1px solid var(--border2)',background:'#fff',color:'var(--text3)',borderRadius:6,minWidth:38,fontSize:14,cursor:'pointer'}},'✕')),
       dup[i]&&ce('div',{style:{fontSize:11,color:'var(--red)',marginTop:3}},'This ID is already entered'));}),
     L.length<PT_LOG_MAX&&ce('div',{className:'form-field'},ce('label',{className:'form-label pt-lgap','aria-hidden':true,style:{visibility:'hidden'}},'+'),
-      ce('button',{type:'button',disabled:p.disabled,className:'pt-addtile',style:{minHeight:38,width:'100%'},onClick:function(){p.onChange(L.concat(['']));}},'+ Add data logger')));
+      ce('button',{type:'button',disabled:p.disabled,className:'pt-addtile',style:{width:'100%'},onClick:function(){p.onChange(L.concat(['']));}},'+ Add data logger')));
 }
 function PtRemoveAsk(props){
   var a=props.ask;var s1=React.useState('');var reason=s1[0];var setReason=s1[1];var s2=React.useState('');var note=s2[0];var setNote=s2[1];
