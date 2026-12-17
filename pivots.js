@@ -39,7 +39,27 @@ try{
 .pt-chip button{border:0;background:none;cursor:pointer;color:var(--text3);font-size:16px;line-height:1;padding:2px 6px}
 .pt-add{border:1px dashed var(--border2);background:transparent;border-radius:6px;color:var(--accent);font-family:var(--font-body);font-size:12px;font-weight:600;padding:6px 10px;cursor:pointer}
 .pt-seg button:focus-visible,.pt-addtile:focus-visible,.pt-add:focus-visible,.pt-chip button:focus-visible,.pt-rm:focus-visible{outline:2px solid var(--accent2);outline-offset:-2px}
-@media(max-width:767px){.pt-lgap{display:none!important}.grid4>.pt-s2{grid-column:1/-1}.pt-seg{min-height:44px}.pt-addtile{min-height:44px}.pt-add{min-height:44px;padding:0 14px}.pt-chip{min-height:44px}.pt-chip button{min-width:36px;min-height:40px}}`;(document.head||document.documentElement).appendChild(st);})();
+@media(max-width:767px){.pt-lgap{display:none!important}.grid4>.pt-s2{grid-column:1/-1}.pt-seg{min-height:44px}.pt-addtile{min-height:44px}.pt-add{min-height:44px;padding:0 14px}.pt-chip{min-height:44px}.pt-chip button{min-width:36px;min-height:40px}}
+.pl-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pl-seg{display:flex;border:1px solid var(--border2);border-radius:8px;overflow:hidden}.pl-seg button{border:0;background:#fff;color:var(--text2);font:500 13px var(--font-body,inherit);padding:8px 18px;min-height:38px;cursor:pointer}.pl-seg .on{background:var(--accent);color:#fff}
+.pl-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.pl-grid>:last-child{grid-column:1/-1}
+.pl-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.pl-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.pl-h b{font-size:14px;font-weight:600}.pl-ar{font-size:13px;color:var(--text2)}.pl-n{margin-left:auto;font-size:11px;color:var(--text3)}
+.pl-warn{font-size:12px;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:8px;padding:8px 12px;margin-bottom:14px}
+.pl-d{font-size:12px;color:var(--text3);margin:3px 0 10px}
+.pl-rows{display:flex;flex-direction:column;gap:6px}.pl-rows.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));align-items:start}
+.pl-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border2);border-radius:8px;padding:5px 10px 5px 6px}
+.pl-row .form-input,.pl-add .form-input{min-height:34px;padding:5px 9px;font-size:13px;margin:0}.pl-name{flex:1 1 60px;min-width:0!important;width:auto!important}
+.pl-row.off .form-input{color:var(--text3);background:var(--bg2)}.pl-row.err{border-color:var(--red-border);background:var(--red-bg)}
+.pl-mv{display:flex;flex-direction:column}.pl-mv button{border:0;background:none;color:var(--text3);font-size:9px;line-height:1;padding:4px 6px;cursor:pointer}.pl-mv button:disabled{opacity:.25}
+.pl-kg{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text3);white-space:nowrap}.pl-kg .form-input{width:62px!important;text-align:right;font-family:var(--font-mono)}
+.pl-note{flex-basis:100%;font-size:11px;color:var(--text3);padding-left:30px}.pl-note.bad{color:var(--red)}.pl-add+.pl-note{padding:4px 0 0}
+.pl-sw{width:38px;height:22px;border-radius:99px;border:0;background:var(--border2);position:relative;cursor:pointer;padding:0;flex:none}.pl-sw.on{background:var(--accent)}.pl-sw i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}.pl-sw.on i{left:19px}.pl-sw::after{content:"";position:absolute;inset:-11px -4px}
+.pl-st{display:flex;justify-content:flex-end;width:38px}.pl-x{border:0;background:none;color:var(--red);font-size:14px;cursor:pointer;width:38px;min-height:34px}
+.pl-add{display:flex;gap:8px;align-items:center;margin-top:10px}.pl-add>.form-input{flex:1;min-width:0;width:auto}.pl-add .btn{flex:none}
+.pl-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;justify-content:space-between;gap:18px;background:#fff;border:1px solid var(--border2);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:10px 14px;font-size:13px;width:max-content;max-width:calc(100vw - 24px)}
+@media(max-width:767px){.pl-grid{grid-template-columns:minmax(0,1fr)}.pl-rows.cols{grid-template-columns:minmax(0,1fr)}.pl-mv button{padding:7px 9px}.pl-card{padding:12px 10px}.pl-row .form-input,.pl-add .form-input{font-size:16px;min-height:40px}.pl-seg{width:100%}.pl-seg button{flex:1;min-height:44px}.pl-add .btn,.pl-bar .btn{min-height:44px}}
+@media(max-width:767px){.pl-row .form-input[dir=rtl]{order:5;flex:1 1 calc(100% - 40px);margin-left:34px}.pl-add{flex-wrap:wrap}.pl-add>.form-input[dir=rtl]{order:5;flex-basis:100%}}`;(document.head||document.documentElement).appendChild(st);})();
 
 /* ─── POTATOES (Pivots line) — reference lists ───────────────────────────────────────────
    Client-side until the potato DB part is approved (defect sections/defects, varieties and
@@ -91,7 +111,9 @@ var PT_OUTCOMES=['Shipped as is','Floor re-grade','Re-worked','Field export','Re
 var PT_OUTCOME_AR={'Shipped as is':'شحن كما هو','Floor re-grade':'تشغيل أرضى','Re-worked':'تم التدوير','Field export':'صادر حقلي','Rejected':'مرفوض','Exception':'استثناء'};
 /* الشحن grade bands — on the LOT (bag averages): A rots<0.5 & skin<3 · B rots≤1 & skin≤10 · C above */
 function ptGrade(rots,skin){rots=+rots||0;skin=+skin||0;return (rots<0.5&&skin<3)?'A':(rots<=1&&skin<=10)?'B':'C';}
-function ptBagKg(name){var b=PT_BAG_TYPES.find(function(x){return x.name===name;});return b?b.kg:null;}
+/* standard weights of every bag type, also the ones turned off or renamed, so saved bags keep their weight check */
+var PT_BAG_KG={};
+function ptBagKg(name){var b=PT_BAG_TYPES.find(function(x){return x.name===name;});return b?b.kg:(PT_BAG_KG[name]||null);}
 /* Section helpers work on a {defect_key: value} map (one bag, or a lot average) */
 function ptSectionTotal(defs,sectionName,sections){var sec=(sections||PT_DEFECT_SECTIONS).find(function(s){return s.section===sectionName;});if(!sec)return 0;return sec.items.reduce(function(t,d){return t+(parseFloat((defs||{})[d.key])||0);},0);}
 function ptApplyBootstrap(cfg){
@@ -99,9 +121,10 @@ function ptApplyBootstrap(cfg){
     /* Bag types (+ nominal kg), size grades and outcomes come from products.specifics (potatoes):
        the database wins; the constants above are only a fallback if it is empty. */
     var sp=((cfg.products||[]).find(function(p){return p.id==='potatoes';})||{}).specifics||{};
-    if(Array.isArray(sp.package_type)&&sp.package_type.length){var kg=sp.bag_kg||{};PT_BAG_TYPES=sp.package_type.map(function(n){return {name:n,kg:Object.prototype.hasOwnProperty.call(kg,n)?kg[n]:null};});}
+    if(Array.isArray(sp.package_type)&&sp.package_type.length){var kg=sp.bag_kg||{};PT_BAG_KG=kg;PT_BAG_TYPES=sp.package_type.map(function(n){return {name:n,kg:Object.prototype.hasOwnProperty.call(kg,n)?kg[n]:null};});}
     if(Array.isArray(sp.size_grade)&&sp.size_grade.length) PT_SIZE_GRADES=sp.size_grade.slice();
     if(Array.isArray(sp.outcome)&&sp.outcome.length) PT_OUTCOMES=sp.outcome.slice();
+    if(sp.outcome_ar) PT_OUTCOME_AR=Object.assign({},PT_OUTCOME_AR,sp.outcome_ar);
     var ds=cfg.defectSections||{};
     if(!Array.isArray(ds)&&!(ds.potatoes&&ds.potatoes.length)){ds=Object.assign({},ds,{potatoes:PT_DEFECT_SECTIONS});cfg.defectSections=ds;}
     var vf=Object.assign({},cfg.varietiesFull||{});
@@ -1669,10 +1692,10 @@ function PivotsInspectionForm(props){
   function ptSelect(value,opts,onChange,style,label,fmt,fromList){
     var o=(opts||[]).slice();var stale=value&&o.indexOf(value)<0;var src=fromList?'the list':'the header';
     /* a value no longer in the header (farm/pivot/trace/variety) is shown in red and blocks Save;
-       fromList (bag type / size grade from the DB lists) is shown in red only — old bags keep their value */
-    return ce('select',{style:Object.assign({},PT_CELL,style||{},stale?{borderColor:'var(--red)',background:'var(--red-bg)',color:'var(--red)'}:{}),value:value||'','aria-label':label||undefined,'aria-invalid':stale?'true':undefined,title:stale?(value+' is no longer in '+src+' \u2014 pick again or add it back'):undefined,onChange:function(e){onChange(e.target.value);}},
+       fromList (bag type / size grade, managed in Admin → Specifics): a name turned off or renamed later stays on the saved bag, shown normally */
+    return ce('select',{style:Object.assign({},PT_CELL,style||{},stale&&!fromList?{borderColor:'var(--red)',background:'var(--red-bg)',color:'var(--red)'}:{}),value:value||'','aria-label':label||undefined,'aria-invalid':stale&&!fromList?'true':undefined,title:stale&&fromList?(value+' is no longer offered for new bags'):stale?(value+' is no longer in '+src+' \u2014 pick again or add it back'):undefined,onChange:function(e){onChange(e.target.value);}},
       ce('option',{value:''},'—'),
-      stale&&ce('option',{key:'__stale',value:value},(fmt?fmt(value):value)+' (not in '+(fromList?'list':'header')+')'),
+      stale&&ce('option',{key:'__stale',value:value},(fmt?fmt(value):value)+(fromList?'':' (not in header)')),
       o.map(function(x){return ce('option',{key:x,value:x},fmt?fmt(x):x);}));
   }
   
@@ -3010,7 +3033,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
         rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,seasonId:config.activeSeasonId,cropId:'potatoes',inspectionId:batch?batch.id:sGrpSession[0],lot:lot,container:ptShipRef(),client:client,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
         ce('div',{style:{marginTop:12}},
           ce('div',{style:{fontSize:11,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:6}},'Outcome — ماذا حدث للوط'),
-          ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},PT_OUTCOMES.map(function(o){var on=outcome===o;
+          ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},PT_OUTCOMES.concat(outcome&&PT_OUTCOMES.indexOf(outcome)<0?[outcome]:[]).map(function(o){var on=outcome===o;
             return ce('button',{key:o,type:'button','aria-pressed':on,onClick:function(){markDirty();setOutcome(on?'':o);},style:{padding:'6px 12px',borderRadius:20,fontSize:12,fontWeight:on?600:500,cursor:'pointer',border:'1.5px solid '+(on?'var(--accent)':'var(--border2)'),background:on?'var(--accent)':'var(--card)',color:on?'#fff':'var(--text2)'}},o,ce('span',{style:{fontSize:10,opacity:.75,marginLeft:5}},PT_OUTCOME_AR[o]));})),
           outcome==='Exception'&&ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:6}},'Exceptions go through Escalate on the listing — the approver is recorded there (Special Accept).'))
       ),
@@ -3656,8 +3679,104 @@ function PtReviewExtras(p){
   var b={id:i.id,date:i.date,status:i.status};
   return ce('div',{className:'pt-rvx',style:{margin:'0 0 10px'}},ce('style',null,'.pt-rvx>div{background:var(--card)}.pt-rvx>.pt-photos{border:1px solid var(--border);border-radius:8px;padding:10px 12px}'),ce(PtRecycleSide,{batch:b,sections:S}),ids.length>1&&all.length>0&&ce(PtRepeat,{batch:b,ctx:{sections:S,batches:all,canCreate:false}}),ce(PtRemovals,{id:i.id}),ce(PtPhotos,{batch:b}));
 }
+/* ── Admin → System config → Specifics: the potato lists (2026-12-17) ──
+   products.specifics of potatoes: package_type / size_grade / outcome hold only what the form offers;
+   all_<list> keeps the full order with the names turned off; bag_kg and outcome_ar keep old names too. */
+var PT_LISTS=[['bag','package_type','Bag type'],['out','outcome','Outcome'],['size','size_grade','Size']];
+var ptLN=function(v){return String(v||'').trim().toLowerCase();},ptLSeq=0;
+function ptListRows(sp){var o={};
+  PT_LISTS.forEach(function(l){var on=Array.isArray(sp[l[1]])&&sp[l[1]].length?sp[l[1]]:l[0]==='bag'?PT_BAG_TYPES.map(function(b){return b.name;}):l[0]==='size'?PT_SIZE_GRADES:PT_OUTCOMES;
+    var all=Array.isArray(sp['all_'+l[1]])?sp['all_'+l[1]].slice():[];on.forEach(function(n){if(all.indexOf(n)<0)all.push(n);});
+    o[l[0]]=all.map(function(n){var k=l[0]==='bag'?(sp.bag_kg?sp.bag_kg[n]:ptBagKg(n)):null;
+      return {id:++ptLSeq,name:n,was:n,on:on.indexOf(n)>=0,kg:l[0]==='bag'?(k==null?'':String(k)):undefined,ar:l[0]==='out'?((sp.outcome_ar||{})[n]||PT_OUTCOME_AR[n]||''):undefined,fixed:l[0]==='out'&&n==='Exception'};});});
+  return o;}
+function ptListSpecifics(sp,cur){var o=Object.assign({},sp);
+  PT_LISTS.forEach(function(l){var R=cur[l[0]];o['all_'+l[1]]=R.map(function(r){return r.name.trim();});o[l[1]]=R.filter(function(r){return r.on;}).map(function(r){return r.name.trim();});});
+  o.bag_kg=Object.assign({},sp.bag_kg);cur.bag.forEach(function(r){o.bag_kg[r.name.trim()]=String(r.kg).trim()===''?null:parseFloat(r.kg);});
+  o.outcome_ar=Object.assign({},PT_OUTCOME_AR,sp.outcome_ar);cur.out.forEach(function(r){o.outcome_ar[r.name.trim()]=(r.ar||'').trim();});
+  return o;}
+function ptListKey(L){return JSON.stringify(L.map(function(r){return [r.name.trim(),r.kg,r.ar,r.on];}));}
+function ptListErr(L,r,kg){if(!ptLN(r.name))return 'Name is empty';if(L.some(function(x){return x.id!==r.id&&ptLN(x.name)===ptLN(r.name);}))return 'Already in the list';
+  if(kg&&String(r.kg).trim()!==''&&!/^\d+(\.\d+)?$/.test(String(r.kg).trim())||kg&&String(r.kg).trim()!==''&&!(parseFloat(r.kg)>0))return 'Weight must be a number above 0';return '';}
+/* how many saved bags / inspections carry a name (asked only when it was renamed or turned off) */
+function PtListUse(p){var s=React.useState(null);var n=s[0],setN=s[1];
+  React.useEffect(function(){var alive=true;setN(null);
+    var q=p.list==='out'?supabase.from('inspections').select('id',{count:'exact',head:true}).eq('product_id','potatoes').eq('outcome',p.name)
+      :supabase.from('sample_rows').select('id',{count:'exact',head:true}).like('inspection_id','PT-%').eq('extra_fields->>'+(p.list==='bag'?'package_type':'size_grade'),p.name);
+    q.then(function(r){if(alive&&!r.error)setN(r.count);},function(){});return function(){alive=false;};},[p.list,p.name]);
+  if(!n)return null;var u=p.list==='out'?'inspection':'bag';
+  return ' · '+n+' saved '+u+(n===1?' keeps it':'s keep it');}
+function PtListCard(p){
+  var sd=React.useState('');var draft=sd[0],setDraft=sd[1];var sk=React.useState('');var dkg=sk[0],setDkg=sk[1];var sa=React.useState('');var dar=sa[0],setDar=sa[1];
+  var L=p.rows,set=p.set,off=L.filter(function(r){return !r.on;}).length;
+  var up=function(i,o){set(L.map(function(x,j){return j===i?Object.assign({},x,o):x;}));};
+  var mv=function(i,d){var A=L.slice(),t=A[i];A[i]=A[i+d];A[i+d]=t;set(A);};
+  var dup=ptLN(draft)&&L.some(function(x){return ptLN(x.name)===ptLN(draft);});
+  var add=function(){if(!ptLN(draft)||dup)return;set(L.concat([{id:++ptLSeq,name:draft.trim(),was:'',on:true,isNew:true,kg:p.kg?dkg:undefined,ar:p.ar?dar:undefined}]));setDraft('');setDkg('');setDar('');};
+  var ent=function(e){if(e.key==='Enter'){e.preventDefault();add();}};
+  return ce('section',{className:'pl-card'},
+    ce('div',{className:'pl-h'},ce('b',null,p.title),ce('span',{className:'pl-ar'},p.titleAr),ce('span',{className:'pl-n'},(L.length-off)+' shown in the form'+(off?' · '+off+' off':''))),
+    ce('p',{className:'pl-d'},p.desc),
+    ce('div',{className:'pl-rows'+(p.cols?' cols':'')},L.map(function(r,i){var e=ptListErr(L,r,p.kg),ren=!r.isNew&&r.name.trim()!==r.was;
+      return ce('div',{key:r.id,className:'pl-row'+(r.on?'':' off')+(e?' err':'')},
+        ce('span',{className:'pl-mv'},ce('button',{type:'button','aria-label':'Move '+r.name+' up',disabled:!i||p.busy,onClick:function(){mv(i,-1);}},'▲'),ce('button',{type:'button','aria-label':'Move '+r.name+' down',disabled:i===L.length-1||p.busy,onClick:function(){mv(i,1);}},'▼')),
+        ce('input',{className:'form-input pl-name','aria-label':p.title+' name',value:r.name,maxLength:40,disabled:p.busy,readOnly:!!r.fixed,title:r.fixed?'The form uses this name, so it cannot be renamed':undefined,style:r.fixed?{background:'var(--bg2)'}:undefined,onChange:function(ev){up(i,{name:ev.target.value});}}),
+        p.ar&&ce('input',{className:'form-input pl-name',dir:'rtl','aria-label':'Arabic name of '+r.name,value:r.ar||'',maxLength:40,disabled:p.busy,placeholder:'بالعربي',onChange:function(ev){up(i,{ar:ev.target.value});}}),
+        p.kg&&ce('span',{className:'pl-kg'},ce('input',{className:'form-input','aria-label':'Standard weight of '+r.name,inputMode:'decimal',value:r.kg,disabled:p.busy,placeholder:'none',onChange:function(ev){up(i,{kg:ev.target.value});}}),' kg'),
+        ce('span',{className:'pl-st'},r.isNew?ce('button',{type:'button',className:'pl-x',disabled:p.busy,'aria-label':'Remove '+r.name,onClick:function(){set(L.filter(function(x){return x.id!==r.id;}));}},'✕')
+          :ce('button',{type:'button',role:'switch','aria-checked':r.on,'aria-label':'Offer '+r.name+' in the form',disabled:p.busy,className:'pl-sw'+(r.on?' on':''),onClick:function(){up(i,{on:!r.on});}},ce('i',null))),
+        (e||ren||!r.on||r.isNew)&&ce('span',{className:'pl-note'+(e?' bad':'')},e||(r.isNew?'New':ce(React.Fragment,null,!r.on?'Off: not offered for new ones':'Was “'+r.was+'”',ce(PtListUse,{list:p.list,name:r.was})))));})),
+    ce('div',{className:'pl-add'},
+      ce('input',{className:'form-input','aria-label':'New '+p.title,value:draft,maxLength:40,placeholder:p.ph,onChange:function(ev){setDraft(ev.target.value);},onKeyDown:ent}),
+      p.ar&&ce('input',{className:'form-input',dir:'rtl','aria-label':'New Arabic name',value:dar,maxLength:40,placeholder:'بالعربي',onChange:function(ev){setDar(ev.target.value);},onKeyDown:ent}),
+      p.kg&&ce('span',{className:'pl-kg'},ce('input',{className:'form-input','aria-label':'New standard weight kg',inputMode:'decimal',value:dkg,placeholder:'none',onChange:function(ev){setDkg(ev.target.value);},onKeyDown:ent}),' kg'),
+      ce('button',{type:'button',className:'btn btn-primary btn-sm',disabled:!ptLN(draft)||!!dup||p.busy,onClick:add},'+ Add')),
+    dup&&ce('div',{className:'pl-note bad'},'Already in the list'));
+}
+function PtSpecificsAdmin(props){
+  var sb=React.useState(null);var base=sb[0],setBase=sb[1]; /* specifics as last read */
+  var ss=React.useState(null);var saved=ss[0],setSaved=ss[1];var sc=React.useState(null);var cur=sc[0],setCur=sc[1];
+  var sm=React.useState(null);var msg=sm[0],setMsg=sm[1];var sy=React.useState(false);var busy=sy[0],setBusy=sy[1];
+  var read=function(){return supabase.from('products').select('specifics').eq('id','potatoes').single().then(function(r){if(r.error)throw new Error(r.error.message);return r.data.specifics||{};});};
+  var show=function(sp){var R=ptListRows(sp);setBase(sp);setSaved(R);setCur(R);};
+  var load=function(){setMsg(null);setCur(null);read().then(show).catch(function(){setMsg(['bad','The lists did not load. Check the connection.']);});};
+  React.useEffect(load,[]);
+  var ch=cur?PT_LISTS.filter(function(l){return ptListKey(cur[l[0]])!==ptListKey(saved[l[0]]);}):[];
+  var dirty=ch.length>0;
+  React.useEffect(function(){if(!dirty)return;var f=function(e){e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return function(){window.removeEventListener('beforeunload',f);};},[dirty]);
+  if(!cur)return ce('div',{style:{padding:'20px 4px',fontSize:13,color:msg?'var(--red)':'var(--text3)'}},msg?ce(React.Fragment,null,msg[1]+' ',ce('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:load},'Try again')):'Loading…');
+  var err=PT_LISTS.some(function(l){return cur[l[0]].some(function(r){return ptListErr(cur[l[0]],r,l[0]==='bag');});});
+  var none=PT_LISTS.some(function(l){return !cur[l[0]].some(function(r){return r.on;});});
+  var put=function(k){return function(v){setMsg(null);setCur(function(c){var o=Object.assign({},c);o[k]=v;return o;});};};
+  var save=function(){if(busy||err||none)return;setBusy(true);setMsg(null);
+    read().then(function(now){
+      if(JSON.stringify(now)!==JSON.stringify(base)){var e=new Error('changed');e.changed=true;throw e;}
+      return supabase.from('products').update({specifics:ptListSpecifics(now,cur)}).eq('id','potatoes').select('specifics');
+    }).then(function(r){
+      if(r.error)throw new Error(r.error.message);
+      if(!r.data||r.data.length!==1)throw new Error('Your account cannot change these lists.');
+      var sp=r.data[0].specifics;show(sp);ptApplyBootstrap({products:[{id:'potatoes',specifics:sp}]});if(props.onSaved)props.onSaved(sp);
+      setMsg(['ok','Saved. Inspectors see it after they refresh the page.']);
+    }).catch(function(e){setMsg(e.changed?['stale','Someone else changed these lists. Load them again, then redo your change.']:['bad','Not saved. '+(e.message||'Check the connection and try again.')]);}).then(function(){setBusy(false);});};
+  var card=function(k,o){return ce(PtListCard,Object.assign({list:k,rows:cur[k],set:put(k),busy:busy},o));};
+  return ce('div',null,
+    props.warn&&ce('div',{className:'pl-warn'},'These lists are shared with production: saving here changes the live form too.'),
+    ce('div',{className:'pl-grid',style:{paddingBottom:dirty||msg?70:0}},
+      card('bag',{title:'Bag type',titleAr:'نوع الشكارة',kg:true,ph:'e.g. 20 kg bag',desc:'The weight is used to warn when a bag is more than 15% off. Leave it empty for no warning.'}),
+      card('out',{title:'Outcome',titleAr:'النتيجة',ar:true,ph:'e.g. Cold storage',desc:'What happened to the lot after inspection.'}),
+      card('size',{title:'Size',titleAr:'الحجم',cols:true,ph:'e.g. 30/50',desc:'The size of each bag, in the order shown here.'})),
+    (dirty||msg)&&ptPortal(ce('div',{className:'pl-bar',role:msg&&msg[0]!=='ok'?'alert':'status'},
+      ce('span',{style:msg&&msg[0]!=='ok'?{color:'var(--red)'}:undefined},msg?(msg[0]==='ok'?'✓ ':'')+msg[1]:err?'Fix the red rows before saving':none?'Keep at least one choice on in each list':'Unsaved changes: '+ch.map(function(l){return l[2];}).join(', ')),
+      dirty&&ce('span',{style:{display:'flex',gap:8,flexShrink:0}},
+        msg&&msg[0]==='stale'?ce('button',{type:'button',className:'btn btn-primary btn-sm',onClick:load},'Load again')
+        :ce(React.Fragment,null,ce('button',{type:'button',className:'btn btn-secondary btn-sm',disabled:busy,onClick:function(){setMsg(null);setCur(saved);}},'Undo'),
+          ce('button',{type:'button',className:'btn btn-primary btn-sm',disabled:busy||err||none,onClick:save},busy?'Saving…':'Save changes'))))));
+}
+function ptPortal(x){return window.ReactDOM&&ReactDOM.createPortal?ReactDOM.createPortal(x,document.body):x;}
+
 window.Pivots={
   ReviewExtras:PtReviewExtras,
+  SpecificsAdmin:PtSpecificsAdmin,
   logIds:ptLogIds,phLabel:function(k,v){return ptPhName(k==='pack'?PT_PACK_LOC:PT_HARVEST,v);},
   version:'pivots.js 1',
   bootstrapConfig:ptApplyBootstrap,

@@ -8825,6 +8825,7 @@ function AdminCenter(props){
   var sRegionManagers=useState({}); var regionManagers=sRegionManagers[0]; var setRegionManagers=sRegionManagers[1];
 
   /* config editing state */
+  var sSpProd=useState('grapes'); var spProd=sSpProd[0]; var setSpProd=sSpProd[1];
   var sCfgTab=useState('packhouses'); var cfgTab=sCfgTab[0]; var setCfgTab=sCfgTab[1];
   var sNewVal=useState(''); var newVal=sNewVal[0]; var setNewVal=sNewVal[1];
   var sSubClientClient=useState(''); var subClientClient=sSubClientClient[0]; var setSubClientClient=sSubClientClient[1];
@@ -10179,11 +10180,15 @@ function AdminCenter(props){
         )
       ),
       cfgTab==='specifics'&&ce('div',{className:'card'},
-        ce('div',{style:{marginBottom:16}},
-          ce('h3',{style:{fontSize:14,fontWeight:600,marginBottom:4}},'Product Specifics'),
-          ce('p',{style:{fontSize:12,color:'var(--text3)'}},'Configure dropdown options for grapes inspection fields.')
+        ce('div',{className:'pl-top',style:{marginBottom:16}},
+          ce('div',null,
+            ce('h3',{style:{fontSize:14,fontWeight:600,marginBottom:4}},'Product Specifics'),
+            ce('p',{style:{fontSize:12,color:'var(--text3)'}},'The choices inspectors see in the dropdowns of the inspection form.')
+          ),
+          window.Pivots&&window.Pivots.SpecificsAdmin&&ce('div',{className:'pl-seg',role:'group','aria-label':'Product'},
+            [['grapes','Grapes'],['potatoes','Potatoes']].map(function(o){return ce('button',{key:o[0],type:'button','aria-pressed':spProd===o[0],className:spProd===o[0]?'on':'',onClick:function(){setSpProd(o[0]);}},o[1]);}))
         ),
-        (function(){
+        spProd==='potatoes'?ce(window.Pivots.SpecificsAdmin,{warn:typeof VISION_IS_DEV!=='undefined'&&VISION_IS_DEV,onSaved:function(sp){setConfig(function(prev){return Object.assign({},prev,{products:(prev.products||[]).map(function(p){return p.id==='potatoes'?Object.assign({},p,{specifics:sp}):p;})});});}}):(function(){
           var gProd=(config.products||[]).find(function(p){return p.id==='grapes';});
           var specs=gProd?gProd.specifics||{}:{};
           var categories=[
