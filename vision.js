@@ -855,6 +855,9 @@ function InspectionForm(props){
     cartonType:cartonType,grpSessionId:grpSessionId||null};
   var sDeletedPallets=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedPalletIds)||[]); var deletedPalletIds=sDeletedPallets[0]; var setDeletedPalletIds=sDeletedPallets[1];
   snapRef.current.deletedPalletIds=deletedPalletIds;
+  /* saved samples removed on an edit (grapes save deletes them; the atomic RPCs drop missing samples themselves) */
+  var sDeletedRows=useState((isEdit&&props.recoveryDraft&&props.recoveryDraft.deletedRowIds)||[]); var deletedRowIds=sDeletedRows[0]; var setDeletedRowIds=sDeletedRows[1];
+  snapRef.current.deletedRowIds=deletedRowIds;
   /* LOST-REPLY GUARD: a draft remembers when its form was opened (= inspections.draft_started_at). A restored one may already
      have reached the server, so its next Save looks for that inspection first. The completion timer still starts now. */
   var formTimerRef=React.useRef(new Date());
@@ -1210,6 +1213,7 @@ function InspectionForm(props){
       /* Explicit, user-confirmed pallet deletions (citrus/pomegranate atomic edit).
          The edit RPC deletes ONLY these ids — never by absence from the payload. */
       deletedPalletIds:deletedPalletIds||[],
+      deletedRowIds:deletedRowIds||[],
       /* Audit timing — for draft_started_at + completion_minutes (only used on new inserts) */
       formOpenedAt:formOpenedAtRef.current,timerStart:formTimerRef.current,
       /* DB-ready structure: pallets with their sample rows */
@@ -1372,6 +1376,7 @@ function InspectionForm(props){
               try{ supabase.rpc('refresh_inspection_stored_aggregates',{p_id:realId}).then(function(){},function(){}); }catch(e){}});
         }
         if(cropId==='citrus'||cropId==='pomegranate') setDeletedPalletIds([]);
+        setDeletedRowIds([]);
         setTimeout(function(){setIsSaving(false);setSaveStatus('idle');onClose();},1800);
       } else {
         setIsSaving(false);
@@ -1664,7 +1669,7 @@ function InspectionForm(props){
   function updateRowField(pIdx,rId,field,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;return Object.assign({},p,{rows:p.rows.map(function(r){if(r.id!==rId)return r;var o=Object.assign({},r);o[field]=val;return o;})});});});}
   function updateRowDefect(pIdx,rId,key,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;return Object.assign({},p,{rows:p.rows.map(function(r){if(r.id!==rId)return r;return Object.assign({},r,{defects:Object.assign({},r.defects,function(){var o={};o[key]=val;return o;}())});})});});});}
   function updateRowExtra(pIdx,rId,key,val){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;return Object.assign({},p,{rows:p.rows.map(function(r){if(r.id!==rId)return r;return Object.assign({},r,{extraFields:Object.assign({},r.extraFields||{},function(){var o={};o[key]=val;return o;}())});})});});});}
-  function removeRow(pIdx,rId){setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;var nr=p.rows.filter(function(r){return r.id!==rId;});return Object.assign({},p,{rows:nr.length?nr:[newRow(p.palletNo)]});});});}
+  function removeRow(pIdx,rId){if(isEdit&&typeof rId==='string'&&rId.indexOf('new-')!==0){setDeletedRowIds(function(l){return l.indexOf(rId)<0?l.concat([rId]):l;});setIsDirty(true);}setPallets(function(prev){return prev.map(function(p,i){if(i!==pIdx)return p;var nr=p.rows.filter(function(r){return r.id!==rId;});return Object.assign({},p,{rows:nr.length?nr:[newRow(p.palletNo)]});});});}
   /* ── Grapes pallet helpers ── */
   function updatePalletLabel(pIdx,val){setIsDirty(true);/* normalise a typed prefix in any case ('ts-8101' -> 'TS-8101') so the duplicate check and the saved number agree */var _pf=(packhouse&&packhouse.palletPrefix)||'';if(_pf&&typeof val==='string'&&val.toUpperCase().indexOf(_pf.toUpperCase())===0&&val.indexOf(_pf)!==0)val=_pf+val.slice(_pf.length);setPallets(function(prev){return prev.map(function(p,i){return i!==pIdx?p:Object.assign({},p,{palletLabel:val});});});}
   /* Keep pallet trace chips in step with the header list: renaming a header code renames it on every
@@ -3390,7 +3395,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
                         );
                       })(),
                       /* Delete */
-                      pRows.length>1?ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:14,padding:'0 2px'},onClick:function(i,id){return function(){setPallets(function(prev){return prev.map(function(p,pi){if(pi!==i)return p;return Object.assign({},p,{rows:p.rows.filter(function(r){return r.id!==id;})});});});};}(pIdx,row.id)},'×'):ce('div')
+                      pRows.length>1?ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:14,padding:'0 2px'},onClick:function(i,id){return function(){removeRow(i,id);};}(pIdx,row.id)},'×'):ce('div')
                     ),
                     /* ── Sample Specifics sub-row — teal accent between row and defects ── */
                     ce('div',{style:{display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:6,padding:'8px 14px',background:'#edf5e9',borderBottom:'1px solid #c2dbb9',borderLeft:'3px solid var(--accent)',width:'100%',boxSizing:'border-box'}},
@@ -18662,6 +18667,7 @@ function App(){
         /* STRICT: capture first child-write error so the save reports failure
            instead of a false 'Saved'. */
         var childWriteError=null;
+        var reusedRowIds={}; /* DB rows a new sample took over in this save — never delete these */
         var existingRowUpdatePromises=[];
         var existingDefectsPromise=Promise.resolve();
         if(existingRows.length>0){
@@ -18863,6 +18869,7 @@ function App(){
               var _dbIdInSlot=existingByKey[_slotKey];
               if(_dbIdInSlot&&!clientExistingIds[_dbIdInSlot]){
                 reconcileUpdates.push({id:_dbIdInSlot,payload:_payload,defects:item.row.defects||{}});
+                reusedRowIds[_dbIdInSlot]=true;
                 return;
               }
               if(_dbIdInSlot){
@@ -18950,6 +18957,17 @@ function App(){
             r.data.forEach(function(x){if(x.pallet_number in _want)(x.sample_rows||[]).forEach(function(s){if(s.sample_number>_want[x.pallet_number])rows.push(s.id);});});
             var err=function(d){if(d.error&&!childWriteError)childWriteError=d.error.message;};
             return Promise.all([gone.length?supabase.from('pallets').delete().in('id',gone).then(err):null,rows.length?supabase.from('sample_rows').delete().in('id',rows).then(err):null]);
+          });
+        }).then(function(){
+          /* grapes edit: delete the saved samples the user removed (they used to stay in the DB, come back on reopen and
+             count in the averages). Last, so a failed save never loses data; re-read because a blocked delete gives no error. */
+          var _rm=(newBatch.deletedRowIds||[]).filter(function(x){return !reusedRowIds[x];});
+          if(!_rm.length||childWriteError) return;
+          return supabase.from('sample_rows').delete().eq('inspection_id',realId).in('id',_rm).then(function(d){
+            if(d.error){childWriteError='A removed sample is still saved: '+d.error.message;return;}
+            return supabase.from('sample_rows').select('id').in('id',_rm).then(function(c){
+              if(c.error||(c.data||[]).length) childWriteError='A removed sample is still saved.';
+            });
           });
         }).then(function(){
           if(onDone){
