@@ -4679,7 +4679,7 @@ function conflictSnap(id){
 function sameVersion(a,b){var x=Date.parse(a||''),y=Date.parse(b||'');return !!x&&x===y;}
 var CONFLICT_SKIP={id:1,created_at:1,updated_at:1,created_by:1,last_edited_by:1,last_edited_at:1,decision_by:1,decision_at:1,draft_started_at:1,submitted_at:1,completion_minutes:1,avg_brix:1,avg_carton_weight:1,avg_total_defect:1,has_critical:1,pallets:1,season_id:1,product_id:1,trace_code:1,client_id:1};
 var CONFLICT_LBL={variety_id:['Variety','varietiesIdToName'],variety2_id:['Variety 2','varietiesIdToName'],class_id:['Class','classesIdToName'],sub_client_id:['Client','subClientsIdToName'],country_id:['Country','countriesIdToName'],farm_id:['Farm','farmsIdToName'],farm2_id:['Farm 2','farmsIdToName'],farm3_id:['Farm 3','farmsIdToName'],farm4_id:['Farm 4','farmsIdToName'],carton_type_id:['Carton type','cartonTypesIdToName'],
-  lot_number:['LOT No'],container_number:['Container No'],truck_no:['Truck No'],ph_code:['PH code'],ggn:['GGN'],packhouse_id:['Packhouse'],sticker_image_url:['Sticker photo'],transport_mode:['Shipment type'],net_weight:['Net weight'],trace_codes:['Trace codes'],reinspection_of:['Repeat of']};
+  lot_number:['LOT No'],container_number:['Container No'],truck_no:['Truck No'],ph_code:['PH code'],ggn:['GGN'],packhouse_id:['Packhouse'],sticker_image_url:['Sticker photo'],transport_mode:['Shipment type'],net_weight:['Net weight'],trace_codes:['Trace codes'],reinspection_of:['Repeat of'],data_loggers:['Data loggers']};
 /* what differs between two snapshots, in words */
 function conflictDiff(a,b,config,isBag){
   var out=[],emp=function(x){return x==null||x===''||(Array.isArray(x)&&!x.length);},S=function(x){return emp(x)?'':JSON.stringify(x);};
