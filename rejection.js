@@ -673,7 +673,7 @@ function FullInspection(props){
   function bagDefects(){var s=cur[0],e=(s&&s.ef.defect_kg)||{},L=s?defKeys.filter(function(kk){return (s.vals[kk]||0)>0;}):[];
     if(!L.length)return h('div',{className:'vr-sub'},'No defects recorded in this bag.');
     var r={textAlign:'right'};
-    return h('div',{style:{overflowX:'auto'}},h('table',{style:{width:'100%',borderCollapse:'collapse'}},
+    return h('div',{style:{overflowX:'auto'}},h('table',{ref:function(el){if(el)el.style.setProperty('min-width','0','important');},style:{width:'100%',borderCollapse:'collapse'}},
       h('thead',null,h('tr',null,h('th',{style:th},'Defect'),h('th',{style:Object.assign({},th,r)},'kg'),h('th',{style:Object.assign({},th,r)},'% of sample'))),
       h('tbody',null,L.map(function(kk){var m=defMeta[kk],crit=m.severity==='Critical',c=crit?{color:'var(--red)',fontWeight:600,background:'var(--red-bg)'}:{};
         return h('tr',{key:kk},h('td',{style:td},m.name_en,m.name_ar?h('span',{className:'vr-sub',style:{marginLeft:6}},m.name_ar):null,crit?h('span',{className:'vr-badge vr-b-sr',style:{fontSize:9,padding:'0 5px',marginLeft:5}},'critical'):null),
