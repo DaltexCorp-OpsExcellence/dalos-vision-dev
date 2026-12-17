@@ -1363,8 +1363,9 @@ function InspectionForm(props){
       /* Edit mode: keep isSaving=true during 1.8s so user can't double-save */
       if(isEdit){
         /* citrus/pom: the atomic edit RPC already deleted these (deleted_pallet_ids) inside its transaction —
-           don't run a second, non-atomic delete. Grapes (legacy) and mango still rely on this path. */
-        if(cropId!=='citrus'&&cropId!=='pomegranate'&&deletedPalletIds&&deletedPalletIds.length>0){
+           don't run a second, non-atomic delete. Same for grapes; mango still relies on this path. */
+        var _delInSave=cropId==='citrus'||cropId==='pomegranate'||(cropId==='grapes'&&GRAPES_ONE_STEP);
+        if(!_delInSave&&deletedPalletIds&&deletedPalletIds.length>0){
           var toDelete=deletedPalletIds.slice();
           setDeletedPalletIds([]);
           supabase.from('sample_rows').delete().in('pallet_id',toDelete)
@@ -1375,7 +1376,7 @@ function InspectionForm(props){
                  ran before this delete and kept the removed pallet's samples/critical — GR-DUMMY-0102) */
               try{ supabase.rpc('refresh_inspection_stored_aggregates',{p_id:realId}).then(function(){},function(){}); }catch(e){}});
         }
-        if(cropId==='citrus'||cropId==='pomegranate') setDeletedPalletIds([]);
+        if(_delInSave) setDeletedPalletIds([]);
         setDeletedRowIds([]);
         setTimeout(function(){setIsSaving(false);setSaveStatus('idle');onClose();},1800);
       } else {
@@ -4648,6 +4649,8 @@ var SENT_SAVES={};
 function isNetErr(m){return /failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m||'');}
 /* grapes saves in several steps: our own edit stamp (last_edited_at) while one is unfinished, so saving again is not taken for another device */
 var OWN_EDITS={};
+/* grapes: the whole inspection in one server call, like the other crops. false = the old step-by-step save (kept for one release) */
+var GRAPES_ONE_STEP=true;
 /* Did an earlier try of this NEW save reach the server? Resolves {none} | {row} | {stop:message} | {conflict:id} */
 function findEarlierSave(nb){
   var key=nb.formOpenedAt.toISOString(),NO='No connection. Your data is still here. Check your connection and tap Save again.';
@@ -4672,6 +4675,14 @@ function alignPallets(payload,found){
   if(!found) return payload;
   (payload.pallets||[]).forEach(function(p,i){if(!p.pallet_id&&found.pallets[i]){p.pallet_id=found.pallets[i].id;p.pallet_number=found.pallets[i].pallet_number;}});
   payload.deleted_pallet_ids=(payload.deleted_pallet_ids||[]).concat(found.pallets.slice((payload.pallets||[]).length).map(function(p){return p.id;}));
+  return payload;
+}
+/* grapes: pallet numbers are typed, so after a lost reply the server matches them by number; pallets of the first try that are no longer in the form go */
+function dropExtraPallets(payload,found){
+  if(!found) return payload;
+  var ids={},nums={};
+  (payload.pallets||[]).forEach(function(p){if(p.pallet_id)ids[p.pallet_id]=1;nums[p.pallet_number]=1;});
+  payload.deleted_pallet_ids=(payload.deleted_pallet_ids||[]).concat(found.pallets.filter(function(p){return !ids[p.id]&&!nums[p.pallet_number];}).map(function(p){return p.id;}));
   return payload;
 }
 /* ── SAVE CONFLICT (all products) ─────────────────────────────────────────────
@@ -18147,6 +18158,20 @@ function App(){
     /* New pallets are blanked inside the builder per pallet identity (opts.systemNumbered). */
     return buildMangoSavePayload(newBatch, userId, seasonId, isEditFlag, editId, {systemNumbered:true});
   }
+  /* Grapes payload = the shared builder with typed pallet numbers; numbers are read the way the old grapes save read them. */
+  function buildGrapesSavePayload(newBatch, userId, seasonId, isEditFlag, editId){
+    var p=buildMangoSavePayload(newBatch, userId, seasonId, isEditFlag, editId),I=function(v){return parseInt(v)||null;},F=function(v){return parseFloat(v)||null;};
+    p.pallets.forEach(function(x){x.samples.forEach(function(s){s.size=I(s.size);s.sample_size=I(s.sample_size);s.carton_weight=F(s.carton_weight);s.brix=F(s.brix);s.brix_v2=F(s.brix_v2);});});
+    return p;
+  }
+  function grapesErrMsg(m,isEdit){
+    var x=/PALLET_NUMBER_REPEATED:(.*)/.exec(m);
+    if(x) return 'RETRY:Not saved: pallet number '+x[1]+' is used twice in this inspection. Change one of them and tap Save again.';
+    if(m.indexOf('PALLET_NUMBER_MISSING')>=0) return 'RETRY:Not saved: every pallet needs a number. Add it and tap Save again.';
+    x=/PALLET_MOVED:(.*):(.*)/.exec(m);
+    if(x) return 'RETRY:Not saved: pallet '+x[1]+' was moved to '+x[2]+' on another device. Close this form and open the inspection again.';
+    return mangoServerErrMsg(m,isEdit);
+  }
   /* Build an accurate save-failure message. A response-level error (res.error) means the
      SERVER answered with a rejection — this is NOT a connectivity problem, so we must not
      tell the inspector to check their wifi (they'd retry forever, as happens with a
@@ -18419,6 +18444,33 @@ function App(){
           console.error('[DalOS] Failed to build pomegranate edit payload, falling back to legacy edit path:',e&&e.message);
           /* fall through to legacy edit path */
         }
+      }
+      /* ── GRAPES (new + edit): one transactional call. If the payload cannot be built the form is kept; never falls back to the step-by-step save. */
+      if(GRAPES_ONE_STEP&&(newBatch.crop||'').toLowerCase()==='grapes'){
+        var gFail=function(e){
+          console.error('[DalOS] Grapes save threw:',e&&e.message);
+          if(onDone){onDone('RETRY:Save didn\u2019t go through \u2014 '+(isEditMode?'your changes are':'your data is')+' still here. Check your connection and tap Save again.');onDone=null;}
+          return {__handled:true};
+        };
+        try{
+          var gp=buildGrapesSavePayload(newBatch,userId,seasonId,isEditMode,newBatch.id);
+          if(isEditMode) gp=dropExtraPallets(gp,newBatch._found);
+          return supabase.rpc(isEditMode?'edit_grapes_inspection_full':'save_grapes_inspection_full',{payload:gp}).then(function(res){
+            if(res.error){
+              var msg=res.error.message||'';
+              console.error('[DalOS] Grapes save failed:',msg);
+              if(isEditMode&&msg.indexOf('CONFLICT')>=0){dalosNoteConflict(newBatch.id);if(onDone){onDone('CONFLICT',newBatch.id);onDone=null;}return {__handled:true};}
+              if(onDone){onDone(grapesErrMsg(msg,isEditMode));onDone=null;}
+              return {__handled:true};
+            }
+            var gid=(res.data&&res.data.id)||newBatch.id;
+            console.log('[DalOS] Grapes save OK:',gid,res.data);
+            if(isEditMode) dalosClearConflicts(gid);
+            if(onDone){onDone(null,gid);onDone=null;}
+            try{ setTimeout(function(){refreshBatchesById([gid]);},1200); }catch(e){}
+            return {__handled:true};
+          }).catch(gFail);
+        }catch(e){return gFail(e);}
       }
       if(isEditMode){
         var _ectx={realId:newBatch.id,userId:userId,seasonId:seasonId};
