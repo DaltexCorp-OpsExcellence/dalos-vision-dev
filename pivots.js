@@ -511,6 +511,8 @@ function PivotsInspectionForm(props){
   var sRmB=useState(_d.removedBags||[]); var removedBags=sRmB[0]; var setRemovedBags=sRmB[1];
   var sRmAsk=useState(null); var rmAsk=sRmAsk[0]; var setRmAsk=sRmAsk[1];
   var sRmLog=useState([]); var rmLog=sRmLog[0]; var setRmLog=sRmLog[1];
+  var sUMsg=useState(''); var undoMsg=sUMsg[0]; var setUndoMsg=sUMsg[1];
+  var saveSentRef=React.useRef(false), undoBusyRef=React.useRef(false); /* a save was sent and not confirmed: it may have gone through */
   /* potatoes: last removed bag, so the inspector can undo a mis-tap ({pIdx,idx,row}) */
   var sPtUndo=useState(null); var ptUndo=sPtUndo[0]; var setPtUndo=sPtUndo[1];
   var ptUndoTimerRef=React.useRef(null);
@@ -1125,6 +1127,7 @@ function PivotsInspectionForm(props){
     });
   }
   function _doSave(newBatch){
+    saveSentRef.current=true;setUndoMsg('');
     /* Watchdog — surface stuck saves so they don't fail silently. 15s should
        cover slow networks; production saves typically resolve in <2s. */
     if(saveWatchdogRef.current) clearTimeout(saveWatchdogRef.current);
@@ -1188,7 +1191,7 @@ function PivotsInspectionForm(props){
       }
       var ts=new Date();
       setSavedAtTime(String(ts.getHours()).padStart(2,'0')+':'+String(ts.getMinutes()).padStart(2,'0'));
-      setSaveStatus('saved');
+      setSaveStatus('saved');saveSentRef.current=false;
       if(isEdit&&batch&&batch.id){setRemovedBags([]);ptFetchRemovals(batch.id).then(setRmLog);} /* logged by the RPC — never re-send */
       try{var _rp=rejPendingRef.current;rejPendingRef.current=null;var _rid=realId||(batch&&batch.id);
         if(_rp&&_rid&&vrOn()) window.VisionReject.submitAfterSave(_rid,_rp).then(function(res){if(res&&!res.error)setRejVal(window.VisionReject.emptyValue());});}catch(e){console.warn('[Reject] submit hook',e);}
@@ -1443,14 +1446,33 @@ function PivotsInspectionForm(props){
     setRemovedBags(function(prev){return prev.concat([{sample_row_id:a.row.id,label:a.label,reason:reason,note:note,snapshot:a.snapshot,pIdx:a.pIdx,idx:a.idx,row:a.row}]);});
     setIsDirty(true);
     setPallets(function(prev){return prev.map(function(p,i){if(i!==a.pIdx)return p;var nr=p.rows.filter(function(r){return r.id!==a.row.id;});return Object.assign({},p,{rows:nr.length?nr:[newRow(p.palletNo)]});});});}
-  function ptUndoPending(k){var e=removedBags[k];if(!e)return;setIsDirty(true);
-    setRemovedBags(function(prev){return prev.filter(function(_,j){return j!==k;});});
+  /* Undo of a recycle / removal after a save that got no answer: ask the server first. If it is already logged, undoing it here
+     would leave a wrong history line. isLogged() -> Promise<{error}|{hit}>; a restored draft may come from such a save too. */
+  function ptUndoChecked(isLogged,undo,onSaved){
+    if(!saveSentRef.current&&!restoredDraft&&!props.recoveryDraft){undo();return;}
+    if(undoBusyRef.current)return;undoBusyRef.current=true;setUndoMsg('Checking if this was already saved\u2026');
+    Promise.race([isLogged(),new Promise(function(ok){setTimeout(function(){ok({error:1});},10000);})]).catch(function(){return {error:1};}).then(function(x){
+      undoBusyRef.current=false;
+      if(x.error){setUndoMsg('Not undone: no connection, so we can\u2019t tell if it was already saved. Try again when you are online.');return;}
+      if(x.hit){setUndoMsg(onSaved(x));return;}
+      setUndoMsg('');undo();});
+  }
+  function ptUndoPending(e){
+    if(!isEdit||!batch){ptUndoRemoval(e);return;}
+    ptUndoChecked(function(){return supabase.from('pt_bag_removals').select('sample_row_id,removed_at').eq('inspection_id',batch.id).eq('sample_row_id',e.sample_row_id).then(function(r){
+        if(r.error)return r;var lv=Date.parse(loadedVersionRef.current||'')||0;return {hit:(r.data||[]).some(function(g){return (Date.parse(g.removed_at)||0)>=lv;})};});},
+      function(){ptUndoRemoval(e);},
+      function(){setRemovedBags(function(p){return p.filter(function(x){return x!==e;});});ptFetchRemovals(batch.id).then(setRmLog);
+        return 'Bag '+e.label+' was already removed: your last save went through. To bring it back, add it as a new bag.';});
+  }
+  function ptUndoRemoval(e){setIsDirty(true);
+    setRemovedBags(function(prev){return prev.filter(function(x){return x!==e;});});
     setPallets(function(prev){return prev.map(function(p,i){if(i!==e.pIdx)return p;var rows=p.rows.filter(function(r){return !(typeof r.id==='number'&&p.rows.length===1&&!r.cartonWt&&!r.notes&&r.pass==null);});rows.splice(Math.min(e.idx,rows.length),0,e.row);return Object.assign({},p,{rows:rows});});});}
   function ptRemovalNotes(){
     if(!rmLog.length&&!removedBags.length) return null;
     return ce('div',{style:{display:'flex',flexDirection:'column',gap:4,padding:'8px 12px 0'}},
       rmLog.map(function(e,i){return ptRmLine(e,'l'+i);}),
-      removedBags.map(function(e,k){return ptRmLine(e,'p'+k,function(){ptUndoPending(k);});}));
+      removedBags.map(function(e,k){return ptRmLine(e,'p'+k,function(){ptUndoPending(e);});}));
   }
   function removeRow(pIdx,rId){
     {var _rp=pallets[pIdx];var _ri=_rp?_rp.rows.findIndex(function(r){return r.id===rId;}):-1;
@@ -1834,7 +1856,8 @@ function PivotsInspectionForm(props){
   }
   /* ── recycle one bag: the sample moves to row.rounds (pending) and the row starts empty ── */
   function rcTot(r){return ptSecSum(r.defects,defSections);}
-  function rcAll(row){var k=(row.extraFields||{}).bag_key;return (k&&rcLog?rcLog.filter(function(o){return o.key===k;}):[]).concat(row.rounds||[]);}
+  function rcAll(row){var k=(row.extraFields||{}).bag_key,g=k&&rcLog?rcLog.filter(function(o){return o.key===k;}):[];
+    return g.concat((row.rounds||[]).filter(function(o){return !g.some(function(x){return x.id===o.id;});}));}
   function rcHas(r){var ef=r.extraFields||{};return r.pass===true||r.pass===false||ptNum(r.cartonWt)>0||ptNum(ef.sample_kg)>0||rcTot(r)>0;}
   function rcPatch(pIdx,id,fn){setIsDirty(true);setPallets(function(prev){return prev.map(function(p,i){return i!==pIdx?p:Object.assign({},p,{rows:p.rows.map(function(r){return r.id!==id?r:fn(r);})});});});}
   function rcDo(reason,note){var a=rcAsk;setRcAsk(null);if(!a)return;
@@ -1844,7 +1867,12 @@ function PivotsInspectionForm(props){
       ['sample_kg','actual_bag_kg','peat_kg','peat_g','sand_kg','sand_pct','defect_kg'].forEach(function(k){delete ef[k];});ef.bag_key=key;
       return Object.assign({},r,{rounds:(r.rounds||[]).concat([{id:ptUuid(),key:key,reason:reason,note:note,at:new Date().toISOString(),by:(props.currentUser||{}).full_name||(props.currentUser||{}).name||'',row:snap,orig:orig}]),
         time:nowTime(),opDate:new Date().toISOString().slice(0,10),cartonWt:'',notes:'',pass:null,defects:emptyDefects(),extraFields:ef});});}
-  function rcUndo(pIdx,row){if(rcHas(row)&&!window.confirm('Put the original sample back?\n\nWhat you entered for the new sample of this bag will be cleared.'))return;
+  function rcUndo(pIdx,row,label){var o=(row.rounds||[])[(row.rounds||[]).length-1];if(!o)return;
+    ptUndoChecked(function(){return supabase.from('pt_bag_recycles').select('id').eq('id',o.id).then(function(r){return r.error?r:{hit:(r.data||[]).length>0};});},
+      function(){rcPutBack(pIdx,row);},
+      function(){rcPatch(pIdx,row.id,function(r){return Object.assign({},r,{rounds:(r.rounds||[]).map(function(q){return q.id===o.id?Object.assign({},q,{saved:true}):q;})});});
+        return 'The recycle of '+label+' was already saved: your last save went through. Both samples stay in its history.';});}
+  function rcPutBack(pIdx,row){if(rcHas(row)&&!window.confirm('Put the original sample back?\n\nWhat you entered for the new sample of this bag will be cleared.'))return;
     rcPatch(pIdx,row.id,function(r){var k=(r.rounds||[]).slice(),l=k.pop();return l?Object.assign({},l.orig,{rounds:k}):r;});}
   /* a recycled bag counts again once its new sample has PASS/FAIL (and a weight, when the original had one) */
   var rcWait=(function(){var o=[];allRows.forEach(function(r,i){var L=r.rounds||[];if(!L.length)return;var was=((L[L.length-1].row||{}).extraFields||{}).sample_kg;if((r.pass!==true&&r.pass!==false)||(ptNum(was)>0&&!(ptNum((r.extraFields||{}).sample_kg)>0)))o.push('B'+(i+1));});return o;})();
@@ -1865,7 +1893,7 @@ function PivotsInspectionForm(props){
       ce('span',{style:{color:'var(--text3)'}},ptRcWho(o)+(o.saved?'':' \u00b7 not saved yet')),
       ce('span',{style:{marginLeft:'auto',display:'inline-flex',gap:6}},
         ce('button',{type:'button',className:'btn btn-secondary btn-sm',style:{padding:'1px 8px'},'aria-expanded':open,onClick:function(){var x={};x[o.id]=!open;setRcOpen(Object.assign({},rcOpen,x));}},open?'Hide defects':'Show defects'),
-        lastOne&&!o.saved&&ce('button',{type:'button',className:'btn btn-secondary btn-sm',style:{padding:'1px 8px'},onClick:function(){rcUndo(pIdx,row);}},'Undo')),
+        lastOne&&!o.saved&&ce('button',{type:'button',className:'btn btn-secondary btn-sm',style:{padding:'1px 8px'},onClick:function(){rcUndo(pIdx,row,'B'+(ri+1));}},'Undo')),
       open&&ce(PtDefCompare,{a:r,b:lastOne?(rcHas(row)?row:null):L[k+1].row,sections:defSections}));});}
   function rcSummary(){var n=allRows.filter(function(r){return rcAll(r).length;});
     if(!n.length&&!ptWait.length&&rcLog!==null) return null;
@@ -2584,6 +2612,9 @@ function PivotsInspectionForm(props){
       ptBox&&ce(PtLightbox,{items:ptBox.items,index:ptBox.i,onClose:function(){setPtBox(null);}}),
       rcAsk&&ce(PtAsk,{key:'rc'+rcAsk.label,title:'Recycle '+rcAsk.label+' and sample it again?',text:'The current sample of '+rcAsk.label+' is locked and kept under the bag. The weights, sand, defects and PASS/FAIL become empty for the new sample. Variety, farm, bag type and size stay.',reasons:PT_RC_REASONS,ok:'Recycle '+rcAsk.label,onCancel:function(){setRcAsk(null);},onConfirm:rcDo}),
       rmAsk&&ce(PtRemoveAsk,{key:'rm'+rmAsk.label,ask:rmAsk,onCancel:function(){setRmAsk(null);},onConfirm:ptConfirmRemove}),
+      undoMsg&&ce('div',{role:'status',style:{position:'fixed',left:'50%',bottom:ptUndo?84:24,transform:'translateX(-50%)',zIndex:71,display:'flex',alignItems:'center',gap:10,background:'#1e2d22',color:'#fff',borderRadius:10,padding:'10px 8px 10px 16px',boxShadow:'0 8px 28px rgba(0,0,0,.25)',fontSize:13,lineHeight:1.45,width:'max-content',maxWidth:'min(520px,calc(100vw - 24px))',boxSizing:'border-box'}},
+        ce('span',null,undoMsg),
+        ce('button',{type:'button','aria-label':'Dismiss',onClick:function(){setUndoMsg('');},style:{background:'transparent',color:'#c8d4c0',border:0,fontSize:18,cursor:'pointer',minWidth:36,minHeight:36}},'\u00d7')),
       /* potatoes: undo a removed bag */
       ptUndo&&ce('div',{role:'status',style:{position:'fixed',left:'50%',bottom:24,transform:'translateX(-50%)',zIndex:70,display:'flex',alignItems:'center',gap:14,background:'#1e2d22',color:'#fff',borderRadius:10,padding:'10px 12px 10px 16px',boxShadow:'0 8px 28px rgba(0,0,0,.25)',fontSize:13}},
         ce('span',null,'Bag '+ptUndo.label+' removed'),
