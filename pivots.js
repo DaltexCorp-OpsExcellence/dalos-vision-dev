@@ -1706,8 +1706,8 @@ function PivotsInspectionForm(props){
   function ptSewing(row,pIdx,mobile){
     var v=(row.extraFields||{}).sewing||'';
     var b=function(val,lbl,on,col){return ce('button',{type:'button',title:val==='Ok'?'Sewing OK':'Sewing not OK','aria-pressed':on,onClick:function(){ptPatchEF(pIdx,row.id,{sewing:val});},
-      style:{padding:mobile?'6px 12px':'2px 7px',fontSize:mobile?13:10,fontWeight:700,borderRadius:4,cursor:'pointer',lineHeight:1.2,border:'1px solid '+(on?col:'var(--border2)'),background:on?col:'transparent',color:on?'#fff':'var(--text3)'}},lbl);};
-    return ce('div',{style:{display:'flex',gap:3}},b('Ok','OK',v==='Ok','var(--green)'),b('Not Ok','✕',v==='Not Ok','var(--red)'));
+      style:{minHeight:mobile?40:undefined,minWidth:mobile?48:undefined,padding:mobile?'6px 12px':'2px 7px',fontSize:mobile?13:10,fontWeight:700,borderRadius:4,cursor:'pointer',lineHeight:1.2,border:'1px solid '+(on?col:'var(--border2)'),background:on?col:'transparent',color:on?'#fff':'var(--text3)'}},lbl);};
+    return ce('div',{style:{display:'flex',gap:mobile?8:3}},b('Ok','OK',v==='Ok','var(--green)'),b('Not Ok','✕',v==='Not Ok','var(--red)'));
   }
   /* ── weights in kg (Tarek 2026-12-16): defects are weighed, % = kg / sample weight; sand % = kg / actual bag weight ── */
   function ptNum(x){var n=parseFloat(x);return isNaN(n)||n<0?0:n;}
@@ -2884,7 +2884,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
                 ),
                 /* Sample card footer */
                 ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 12px',background:'var(--bg2)'}},
-                  ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--accent)',fontSize:13,padding:'4px 0',fontWeight:600},onClick:function(){setExpandedRow(isExp?null:row.id);}},isExp?'▲ Hide all defects':'▼ Show all defects'),
+                  ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--accent)',fontSize:13,padding:'4px 8px 4px 0',minHeight:40,fontWeight:600},onClick:function(){setExpandedRow(isExp?null:row.id);}},isExp?'▲ Hide all defects':'▼ Show all defects'),
                   ce('div',{style:{display:'flex',alignItems:'center',gap:6}},
                     (function(){
                       var ef2m=row.extraFields||{};
@@ -2928,17 +2928,17 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
                           border:'1.5px solid '+(showErrM?'var(--red-border)':row.pass===true?'var(--green)':'var(--border2)'),
                           background:showErrM?'var(--red-bg)':row.pass===true?'var(--green)':'transparent',
                           color:showErrM?'var(--red)':row.pass===true?'#fff':'var(--text3)',
-                          cursor:'pointer',minHeight:32},
+                          cursor:'pointer',minHeight:40},
                           onClick:function(){handlePFMobile(true);}},'PASS'),
                         ce('button',{title:tipM,style:{padding:'4px 10px',fontSize:12,fontWeight:700,borderRadius:4,
                           border:'1.5px solid '+(showErrM?'var(--red-border)':row.pass===false?'var(--red)':'var(--border2)'),
                           background:showErrM?'var(--red-bg)':row.pass===false?'var(--red)':'transparent',
                           color:showErrM?'var(--red)':row.pass===false?'#fff':'var(--text3)',
-                          cursor:'pointer',minHeight:32},
+                          cursor:'pointer',minHeight:40},
                           onClick:function(){handlePFMobile(false);}},'FAIL')
                       );
                     })(),
-                    pRows.length>1&&ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:12,padding:'4px 0'},onClick:function(i,id){return function(){removeRow(i,id);};}(pIdx,row.id)},'✕')
+                    pRows.length>1&&ce('button',{style:{background:'none',border:'none',cursor:'pointer',color:'var(--text3)',fontSize:14,padding:0,minWidth:32,minHeight:40},'aria-label':'Remove bag B'+(pRows.indexOf(row)+1),onClick:function(i,id){return function(){removeRow(i,id);};}(pIdx,row.id)},'✕')
                   )
                 )
               );
