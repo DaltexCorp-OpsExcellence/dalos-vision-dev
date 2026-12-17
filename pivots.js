@@ -3234,7 +3234,7 @@ function PtPhotos(props){
   var st=[[b.stickerImg,'Label sticker']].concat((b.extraLabels||[]).map(function(x){return [x&&x.img,'Extra label'];})).filter(function(x){return /^http/.test(x[0]||'');});
   var links=st.filter(function(x){return /google\.com/.test(x[0]);}),all=st.filter(function(x){return !/google\.com/.test(x[0]);}).map(function(x){return {url:x[0],caption:x[1]};}).concat(pics);
   if(!all.length&&!links.length)return null;
-  return ce('div',{style:{margin:'0 0 10px'}},
+  return ce('div',{className:'pt-photos',style:{margin:'0 0 10px'}},
     ce('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:5}},'Pictures — صور'),
     ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},all.map(function(p,i){return ce('button',{key:i,type:'button',title:p.caption||'Click to view','aria-label':'View '+(p.caption||('picture '+(i+1))),onClick:function(){setOpen(i);},style:{border:'1px solid var(--border)',borderRadius:6,padding:0,overflow:'hidden',cursor:'zoom-in',background:'var(--bg2)',width:72,height:72}},ce('img',{src:p.url,alt:p.caption||'',style:{width:'100%',height:'100%',objectFit:'cover',display:'block'}}));}),
       links.map(function(x,i){return ce('a',{key:'l'+i,href:x[0],target:'_blank',rel:'noopener noreferrer',style:{fontSize:12,color:'var(--accent)',alignSelf:'center'}},x[1]+' link ↗');})),
@@ -3627,7 +3627,7 @@ function PtReviewExtras(p){
     supabase.from('inspections').select('id,date,status,created_by').in('id',ids).then(function(r){if(alive&&!r.error)setAll((r.data||[]).map(function(x){return {id:x.id,date:x.date,status:x.status,createdBy:x.created_by};}));});
     return function(){alive=false;};},[key]);
   var b={id:i.id,date:i.date,status:i.status};
-  return ce('div',{className:'pt-rvx',style:{margin:'0 0 10px'}},ce('style',null,'.pt-rvx>div{background:var(--card)}'),ce(PtRecycleSide,{batch:b,sections:S}),ids.length>1&&ce(PtRepeat,{batch:b,ctx:{sections:S,batches:all,canCreate:false}}),ce(PtRemovals,{id:i.id}),ce(PtPhotos,{batch:b}));
+  return ce('div',{className:'pt-rvx',style:{margin:'0 0 10px'}},ce('style',null,'.pt-rvx>div{background:var(--card)}.pt-rvx>.pt-photos{border:1px solid var(--border);border-radius:8px;padding:10px 12px}'),ce(PtRecycleSide,{batch:b,sections:S}),ids.length>1&&all.length>0&&ce(PtRepeat,{batch:b,ctx:{sections:S,batches:all,canCreate:false}}),ce(PtRemovals,{id:i.id}),ce(PtPhotos,{batch:b}));
 }
 window.Pivots={
   ReviewExtras:PtReviewExtras,
