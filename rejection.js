@@ -625,12 +625,12 @@ function FullInspection(props){
   var st=uS({loading:true}),d=st[0],setD=st[1];var pal=uS('all');var lb=uS(null);
   React.useEffect(function(){var live=true;
     Promise.all([
-      supabase.from('inspections').select('id,season_id,product_id,packhouse_id,variety_id,client_id,sub_client_id,country_id,farm_id,plot,lot_number,container_number,date,packing,labelling,wax,carton_type_id,carton_color,carton_company,transport_mode,vessel,truck_no,packing_location,harvest_type,extra_varieties,created_by,trace_codes,trace_code,sticker_image_url,decision,status,review_state,avg_total_defect,has_critical').eq('id',id).single(),
+      supabase.from('inspections').select('id,season_id,product_id,packhouse_id,variety_id,client_id,sub_client_id,country_id,farm_id,plot,lot_number,container_number,date,packing,labelling,wax,carton_type_id,carton_color,carton_company,transport_mode,vessel,truck_no,packing_location,harvest_type,extra_varieties,variety_type,variety2_id,trace_codes,trace_code,sticker_image_url,decision,status,review_state,avg_total_defect,has_critical').eq('id',id).single(),
       supabase.from('inspection_clearance').select('item_index,status').eq('inspection_id',id),
       supabase.from('inspection_sticker_checks').select('field_key,confirmed').eq('inspection_id',id),
       supabase.from('pallets').select('id,pallet_number,container_number').eq('inspection_id',id),
-      supabase.from('sample_rows').select('id,pallet_id,sample_number,size,carton_weight,brix,brix_v2,sample_result,sample_variety_id,sample_variety2_id,extra_fields,notes,sample_defect_readings(value,defects(key,name_en,name_ar,severity,display_order))').eq('inspection_id',id).order('sample_number')
-    ]).then(function(rs){if(!live)return;if(rs[0].error){setD({loading:false,err:rs[0].error.message});return;}
+      supabase.from('sample_rows').select('id,pallet_id,sample_number,size,carton_weight,brix,brix_v2,sample_result,sample_variety_id,extra_fields,notes,sample_defect_readings(value,defects(key,name_en,name_ar,severity,display_order))').eq('inspection_id',id).order('sample_number')
+    ]).then(function(rs){if(!live)return;var bad=rs.filter(function(r){return r.error;})[0];if(bad){setD({loading:false,err:bad.error.message});return;} /* any failed read: say so, never show it as 0 samples */
       setD({loading:false,i:rs[0].data,clear:rs[1].data||[],stick:rs[2].data||[],pallets:rs[3].data||[],samples:rs[4].data||[]});},
       function(e){if(live)setD({loading:false,err:String(e&&e.message||e)});});
     return function(){live=false;};},[id]);
@@ -642,12 +642,13 @@ function FullInspection(props){
   var nm=function(map,key){return key?((cfg[map]||{})[key]||''):'';};
   var ph=(cfg.packhouses||[]).find(function(p){return p.id===i.packhouse_id;});var prod=(cfg.products||[]).find(function(p){return p.id===i.product_id;});
   var client=(i.sub_client_id&&nm('subClientsIdToName',i.sub_client_id))||nm('clientsIdToName',i.client_id);
+  var mixed=isPt&&i.variety_type==='mixed'&&i.variety2_id?nm('varietiesIdToName',i.variety_id)+' + '+nm('varietiesIdToName',i.variety2_id)+' (mixed)':'';
   var palNo={};d.pallets.forEach(function(p){palNo[p.id]=p.pallet_number;});
   var defMeta={};
   var samples=d.samples.map(function(r){var vals={};(r.sample_defect_readings||[]).forEach(function(x){var df=x.defects;if(!df)return;var v=parseFloat(x.value)||0;vals[df.key]=(vals[df.key]||0)+v;if(!defMeta[df.key])defMeta[df.key]=df;});
     var tot=Object.keys(vals).reduce(function(a,kk){return a+vals[kk];},0);var crit=Object.keys(vals).some(function(kk){return vals[kk]>0&&defMeta[kk]&&defMeta[kk].severity==='Critical';});
     var ef=r.extra_fields||{};var pass=r.sample_result===true?true:r.sample_result===false?false:isPt?null:(tot<=10&&!crit);
-    return {id:r.id,no:r.sample_number,ef:ef,variety:[nm('varietiesIdToName',r.sample_variety_id),nm('varietiesIdToName',r.sample_variety2_id)].filter(Boolean).join(' + '),pallet:isPt?'B'+r.sample_number:palNo[r.pallet_id]||'—',size:r.size||ef.grape_size||'',brix:r.brix,cw:r.carton_weight,wax:ef.sampleWax||i.wax||'',farm:ef.sampleFarm||'',plot:ef.samplePlot||'',notes:r.notes||'',vals:vals,tot:tot,pass:pass};});
+    return {id:r.id,no:r.sample_number,ef:ef,variety:nm('varietiesIdToName',r.sample_variety_id),pallet:isPt?'B'+r.sample_number:palNo[r.pallet_id]||'—',size:r.size||ef.grape_size||'',brix:r.brix,cw:r.carton_weight,wax:ef.sampleWax||i.wax||'',farm:ef.sampleFarm||'',plot:ef.samplePlot||'',notes:r.notes||'',vals:vals,tot:tot,pass:pass};});
   var palList=[];samples.forEach(function(s){if(palList.indexOf(s.pallet)<0)palList.push(s.pallet);});
   palList.sort(function(a,b){return String(a).localeCompare(String(b),undefined,{numeric:true});});
   var cur=pal[0]==='all'?samples:samples.filter(function(s){return s.pallet===pal[0];});
@@ -684,7 +685,7 @@ function FullInspection(props){
       h('thead',null,h('tr',null,cols.map(function(t,ix){return h('th',{key:t,style:ix>=6&&ix<=11?Object.assign({},th,{textAlign:'right'}):th},t);}))),
       h('tbody',null,cur.map(function(s){var e=s.ef,g=parseFloat(e.peat_g),peat=e.peat_kg!==undefined?e.peat_kg:isNaN(g)?'':g/1000,bad=/not/i.test(e.sewing||'');
         return h('tr',{key:s.id,style:{cursor:'pointer'},onClick:function(){pal[1](s.pallet);},title:s.notes||null},
-          h('td',{style:mono},s.pallet),h('td',{style:td},s.variety||nm('varietiesIdToName',i.variety_id)||'—'),
+          h('td',{style:mono},s.pallet),h('td',{style:td},mixed||s.variety||nm('varietiesIdToName',i.variety_id)||'—'),
           h('td',{style:td},[[s.farm,s.plot],[e.sampleFarm2,e.samplePlot2]].map(function(q){return q.filter(Boolean).join(' · ');}).filter(Boolean).join(' + ')||'—'),
           h('td',{style:mono},[e.sampleTrace,e.sampleTrace2].filter(Boolean).join(' + ')||'—'),h('td',{style:td},e.package_type||'—'),h('td',{style:mono},e.size_grade||'—'),
           h('td',{style:num},kg(e.sample_kg)),h('td',{style:num},kg(s.cw)),h('td',{style:num},kg(e.actual_bag_kg)),h('td',{style:num},kg(peat)),h('td',{style:num},kg(e.sand_kg)),h('td',{style:num},e.sand_pct!=null?f2(e.sand_pct)+'%':'—'),
@@ -700,7 +701,7 @@ function FullInspection(props){
     h('div',{className:'vr-pchips',style:{position:'sticky',top:0,zIndex:5,background:'var(--bg)',padding:'6px 0'}},
       [['hdr','Inspection header',null],['clr','Traceability & line clearance',clrOk<4?'var(--amber)':null],['stk','Label sticker',stOk<stickL.length?'var(--amber)':null],['smp',isPt?'Bags':'Samples',failN?'var(--red)':null],['dfx','Defects',defKeys.length?'var(--red)':null],['dec','Decision',null]].filter(function(j){return !isPt||j[0]!=='clr';})
         .map(function(j){return h('button',{key:j[0],type:'button',className:'vr-pchip',onClick:function(){jump(j[0]);}},j[2]?dot(j[2]):null,j[1]);})),
-    card('hdr','#5a7ab0','Inspection header',kvs([['Inspection',h('span',{className:'vr-lot'},i.id)],['Lot No',i.lot_number?h('span',{className:'vr-lot'},i.lot_number):null],['Product',(prod&&prod.name)||i.product_id],[isPt&&(i.extra_varieties||[]).length?'Varieties':'Variety',[nm('varietiesIdToName',i.variety_id)].concat(isPt?i.extra_varieties||[]:[]).filter(Boolean).join(', ')],
+    card('hdr','#5a7ab0','Inspection header',kvs([['Inspection',h('span',{className:'vr-lot'},i.id)],['Lot No',i.lot_number?h('span',{className:'vr-lot'},i.lot_number):null],['Product',(prod&&prod.name)||i.product_id],[isPt&&(i.extra_varieties||[]).length?'Varieties':'Variety',[mixed||nm('varietiesIdToName',i.variety_id)].concat(isPt&&!mixed?i.extra_varieties||[]:[]).filter(Boolean).join(', ')],
       ['Farm',nm('farmsIdToName',i.farm_id)],[isPt?'Pivot':'Plot',i.plot],['Client',client],['Country',nm('countriesIdToName',i.country_id)],['Packhouse',(ph&&ph.name)||i.packhouse_id],['Date',i.date],
       [isPt&&i.vessel?'Vessel / truck':'Container',i.container_number?h('span',{className:'vr-lot'},i.container_number):null],['Truck No',isPt&&!i.vessel?i.truck_no:null],['Packing location',isPt&&PV&&PV.phLabel?PV.phLabel('pack',i.packing_location):null],['Harvest type',isPt&&PV&&PV.phLabel?PV.phLabel('harvest',i.harvest_type):null],['Packing',i.packing],[isPt?'Client sticker':'Labelling & coding',i.labelling],['Carton type',nm('cartonTypesIdToName',i.carton_type_id)],['Carton company',i.carton_company],['Carton color',i.carton_color],['Wax — التشميع',i.wax]])),
     isPt?null:card('clr','#3a7a4a','Traceability & line clearance',h('div',null,

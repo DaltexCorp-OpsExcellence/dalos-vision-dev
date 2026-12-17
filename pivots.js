@@ -3627,7 +3627,7 @@ function PtReviewExtras(p){
     supabase.from('inspections').select('id,date,status,created_by').in('id',ids).then(function(r){if(alive&&!r.error)setAll((r.data||[]).map(function(x){return {id:x.id,date:x.date,status:x.status,createdBy:x.created_by};}));});
     return function(){alive=false;};},[key]);
   var b={id:i.id,date:i.date,status:i.status};
-  return ce('div',{style:{margin:'0 0 12px'}},ce(PtRecycleSide,{batch:b,sections:S}),ids.length>1&&ce(PtRepeat,{batch:b,ctx:{sections:S,batches:all,canCreate:false}}),ce(PtRemovals,{id:i.id}),ce(PtPhotos,{batch:b}));
+  return ce('div',{className:'pt-rvx',style:{margin:'0 0 10px'}},ce('style',null,'.pt-rvx>div{background:var(--card)}'),ce(PtRecycleSide,{batch:b,sections:S}),ids.length>1&&ce(PtRepeat,{batch:b,ctx:{sections:S,batches:all,canCreate:false}}),ce(PtRemovals,{id:i.id}),ce(PtPhotos,{batch:b}));
 }
 window.Pivots={
   ReviewExtras:PtReviewExtras,
