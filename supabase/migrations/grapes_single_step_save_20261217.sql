@@ -184,7 +184,7 @@ BEGIN
     status = CASE WHEN COALESCE(v_header->>'decision','') = '' AND decision IS NOT NULL THEN status
                   ELSE COALESCE(NULLIF(v_header->>'status',''), status) END,
     last_edited_by = NULLIF(v_header->>'last_edited_by','')::uuid,
-    last_edited_at = now(), updated_at = now()
+    last_edited_at = COALESCE(NULLIF(v_header->>'last_edited_at','')::timestamptz, now()), updated_at = now()
   WHERE id = v_id AND (v_ver IS NULL OR date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', v_ver::timestamptz));
   GET DIAGNOSTICS v_cnt = ROW_COUNT;
   IF v_cnt = 0 THEN RAISE EXCEPTION 'CONFLICT: inspection % was modified by another device', v_id; END IF;

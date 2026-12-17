@@ -4647,8 +4647,9 @@ var LOAD_FAIL_MSG='Part of the saved inspection did not load, so saving now coul
 /* new saves already sent from this browser, by form opening time (= inspections.draft_started_at) */
 var SENT_SAVES={};
 function isNetErr(m){return /failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m||'');}
-/* grapes saves in several steps: our own edit stamp (last_edited_at) while one is unfinished, so saving again is not taken for another device */
+/* grapes: our own edit stamp (last_edited_at) until the save is confirmed, so saving again after a lost reply is not taken for another device */
 var OWN_EDITS={};
+function isOwnEdit(id,at){return [].concat(OWN_EDITS[id]||[]).some(function(t){return sameVersion(at,t);});}
 /* grapes: the whole inspection in one server call, like the other crops. false = the old step-by-step save (kept for one release) */
 var GRAPES_ONE_STEP=true;
 /* Did an earlier try of this NEW save reach the server? Resolves {none} | {row} | {stop:message} | {conflict:id} */
@@ -4663,7 +4664,7 @@ function findEarlierSave(nb){
         var x=r.data&&r.data[0]; if(!x) return {none:1};
         console.log('[DalOS] First save had reached the server:',x.id);
         /* edited since (or an old draft of a finished inspection): never update it without asking */
-        if(x.last_edited_at&&!sameVersion(x.updated_at,nb.loadedVersion)&&!sameVersion(x.last_edited_at,OWN_EDITS[x.id])) return {conflict:x.id};
+        if(x.last_edited_at&&!sameVersion(x.updated_at,nb.loadedVersion)&&!isOwnEdit(x.id,x.last_edited_at)) return {conflict:x.id};
         x.pallets=(x.pallets||[]).sort(function(a,b){return String(a.pallet_number).localeCompare(String(b.pallet_number),undefined,{numeric:true});});
         return {row:x};
       });
@@ -18455,7 +18456,15 @@ function App(){
         try{
           var gp=buildGrapesSavePayload(newBatch,userId,seasonId,isEditMode,newBatch.id);
           if(isEditMode) gp=dropExtraPallets(gp,newBatch._found);
-          return supabase.rpc(isEditMode?'edit_grapes_inspection_full':'save_grapes_inspection_full',{payload:gp}).then(function(res){
+          var gSend=function(){
+            if(isEditMode){gp.inspection.last_edited_at=new Date().toISOString();OWN_EDITS[newBatch.id]=[].concat(OWN_EDITS[newBatch.id]||[],gp.inspection.last_edited_at);}
+            return supabase.rpc(isEditMode?'edit_grapes_inspection_full':'save_grapes_inspection_full',{payload:gp});
+          };
+          /* an earlier edit whose reply was lost may have been saved: then its version is ours, not another device's */
+          return (isEditMode&&OWN_EDITS[newBatch.id]?supabase.from('inspections').select('updated_at,last_edited_at').eq('id',newBatch.id).limit(1).then(function(r){
+            var x=r.data&&r.data[0]; if(x&&isOwnEdit(newBatch.id,x.last_edited_at)) gp.inspection.loaded_version=x.updated_at;
+            return gSend();
+          }):gSend()).then(function(res){
             if(res.error){
               var msg=res.error.message||'';
               console.error('[DalOS] Grapes save failed:',msg);
@@ -18465,7 +18474,7 @@ function App(){
             }
             var gid=(res.data&&res.data.id)||newBatch.id;
             console.log('[DalOS] Grapes save OK:',gid,res.data);
-            if(isEditMode) dalosClearConflicts(gid);
+            if(isEditMode){dalosClearConflicts(gid);delete OWN_EDITS[gid];}
             if(onDone){onDone(null,gid);onDone=null;}
             try{ setTimeout(function(){refreshBatchesById([gid]);},1200); }catch(e){}
             return {__handled:true};
@@ -18476,7 +18485,7 @@ function App(){
         var _ectx={realId:newBatch.id,userId:userId,seasonId:seasonId};
         if(!OWN_EDITS[newBatch.id]) return Promise.resolve(_ectx);
         return supabase.from('inspections').select('updated_at,last_edited_at').eq('id',newBatch.id).limit(1).then(function(r){
-          var x=r.data&&r.data[0]; if(x&&sameVersion(x.last_edited_at,OWN_EDITS[newBatch.id])) newBatch.loadedVersion=x.updated_at;
+          var x=r.data&&r.data[0]; if(x&&isOwnEdit(newBatch.id,x.last_edited_at)) newBatch.loadedVersion=x.updated_at;
           return _ectx;
         });
       }
