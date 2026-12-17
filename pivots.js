@@ -3097,6 +3097,14 @@ function ptNoId(nb,h){
   var o=[];[['Variety',nb.variety,h.variety_id],['Variety 2',nb.varietyType==='mixed'&&nb.variety2,h.variety2_id],['Farm',nb.farm,h.farm_id],['Farm 2',nb.farm2,h.farm2_id],['Farm 3',nb.farm3,h.farm3_id],['Farm 4',nb.farm4,h.farm4_id],['Client',nb.client,h.sub_client_id||h.client_id],['Country',nb.country,h.country_id]]
     .forEach(function(x){if(x[1]&&!x[2])o.push(x[0]+' “'+x[1]+'”');});return o;
 }
+/* our lost try did save: the removals it logged are not sent again */
+function ptDropLoggedRemovals(payload,from){
+  var L=payload.removed_bags||[],lv=Date.parse(from||'')||0; if(!L.length) return Promise.resolve();
+  return supabase.from('pt_bag_removals').select('sample_row_id,bag_label,reason,removed_at').eq('inspection_id',payload.inspection.id).then(function(r){
+    if(r.error) return r;
+    payload.removed_bags=L.filter(function(x){return !(r.data||[]).some(function(g){return g.sample_row_id&&g.sample_row_id===x.sample_row_id&&g.bag_label===x.label&&g.reason===x.reason&&(Date.parse(g.removed_at)||0)>=lv;});});
+  });
+}
 /* a second try of a NEW save arrives with _found (looked up in addBatch, vision.js) and updates that inspection */
 function save(newBatch, ctx){return ptSend(newBatch,ctx,newBatch._found||null);}
 function ptSend(newBatch, ctx, found){
@@ -3114,7 +3122,7 @@ function ptSend(newBatch, ctx, found){
   var _no=ptNoId(newBatch,ptp.inspection);
   if(newBatch.varietyType!=='mixed'){var _k=0,_rw=[];(newBatch.pallets||[]).forEach(function(p){(p.rows||[]).forEach(function(r){_rw.push(r);});});(ptp.pallets||[]).forEach(function(p){(p.samples||[]).forEach(function(sm){var n=(_rw[_k++]||{}).sampleVariety;if(n&&!sm.sample_variety_id)_no.push('Bag B'+_k+' variety \u201c'+n+'\u201d');});});}
   if(_no.length){if(onDone){onDone('RETRY:Not saved: '+_no.join(', ')+' is not in the current lists, so it would be saved empty. Pick it again, or refresh the page if the lists look short.');onDone=null;}return {__handled:true};}
-  return supabase.rpc(_ptFn,{payload:ptp}).then(function(res){
+  return (isEditMode?sendEdit(_ptFn,ptp,newBatch.formOpenedAt,ptDropLoggedRemovals):supabase.rpc(_ptFn,{payload:ptp})).then(function(res){
     if(res.error){
       var msg=res.error.message||'';
       if(ptNetErr(res)){

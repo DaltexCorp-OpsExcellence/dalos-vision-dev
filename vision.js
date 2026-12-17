@@ -4650,9 +4650,9 @@ function isNetErr(m){return /failed to fetch|load failed|networkerror|network re
 /* our own edit stamps (last_edited_at) until the save is confirmed, so saving again after a lost reply is not taken for another device */
 var OWN_EDITS={},OWN_FORM={};
 function isOwnEdit(id,at){return [].concat(OWN_EDITS[id]||[]).some(function(t){return sameVersion(at,t);});}
-/* One-call edit, all Orchards crops. If an earlier try of THIS open form did reach the server, the version it left is ours: use it, and reuse the
-   pallets it created instead of adding them twice. Anything else keeps the old version, so a real change by another device is still a CONFLICT. */
-function sendEdit(fn,payload,form){
+/* One-call edit, all crops (Potatoes too, from pivots.js). If an earlier try of THIS open form did reach the server, the version it left is ours: use it, and reuse the
+   pallets it created instead of adding them twice. onOwn(payload, loadedVersion) = more clean-up for that case, resolves to an {error} to stop. Anything else keeps the old version, so a real change by another device is still a CONFLICT. */
+function sendEdit(fn,payload,form,onOwn){
   var h=payload.inspection,id=h.id; form=String(form&&form.getTime?form.getTime():form);
   if(OWN_FORM[id]!==form){OWN_FORM[id]=form;delete OWN_EDITS[id];}
   function go(){
@@ -4664,8 +4664,9 @@ function sendEdit(fn,payload,form){
   return supabase.from('inspections').select('updated_at,last_edited_at,pallets!pallets_inspection_id_fkey(id,pallet_number,created_at)').eq('id',id).limit(1).then(function(r){
     if(r.error) return r;
     var x=r.data&&r.data[0];
-    if(x&&isOwnEdit(id,x.last_edited_at)){reuseSentPallets(payload,x.pallets||[]);h.loaded_version=x.updated_at;}
-    return go();
+    if(!x||!isOwnEdit(id,x.last_edited_at)) return go();
+    var from=h.loaded_version; reuseSentPallets(payload,x.pallets||[]);h.loaded_version=x.updated_at;
+    return onOwn?onOwn(payload,from).then(function(e){return e&&e.error?e:go();}):go();
   });
 }
 /* pallets created after the form was opened and unknown to it = created by our lost try */
