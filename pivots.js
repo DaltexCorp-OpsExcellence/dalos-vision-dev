@@ -57,7 +57,7 @@ try{
 .pl-sw{width:38px;height:22px;border-radius:99px;border:0;background:var(--border2);position:relative;cursor:pointer;padding:0;flex:none}.pl-sw.on{background:var(--accent)}.pl-sw i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}.pl-sw.on i{left:19px}.pl-sw::after{content:"";position:absolute;inset:-11px -4px}
 .pl-st{display:flex;justify-content:flex-end;width:38px}.pl-x{border:0;background:none;color:var(--red);font-size:14px;cursor:pointer;width:38px;min-height:34px}
 .pl-add{display:flex;gap:8px;align-items:center;margin-top:10px}.pl-add>.form-input{flex:1;min-width:0;width:auto}.pl-add .btn{flex:none}
-.pl-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;justify-content:space-between;gap:18px;background:#fff;border:1px solid var(--border2);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:10px 14px;font-size:13px;width:max-content;max-width:calc(100vw - 24px)}
+.pl-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9995;display:flex;align-items:center;justify-content:space-between;gap:18px;background:#fff;border:1px solid var(--border2);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.16);padding:10px 14px;font-size:13px;width:max-content;max-width:calc(100vw - 24px)}
 @media(max-width:767px){.pl-grid{grid-template-columns:minmax(0,1fr)}.pl-rows.cols{grid-template-columns:minmax(0,1fr)}.pl-mv button{padding:7px 9px}.pl-card{padding:12px 10px}.pl-row .form-input,.pl-add .form-input{font-size:16px;min-height:40px}.pl-seg{width:100%}.pl-seg button{flex:1;min-height:44px}.pl-add .btn,.pl-bar .btn{min-height:44px}}
 @media(max-width:767px){.pl-row .form-input[dir=rtl]{order:5;flex:1 1 calc(100% - 40px);margin-left:34px}.pl-add{flex-wrap:wrap}.pl-add>.form-input[dir=rtl]{order:5;flex-basis:100%}}`;(document.head||document.documentElement).appendChild(st);})();
 
@@ -3703,8 +3703,8 @@ function PtListUse(p){var s=React.useState(null);var n=s[0],setN=s[1];
   React.useEffect(function(){var alive=true;setN(null);
     var q=p.list==='out'?supabase.from('inspections').select('id',{count:'exact',head:true}).eq('product_id','potatoes').eq('outcome',p.name)
       :supabase.from('sample_rows').select('id',{count:'exact',head:true}).like('inspection_id','PT-%').eq('extra_fields->>'+(p.list==='bag'?'package_type':'size_grade'),p.name);
-    q.then(function(r){if(alive&&!r.error)setN(r.count);},function(){});return function(){alive=false;};},[p.list,p.name]);
-  if(!n)return null;var u=p.list==='out'?'inspection':'bag';
+    q.then(function(r){if(alive)setN(r.error?0:r.count);},function(){if(alive)setN(0);});return function(){alive=false;};},[p.list,p.name]);
+  if(n===null)return ' · counting…';if(!n)return null;var u=p.list==='out'?'inspection':'bag';
   return ' · '+n+' saved '+u+(n===1?' keeps it':'s keep it');}
 function PtListCard(p){
   var sd=React.useState('');var draft=sd[0],setDraft=sd[1];var sk=React.useState('');var dkg=sk[0],setDkg=sk[1];var sa=React.useState('');var dar=sa[0],setDar=sa[1];
@@ -3741,6 +3741,7 @@ function PtSpecificsAdmin(props){
   var show=function(sp){var R=ptListRows(sp);setBase(sp);setSaved(R);setCur(R);};
   var load=function(){setMsg(null);setCur(null);read().then(show).catch(function(){setMsg(['bad','The lists did not load. Check the connection.']);});};
   React.useEffect(load,[]);
+  React.useEffect(function(){if(!msg||msg[0]!=='ok')return;var t=setTimeout(function(){setMsg(null);},5000);return function(){clearTimeout(t);};},[msg]);
   var ch=cur?PT_LISTS.filter(function(l){return ptListKey(cur[l[0]])!==ptListKey(saved[l[0]]);}):[];
   var dirty=ch.length>0;
   React.useEffect(function(){if(!dirty)return;var f=function(e){e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',f);return function(){window.removeEventListener('beforeunload',f);};},[dirty]);
