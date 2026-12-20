@@ -9396,6 +9396,7 @@ function AdminCenter(props){
     /* ── SYSTEM CONFIG TAB ── */
     tab==='config'&&ce('div',null,
       vrOn()&&window.VisionReject.AdminConfig({config:config}),
+      window.Pivots&&window.Pivots.ClientsAdmin&&ce(window.Pivots.ClientsAdmin,null),
       ce('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:16,flexWrap:'wrap'}},
         ce('div',{style:{display:'flex',gap:6,flexWrap:'wrap',flex:1}},
         [
@@ -17372,7 +17373,7 @@ function App(){
       }catch(e){}
     }
     supabase.from('inspections_with_aggregates')
-      .select('id,season_id,packhouse_id,product_id,variety_id,class_id,client_id,sub_client_id,country_id,farm_id,farm2_id,farm3_id,farm4_id,additional_farms,variety2_id,variety_type,lot_number,lot_number,container_number,date,wax,packing,labelling,trace_code,ggn,ph_code,farm_code,net_weight,importer,decision,status,avg_brix,avg_carton_weight,avg_total_defect,has_critical,draft_started_at,submitted_at,completion_minutes,created_by,last_edited_by,last_edited_at,decision_by,decision_at,created_at,updated_at,carton_type_id,carton_color,carton_company,carton_company2,trace_codes,extra_labels,plot,plot2,plot3,plot4,sticker_image_url,live_avg_brix,live_avg_carton_weight,live_avg_total_defect,live_has_critical,live_pallet_count,live_sample_count, seasons(name), inspection_clearance(item_index,item_label,status), inspection_escalations(escalation_note,escalated_at,resolution,resolution_comment,escalated_by,users!escalated_by(full_name)), inspection_sticker_checks(field_key,confirmed)')
+      .select('id,season_id,packhouse_id,product_id,variety_id,class_id,client_id,sub_client_id,field_crop_client,country_id,farm_id,farm2_id,farm3_id,farm4_id,additional_farms,variety2_id,variety_type,lot_number,lot_number,container_number,date,wax,packing,labelling,trace_code,ggn,ph_code,farm_code,net_weight,importer,decision,status,avg_brix,avg_carton_weight,avg_total_defect,has_critical,draft_started_at,submitted_at,completion_minutes,created_by,last_edited_by,last_edited_at,decision_by,decision_at,created_at,updated_at,carton_type_id,carton_color,carton_company,carton_company2,trace_codes,extra_labels,plot,plot2,plot3,plot4,sticker_image_url,live_avg_brix,live_avg_carton_weight,live_avg_total_defect,live_has_critical,live_pallet_count,live_sample_count, seasons(name), inspection_clearance(item_index,item_label,status), inspection_escalations(escalation_note,escalated_at,resolution,resolution_comment,escalated_by,users!escalated_by(full_name)), inspection_sticker_checks(field_key,confirmed)')
       .in('id',ids)
       .then(function(r){
         if(r.error){console.error('[DalOS] refreshBatchesById error:',r.error.message);return;}
@@ -17399,7 +17400,7 @@ function App(){
                 variety:_vn[row.variety_id]||'', variety2:_vn[row.variety2_id]||'',
                 varietyType:row.variety_type||'single',
                 cls:_kn[row.class_id]||'',
-                client:(row.sub_client_id&&_scn[row.sub_client_id])||_cn[row.client_id]||'',
+                client:(row.sub_client_id&&_scn[row.sub_client_id])||_cn[row.client_id]||row.field_crop_client||'',
                 country:_con[row.country_id]||'',
                 farm:_fn[row.farm_id]||'', plot:row.plot||'',
                 farm2:_fn[row.farm2_id]||'', plot2:row.plot2||'',
@@ -17443,7 +17444,7 @@ function App(){
               updated.unshift({
                 id:row.id, date:row.date, lot:row.lot_number||'', container:row.container_number||'',
                 variety:vn[row.variety_id]||'', variety2:vn[row.variety2_id]||'', varietyType:row.variety_type||'single',
-                cls:kn[row.class_id]||'', client:(row.sub_client_id&&scn[row.sub_client_id])||cn[row.client_id]||'', country:con[row.country_id]||'',
+                cls:kn[row.class_id]||'', client:(row.sub_client_id&&scn[row.sub_client_id])||cn[row.client_id]||row.field_crop_client||'', country:con[row.country_id]||'',
                 farm:fn[row.farm_id]||'', plot:row.plot||'', farm2:fn[row.farm2_id]||'', plot2:row.plot2||'',
                 farm3:fn[row.farm3_id]||'', plot3:row.plot3||'', farm4:fn[row.farm4_id]||'', plot4:row.plot4||'',
                 additionalFarms:(row.additional_farms||[]).map(function(af){return {farmId:af.farm_id||'',farmName:fn[af.farm_id]||'',plot:af.plot||''};}),
@@ -17505,7 +17506,7 @@ function App(){
     /* Speed (B): start the season inspections query now, in parallel with the lookup lists, for the season this
        browser last viewed. Used only if it is still the season to show once seasons load (checked below). */
     function visionInspQuery(sid){return Promise.resolve(supabase.from('inspections_with_aggregates')
-          .select('id,season_id,packhouse_id,product_id,variety_id,class_id,client_id,sub_client_id,country_id,farm_id,farm2_id,farm3_id,farm4_id,additional_farms,variety2_id,variety_type,lot_number,container_number,date,wax,packing,labelling,trace_code,ggn,ph_code,farm_code,net_weight,importer,decision,status,avg_brix,avg_carton_weight,avg_total_defect,has_critical,draft_started_at,submitted_at,completion_minutes,created_by,last_edited_by,last_edited_at,decision_by,decision_at,created_at,updated_at,carton_type_id,carton_color,carton_company,carton_company2,trace_codes,extra_labels,plot,plot2,plot3,plot4,sticker_image_url,live_avg_brix,live_avg_carton_weight,live_avg_total_defect,live_has_critical,live_pallet_count,live_sample_count,seasons(name)')
+          .select('id,season_id,packhouse_id,product_id,variety_id,class_id,client_id,sub_client_id,field_crop_client,country_id,farm_id,farm2_id,farm3_id,farm4_id,additional_farms,variety2_id,variety_type,lot_number,container_number,date,wax,packing,labelling,trace_code,ggn,ph_code,farm_code,net_weight,importer,decision,status,avg_brix,avg_carton_weight,avg_total_defect,has_critical,draft_started_at,submitted_at,completion_minutes,created_by,last_edited_by,last_edited_at,decision_by,decision_at,created_at,updated_at,carton_type_id,carton_color,carton_company,carton_company2,trace_codes,extra_labels,plot,plot2,plot3,plot4,sticker_image_url,live_avg_brix,live_avg_carton_weight,live_avg_total_defect,live_has_critical,live_pallet_count,live_sample_count,seasons(name)')
           .eq('season_id', sid)
           .order('date', {ascending:false})
           .limit(2000));}
@@ -17788,7 +17789,7 @@ function App(){
               var varietyName=varietiesIdToName[r.variety_id]||r.variety_id||'';
               var variety2Name=varietiesIdToName[r.variety2_id]||r.variety2_id||'';
               var varietyTypeName=r.variety_type||'single';
-              var clientName=(r.sub_client_id&&subClientsIdToName[r.sub_client_id])||clientsIdToName[r.client_id]||r.client_id||'';
+              var clientName=(r.sub_client_id&&subClientsIdToName[r.sub_client_id])||clientsIdToName[r.client_id]||r.field_crop_client||r.client_id||'';
               var countryName=countriesIdToName[r.country_id]||r.country_id||'';
               var farmName=farmsIdToName[r.farm_id]||r.farm_id||'';
               var clsName=classesIdToName[r.class_id]||r.class_id||'';

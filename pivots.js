@@ -122,7 +122,20 @@ var PT_BAG_KG={};
 function ptBagKg(name){var b=PT_BAG_TYPES.find(function(x){return x.name===name;});return b?b.kg:(PT_BAG_KG[name]||null);}
 /* Section helpers work on a {defect_key: value} map (one bag, or a lot average) */
 function ptSectionTotal(defs,sectionName,sections){var sec=(sections||PT_DEFECT_SECTIONS).find(function(s){return s.section===sectionName;});if(!sec)return 0;return sec.items.reduce(function(t,d){return t+(parseFloat((defs||{})[d.key])||0);},0);}
+/* TEMPORARY Field crops clients (Tarek 2026-12-20): table field_crop_clients, edited in Admin > System config.
+   The potato form suggests these names and saves the picked one in inspections.field_crop_client. To be replaced later. */
+var PT_FC_CLIENTS=[];
+function ptLoadFcClients(){
+  if(typeof supabase==='undefined') return Promise.resolve(PT_FC_CLIENTS);
+  return supabase.from('field_crop_clients').select('name').eq('active',true).order('sort_order').order('name').then(function(r){
+    if(!r.error&&r.data) PT_FC_CLIENTS=r.data.map(function(x){return x.name;});
+    return PT_FC_CLIENTS;
+  },function(){return PT_FC_CLIENTS;});
+}
+/* the list's own spelling of a typed name, or null when it is not on the list */
+function ptFcMatch(name){var k=(name||'').trim().toLowerCase();if(!k)return null;for(var i=0;i<PT_FC_CLIENTS.length;i++){if(PT_FC_CLIENTS[i].toLowerCase()===k)return PT_FC_CLIENTS[i];}return null;}
 function ptApplyBootstrap(cfg){
+  ptLoadFcClients();
   try{
     /* Bag types (+ nominal kg), size grades and outcomes come from products.specifics (potatoes):
        the database wins; the constants above are only a fallback if it is empty. */
@@ -1631,6 +1644,7 @@ function PivotsInspectionForm(props){
       class_id:lookupId(config.classesIdMap,cls),
       client_id:lookupId(config.clientsIdMap,client),
       sub_client_id:lookupId(config.subClientNameToId,client),
+      field_crop_client:ptFcMatch(client),
       country_id:lookupId(config.countriesIdMap,country),
       farm_id:lookupId(config.farmsIdMap,farm),
       farm2_id:lookupId(config.farmsIdMap,farm2),
@@ -2226,7 +2240,7 @@ function PivotsInspectionForm(props){
   }
   var varieties=config.varieties[cropId]||CITRUS_VARIETIES;
   var classes=config.classes||CITRUS_CLASSES;
-  var clients=(config.inspSubClients&&config.inspSubClients.length?config.inspSubClients:config.clients)||[];
+  var clients=PT_FC_CLIENTS.length?PT_FC_CLIENTS:((config.inspSubClients&&config.inspSubClients.length?config.inspSubClients:config.clients)||[]);
   var countries=config.countries||[];
   var farms=config.farms||[];
 
@@ -3101,6 +3115,8 @@ function buildPotatoesSavePayload(ctx, newBatch, userId, seasonId, isEditFlag, e
   pl.inspection.extra_varieties=(newBatch.extraVarieties||[]).filter(Boolean);
   pl.inspection.variety_name=newBatch.variety||null;
   pl.inspection.variety2_name=newBatch.variety2||null;
+  /* temporary Field crops client list (sent on every save, so clearing the client clears it) */
+  pl.inspection.field_crop_client=ptFcMatch(newBatch.client);
   var srcRows=[];(newBatch.pallets||[]).forEach(function(p){(p.rows||[]).forEach(function(r){srcRows.push(r);});});
   var k=0;
   (pl.pallets||[]).forEach(function(pr){(pr.samples||[]).forEach(function(sm){var r=srcRows[k++]||{};sm.sample_variety_text=r.sampleVariety||null;});});
@@ -3125,7 +3141,7 @@ var PT_LD_FAIL='Part of the saved inspection did not load, so saving now could e
 function ptNetErr(res){var m=(res.error&&res.error.message)||'';return res.status===0||/failed to fetch|load failed|networkerror|network request|timeout|aborted/i.test(m);}
 /* a chosen name with no id would be saved as empty: stop instead */
 function ptNoId(nb,h){
-  var o=[];[['Variety',nb.variety,h.variety_id],['Variety 2',nb.varietyType==='mixed'&&nb.variety2,h.variety2_id],['Farm',nb.farm,h.farm_id],['Farm 2',nb.farm2,h.farm2_id],['Farm 3',nb.farm3,h.farm3_id],['Farm 4',nb.farm4,h.farm4_id],['Client',nb.client,h.sub_client_id||h.client_id],['Country',nb.country,h.country_id]]
+  var o=[];[['Variety',nb.variety,h.variety_id],['Variety 2',nb.varietyType==='mixed'&&nb.variety2,h.variety2_id],['Farm',nb.farm,h.farm_id],['Farm 2',nb.farm2,h.farm2_id],['Farm 3',nb.farm3,h.farm3_id],['Farm 4',nb.farm4,h.farm4_id],['Client',nb.client,h.sub_client_id||h.client_id||h.field_crop_client],['Country',nb.country,h.country_id]]
     .forEach(function(x){if(x[1]&&!x[2])o.push(x[0]+' “'+x[1]+'”');});return o;
 }
 /* our lost try did save: the removals it logged are not sent again */
@@ -3831,7 +3847,50 @@ function PtSpecificsAdmin(props){
 }
 function ptPortal(x){return window.ReactDOM&&ReactDOM.createPortal?ReactDOM.createPortal(x,document.body):x;}
 
+/* Admin > System config: TEMPORARY Field crops clients list (admins only can change it; RLS fcc_admin_write) */
+function PtClientsAdmin(){
+  var s1=useState(null),rows=s1[0],setRows=s1[1];
+  var s2=useState(''),nm=s2[0],setNm=s2[1];
+  var s3=useState(null),ed=s3[0],setEd=s3[1];   /* {id,name} while renaming */
+  var s4=useState(false),busy=s4[0],setBusy=s4[1];
+  var s5=useState(''),q=s5[0],setQ=s5[1];
+  function load(){supabase.from('field_crop_clients').select('id,name,active,sort_order').order('sort_order').order('name').then(function(r){
+    if(r.error){setRows([]);window.alert(r.error.message);return;}setRows(r.data||[]);ptLoadFcClients();});}
+  React.useEffect(load,[]);
+  function err(m){return /duplicate|unique/i.test(m||'')?'That client is already on the list.':m;}
+  function add(){var v=nm.trim();if(!v||busy)return;setBusy(true);
+    var mx=(rows||[]).reduce(function(a,r){return Math.max(a,r.sort_order||0);},0);
+    supabase.from('field_crop_clients').insert([{name:v,sort_order:mx+10}]).then(function(r){setBusy(false);if(r.error){window.alert(err(r.error.message));return;}setNm('');load();});}
+  function saveName(){var v=(ed&&ed.name||'').trim();if(!v||busy)return;setBusy(true);
+    supabase.from('field_crop_clients').update({name:v}).eq('id',ed.id).then(function(r){setBusy(false);if(r.error){window.alert(err(r.error.message));return;}setEd(null);load();});}
+  function toggle(r){supabase.from('field_crop_clients').update({active:!r.active}).eq('id',r.id).then(function(x){if(x.error){window.alert(x.error.message);return;}load();});}
+  function del(r){if(!window.confirm('Delete “'+r.name+'” from the list? Inspections that already saved it keep the name.'))return;
+    supabase.from('field_crop_clients').delete().eq('id',r.id).then(function(x){if(x.error){window.alert(x.error.message);return;}load();});}
+  var list=(rows||[]).filter(function(r){return !q||r.name.toLowerCase().indexOf(q.toLowerCase())>=0;});
+  var on=(rows||[]).filter(function(r){return r.active;}).length;
+  var btn={fontSize:12,padding:'4px 10px'};
+  return ce('div',{className:'card',style:{marginBottom:16}},
+    ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12,flexWrap:'wrap',marginBottom:10}},
+      ce('div',null,
+        ce('h3',{style:{fontSize:14,fontWeight:600,marginBottom:4}},'Field crops clients ',ce('span',{style:{fontSize:10,fontWeight:600,color:'var(--amber,#b26a00)',background:'rgba(178,106,0,.1)',borderRadius:10,padding:'2px 8px',marginLeft:4,verticalAlign:'middle'}},'TEMPORARY')),
+        ce('p',{style:{fontSize:12,color:'var(--text3)',maxWidth:560}},'The Client choices in Field crops (potato) inspections. A temporary list until the real client list is ready; inspections keep the name they saved. '+(rows?on+' in use'+(rows.length>on?', '+(rows.length-on)+' turned off':''):''))),
+      ce('input',{className:'form-input',value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Search…',style:{maxWidth:200,fontSize:13}})),
+    rows===null?ce('div',{style:{fontSize:12,color:'var(--text3)'}},'Loading…'):
+    ce('div',{style:{maxHeight:360,overflow:'auto',border:'1px solid var(--border)',borderRadius:8}},
+      list.length?list.map(function(r){var editing=ed&&ed.id===r.id;
+        return ce('div',{key:r.id,style:{display:'flex',alignItems:'center',gap:8,padding:'7px 10px',borderBottom:'1px solid var(--border)',opacity:r.active?1:.55}},
+          editing?ce('input',{className:'form-input',autoFocus:true,value:ed.name,onChange:function(e){setEd({id:r.id,name:e.target.value});},onKeyDown:function(e){if(e.key==='Enter')saveName();if(e.key==='Escape')setEd(null);},style:{flex:1,fontSize:13}})
+                 :ce('div',{style:{flex:1,fontSize:13}},r.name,r.active?null:ce('span',{style:{fontSize:11,color:'var(--text3)',marginLeft:6}},'(turned off)')),
+          editing?ce('button',{type:'button',className:'btn btn-sm btn-primary',style:btn,disabled:busy,onClick:saveName},'Save'):ce('button',{type:'button',className:'btn btn-sm',style:btn,title:'Rename',onClick:function(){setEd({id:r.id,name:r.name});}},'✎ Edit'),
+          editing?ce('button',{type:'button',className:'btn btn-sm',style:btn,onClick:function(){setEd(null);}},'Cancel'):ce('button',{type:'button',className:'btn btn-sm',style:btn,onClick:function(){toggle(r);}},r.active?'Turn off':'Turn on'),
+          editing?null:ce('button',{type:'button',className:'btn btn-sm',style:btn,title:'Delete','aria-label':'Delete',onClick:function(){del(r);}},'✕'));})
+      :ce('div',{style:{padding:12,fontSize:12,color:'var(--text3)'}},q?'No client matches.':'No clients yet.')),
+    ce('div',{style:{display:'flex',gap:8,marginTop:10}},
+      ce('input',{className:'form-input',value:nm,onChange:function(e){setNm(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')add();},placeholder:'New client name',style:{flex:1,maxWidth:320,fontSize:13}}),
+      ce('button',{type:'button',className:'btn btn-sm btn-primary',disabled:busy||!nm.trim(),onClick:add},'+ Add client')));
+}
 window.Pivots={
+  ClientsAdmin:PtClientsAdmin,
   ReviewExtras:PtReviewExtras,
   SpecificsAdmin:PtSpecificsAdmin,
   logIds:ptLogIds,phLabel:function(k,v){return ptPhName(k==='pack'?PT_PACK_LOC:PT_HARVEST,v);},
