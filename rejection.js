@@ -140,6 +140,16 @@ function rid(){try{return crypto.randomUUID();}catch(e){return Date.now().toStri
 @media (max-width:600px){.vr-tabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}}
 .vr-cfg{display:grid;grid-template-columns:1.4fr 1fr 1fr 90px 40px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
 .vr-cfg.h{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:600;border-bottom:2px solid var(--border2)}
+.vr-mp{position:relative;display:inline-block}
+.vr-mp-btn{display:inline-flex;align-items:center;gap:8px;min-height:36px;max-width:240px;padding:6px 10px;font:13px var(--font-body);color:var(--text);background:#fff;border:1px solid var(--border2);border-radius:6px;cursor:pointer;text-align:left}
+.vr-mp-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vr-mp-btn i{font-style:normal;color:var(--text3);font-size:10px;margin-left:auto}
+.vr-mp-pop{position:absolute;z-index:60;top:calc(100% + 4px);left:0;min-width:240px;max-height:300px;overflow:auto;background:#fff;border:1px solid var(--border2);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:6px}
+.vr-mp-opt{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:5px;font-size:13px;cursor:pointer;color:var(--text)}
+.vr-mp-opt:hover{background:var(--bg2,#f3f2ee)}
+.vr-mp-opt.all{font-weight:600;border-bottom:1px solid var(--border);border-radius:5px 5px 0 0;margin-bottom:4px}
+.vr-mp-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px 2px;border-top:1px solid var(--border);margin-top:4px;font-size:12px;color:var(--text3)}
+@media (pointer:coarse){.vr-mp-btn,.vr-mp-opt{min-height:44px}}
 @media (max-width:700px){.vr-cfg{grid-template-columns:1fr 1fr}.vr-cfg.h{display:none}}
 .vr-info{background:#e8eeff;border:1px solid #a0b4e8;color:#2a50c0;border-radius:6px;padding:8px 10px;font-size:12px;margin-top:10px}
 .vr-warn{background:var(--amber-bg);border:1px solid var(--amber-border);color:#7a4a10;border-radius:6px;padding:8px 10px;font-size:12px;margin-top:10px}
@@ -828,12 +838,32 @@ function QueuePage(props){
 }
 
 /* ───────────────────────────── admin config ───────────────────────────── */
+/* Multi-pick dropdown (Admin config notify list): no ticks = all */
+function MultiPick(props){
+  var o=uS(false),open=o[0],setOpen=o[1];var ref=React.useRef(null);
+  var val=props.value||[],items=props.items||[];
+  React.useEffect(function(){if(!open)return;function f(e){if(ref.current&&!ref.current.contains(e.target))setOpen(false);}function k(e){if(e.key==='Escape')setOpen(false);}
+    document.addEventListener('mousedown',f);document.addEventListener('touchstart',f);document.addEventListener('keydown',k);
+    return function(){document.removeEventListener('mousedown',f);document.removeEventListener('touchstart',f);document.removeEventListener('keydown',k);};},[open]);
+  var names=items.filter(function(x){return val.indexOf(x.id)>=0;}).map(function(x){return x.name;});
+  var label=!val.length?props.allLabel:names.length<=2?names.join(', '):names[0]+' +'+(names.length-1)+' more';
+  function tog(id){props.onChange(val.indexOf(id)>=0?val.filter(function(x){return x!==id;}):val.concat([id]));}
+  return h('div',{className:'vr-mp',ref:ref},
+    h('button',{type:'button',className:'vr-mp-btn','aria-haspopup':'listbox','aria-expanded':open,title:names.join(', ')||props.allLabel,onClick:function(){setOpen(!open);}},h('span',null,label),h('i',null,'\u25BE')),
+    open?h('div',{className:'vr-mp-pop',role:'listbox','aria-multiselectable':true},
+      h('label',{className:'vr-mp-opt all'},h('input',{type:'checkbox',checked:!val.length,onChange:function(){props.onChange([]);}}),props.allLabel),
+      items.map(function(x){return h('label',{key:x.id,className:'vr-mp-opt'},h('input',{type:'checkbox',checked:val.indexOf(x.id)>=0,onChange:function(){tog(x.id);}}),x.name);}),
+      h('div',{className:'vr-mp-foot'},h('span',null,val.length?val.length+' picked':'All'),h('button',{type:'button',className:'btn btn-sm',onClick:function(){setOpen(false);}},'Done'))):null);
+}
+function scopeNames(ids,single,list,allLabel){var a=ids&&ids.length?ids:(single?[single]:[]);if(!a.length)return allLabel;
+  return a.map(function(id){var x=list.find(function(y){return y.id===id;});return x?x.name:id;}).join(', ');}
+
 VR.AdminConfig=function(props){return h(AdminConfig,props);};
 var ROLE_OPTS=[['qc_manager','QC Manager'],['qc_supervisor','QC Supervisor'],['ph_manager','Packhouse Manager'],['admin','Admin'],['power_user','Power User'],['commercial','Commercial / Export'],['executive','Executive'],['board','Senior Board']];
 function AdminConfig(props){
   var cfg=props.config||{};
   var nl=uS(null),users=uS([]),reasons=uS(null),prod=uS('citrus');
-  var add=uS({kind:'role',role:'qc_manager',user_id:'',product_id:'',packhouse_id:'',audience:'all'});
+  var add=uS({kind:'role',role:'qc_manager',user_id:'',products:[],packhouses:[],audience:'all'});
   var nr=uS({label_en:'',label_ar:'',note_required:false});
   function loadNl(){supabase.from('rejection_notify_list').select('*').order('created_at').then(function(r){nl[1](r.error?[]:(r.data||[]));if(r.error)VR.toast(r.error.message,true);});}
   function loadReasons(){supabase.from('rejection_reasons').select('*').eq('product_id',prod[0]).order('sort_order').then(function(r){reasons[1](r.error?[]:(r.data||[]));});}
@@ -845,7 +875,7 @@ function AdminConfig(props){
   function roleName(r){var o=ROLE_OPTS.find(function(x){return x[0]===r;});return o?o[1]:r;}
   function roleCount(row){return users[0].filter(function(u){return u.role===row.role;}).length;}
   function addRow(){var a=add[0];if(a.kind==='user'&&!a.user_id){VR.toast('Pick a user',true);return;}
-    supabase.from('rejection_notify_list').insert([{kind:a.kind,role:a.kind==='role'?a.role:null,user_id:a.kind==='user'?a.user_id:null,product_id:a.product_id||null,packhouse_id:a.packhouse_id||null,audience:a.audience==='board'?'board':'all'}]).then(function(r){if(r.error){VR.toast(r.error.message,true);return;}loadNl();});}
+    supabase.from('rejection_notify_list').insert([{kind:a.kind,role:a.kind==='role'?a.role:null,user_id:a.kind==='user'?a.user_id:null,product_ids:a.products.length?a.products:null,packhouse_ids:a.packhouses.length?a.packhouses:null,audience:a.audience==='board'?'board':'all'}]).then(function(r){if(r.error){VR.toast(r.error.message,true);return;}loadNl();});}
   function delRow(id){if(!window.confirm('Remove this recipient from the notify list?'))return;supabase.from('rejection_notify_list').delete().eq('id',id).then(function(r){if(r.error){VR.toast(r.error.message,true);return;}loadNl();});}
   function addReason(){var x=nr[0];if(!x.label_en.trim()||!x.label_ar.trim()){VR.toast('Add the reason in English and Arabic',true);return;}
     var key=x.label_en.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)||('r'+Date.now());
@@ -856,18 +886,18 @@ function AdminConfig(props){
   return h('div',null,
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb'}),'Rejection notify list'),
       h('div',{className:'vr-cfg h'},h('div',null,'Recipient'),h('div',null,'Product'),h('div',null,'Packhouse'),h('div',null,'Kind'),h('div',null)),
-      nl[0]===null?h('div',{className:'vr-sub'},'Loading…'):nl[0].map(function(r){var p=products.find(function(x){return x.id===r.product_id;}),q=phs.find(function(x){return x.id===r.packhouse_id;});
+      nl[0]===null?h('div',{className:'vr-sub'},'Loading…'):nl[0].map(function(r){
         return h('div',{key:r.id,className:'vr-cfg'},
           h('div',null,r.kind==='role'?h('b',null,roleName(r.role)):uName(r.user_id),r.kind==='role'?h('div',{className:'vr-sub'},'everyone with this role who can open the lot · '+roleCount(r)+' today'):null),
-          h('div',null,p?p.name:'All products'),h('div',null,q?q.name:'All'),
+          h('div',null,scopeNames(r.product_ids,r.product_id,cfg.products||[],'All products')),h('div',null,scopeNames(r.packhouse_ids,r.packhouse_id,cfg.packhouses||[],'All packhouses')),
           h('div',null,h('span',{className:'vr-badge '+(r.kind==='role'?'vr-b-board':'vr-b-leg')},r.kind==='role'?'Role':'User'),r.audience==='board'?h('div',{style:{marginTop:4}},h('span',{className:'vr-badge vr-b-board'},'Board emails only')):null),
           h('div',null,h('button',{type:'button',className:'btn btn-sm',onClick:function(){delRow(r.id);}},'✕')));}),
       h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',marginTop:10}},
         h('select',Object.assign({},sel,{value:add[0].kind,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{kind:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:'role'},'Role'),h('option',{value:'user'},'User')),
         add[0].kind==='role'?h('select',Object.assign({},sel,{value:add[0].role,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{role:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),ROLE_OPTS.map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);})):
           h('select',Object.assign({},sel,{value:add[0].user_id,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{user_id:v});});},style:{width:'auto',maxWidth:220,padding:'6px 8px',fontSize:13}}),h('option',{value:''},'Pick a DalOS user…'),users[0].map(function(u){return h('option',{key:u.id,value:u.id},u.full_name+' ('+u.role+')');})),
-        h('select',Object.assign({},sel,{value:add[0].product_id,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{product_id:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:''},'All products'),products.map(function(p){return h('option',{key:p.id,value:p.id},p.name);})),
-        h('select',Object.assign({},sel,{value:add[0].packhouse_id,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{packhouse_id:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:''},'All packhouses'),phs.map(function(p){return h('option',{key:p.id,value:p.id},p.name);})),
+        h(MultiPick,{items:products,value:add[0].products,allLabel:'All products',onChange:function(v){add[1](function(p){return Object.assign({},p,{products:v});});}}),
+        h(MultiPick,{items:phs,value:add[0].packhouses,allLabel:'All packhouses',onChange:function(v){add[1](function(p){return Object.assign({},p,{packhouses:v});});}}),
         h('select',Object.assign({},sel,{value:add[0].audience,onChange:function(e){var v=e.target.value;add[1](function(p){return Object.assign({},p,{audience:v});});},style:{width:'auto',padding:'6px 8px',fontSize:13}}),h('option',{value:'all'},'Every rejection email'),h('option',{value:'board'},'Sent-to-board email only')),
         h('button',{type:'button',className:'btn btn-sm btn-primary',onClick:addRow},'+ Add recipient')),
       h('div',{className:'vr-info'},'A Role row reaches everyone with that role who can open the lot’s packhouse, checked when the email is sent. One email per person per event. No outside email addresses: the email asks people to sign in. \u201cBoard emails only\u201d rows (the Senior Board) get only the email when a QC manager sends a lot to the board.')),
