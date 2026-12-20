@@ -2631,8 +2631,8 @@ function PivotsInspectionForm(props){
       ),
       /* GRAPES session banner */
       false,
-      /* HEADER CARD */
-      ce('div',{className:'card',style:{marginBottom:12}},
+      /* HEADER CARD: raised so the Client suggestions open over the Label sticker card below */
+      ce('div',{className:'card',style:{marginBottom:12,position:'relative',zIndex:3}},
         ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}},
           ce('div',{className:'section-title',style:{marginBottom:0}},
             ce('div',{className:'section-title-bar',style:{background:'#2b5c3f'}}),'Inspection header',
