@@ -124,16 +124,19 @@ function ptBagKg(name){var b=PT_BAG_TYPES.find(function(x){return x.name===name;
 function ptSectionTotal(defs,sectionName,sections){var sec=(sections||PT_DEFECT_SECTIONS).find(function(s){return s.section===sectionName;});if(!sec)return 0;return sec.items.reduce(function(t,d){return t+(parseFloat((defs||{})[d.key])||0);},0);}
 /* TEMPORARY Field crops clients (Tarek 2026-12-20): table field_crop_clients, edited in Admin > System config.
    The potato form suggests these names and saves the picked one in inspections.field_crop_client. To be replaced later. */
-var PT_FC_CLIENTS=[];
+var PT_FC_CLIENTS=[];   /* names in use: the form's suggestions */
+var PT_FC_ALL=[];       /* every name, turned-off ones too: a saved inspection keeps its client after the name is turned off */
 function ptLoadFcClients(){
   if(typeof supabase==='undefined') return Promise.resolve(PT_FC_CLIENTS);
-  return supabase.from('field_crop_clients').select('name').eq('active',true).order('sort_order').order('name').then(function(r){
-    if(!r.error&&r.data) PT_FC_CLIENTS=r.data.map(function(x){return x.name;});
+  return supabase.from('field_crop_clients').select('name,active').order('sort_order').order('name').then(function(r){
+    if(!r.error&&r.data){PT_FC_ALL=r.data.map(function(x){return x.name;});PT_FC_CLIENTS=r.data.filter(function(x){return x.active;}).map(function(x){return x.name;});}
     return PT_FC_CLIENTS;
   },function(){return PT_FC_CLIENTS;});
 }
 /* the list's own spelling of a typed name, or null when it is not on the list */
-function ptFcMatch(name){var k=(name||'').trim().toLowerCase();if(!k)return null;for(var i=0;i<PT_FC_CLIENTS.length;i++){if(PT_FC_CLIENTS[i].toLowerCase()===k)return PT_FC_CLIENTS[i];}return null;}
+function ptFcMatch(name){var k=(name||'').trim().toLowerCase();if(!k)return null;for(var i=0;i<PT_FC_ALL.length;i++){if(PT_FC_ALL[i].toLowerCase()===k)return PT_FC_ALL[i];}return null;}
+/* the name to store: a listed name, or the client the inspection was opened with when it is unchanged (renamed or deleted since) */
+function ptFcName(nb){var c=(nb.client||'').trim();return ptFcMatch(c)||(c&&nb.fcKeep&&c===nb.fcKeep?c:null);}
 function ptApplyBootstrap(cfg){
   ptLoadFcClients();
   try{
@@ -1083,6 +1086,7 @@ function PivotsInspectionForm(props){
       date:date,lot:(lot||'').trim(),container:ptShipRef(),transportMode:transportMode,vessel:vessel.trim(),truckNo:truckNo.trim(),packLoc:ptPhState==='ok'?packLoc:undefined,harvestType:ptPhState==='ok'?harvestType:undefined,dataLoggers:ptPhState==='ok'?loggers:undefined,removedBags:removedBags,recycledBags:rcPayload(),reOf:reOf?reOf.id:null,reReason:reReason,reNote:reNote.trim(),pictures:ptPicsState==='ok'?ptPics.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:(p.caption||'').trim()||null};}):undefined,variety:variety,variety2:variety2,varietyType:varietyType,category:category,category2:category2,cls:cls,
       season:config.activeSeason||'2025/26',
       client:client,
+      fcKeep:batch?(batch.client||''):'',
       country:country,
       farm:farm,
       plot:plot,
@@ -3116,7 +3120,7 @@ function buildPotatoesSavePayload(ctx, newBatch, userId, seasonId, isEditFlag, e
   pl.inspection.variety_name=newBatch.variety||null;
   pl.inspection.variety2_name=newBatch.variety2||null;
   /* temporary Field crops client list (sent on every save, so clearing the client clears it) */
-  pl.inspection.field_crop_client=ptFcMatch(newBatch.client);
+  pl.inspection.field_crop_client=ptFcName(newBatch);
   var srcRows=[];(newBatch.pallets||[]).forEach(function(p){(p.rows||[]).forEach(function(r){srcRows.push(r);});});
   var k=0;
   (pl.pallets||[]).forEach(function(pr){(pr.samples||[]).forEach(function(sm){var r=srcRows[k++]||{};sm.sample_variety_text=r.sampleVariety||null;});});
