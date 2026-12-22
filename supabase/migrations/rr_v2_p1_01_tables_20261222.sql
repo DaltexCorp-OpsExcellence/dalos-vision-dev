@@ -1,4 +1,4 @@
--- rr_v2_p1_01_tables_20261222 — DRAFT FOR REVIEW, NOT APPLIED (shared DB = prod)
+-- rr_v2_p1_01_tables_20261222 — APPLIED 2026-12-22 (version 20261222191712; shared DB = prod)
 -- Rejection review v2, Part 1, script 1 of the build: the separate test tables only.
 --
 -- Adds:    rr_step_assignments (config), rr_cases (one per rejection round), rr_tasks, rr_events (history + notes),
