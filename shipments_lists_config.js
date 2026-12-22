@@ -20,7 +20,7 @@ var GROUPS=[
   {t:'JDE',keys:['@jde']}
 ];
 /* 2026-11-23: Other crops lists (ref_options, codes + Arabic/English labels, RPC writes only) live on this same page; shipments_ref_options.js draws them */
-if(window.SV2Ref&&typeof window.SV2Ref.mountEditor==='function')GROUPS.push({t:'Other crops',keys:['@oc']});
+if(window.SV2Ref&&typeof window.SV2Ref.mountEditor==='function')GROUPS.push({t:'Field crops',keys:['@oc']});
 var PRODUCTS=[['citrus','Citrus'],['grapes','Grapes'],['mango','Mango'],['pomegranate','Pomegranate']];
 var PNAME={citrus:'Citrus',grapes:'Grapes',mango:'Mango',pomegranate:'Pomegranate',potatoes:'Potatoes'};
 var CSS=[
@@ -85,7 +85,7 @@ function mount(body,ctx){
     GROUPS.map(function(g){return ONLY?{t:g.t,keys:g.keys.filter(function(k){return k===ONLY;})}:g;}).filter(function(g){return g.keys.length&&!(g.keys[0]==='@jde'&&!R.can_manage_jde)&&!(g.keys[0]==='@oc'&&!R.full);}).forEach(function(g){
       var box=mk('div');box.appendChild(mk('div','sv2c-gt',g.t));var chips=mk('div','sv2c-chips');
       g.keys.forEach(function(k){
-        var c=mk('button','sv2c-chip',k==='@aliases'?'Spelling matches':k==='@jde'?'JDE codes (citrus)':k==='@oc'?'Other crops lists':(L[k]||k));c.type='button';
+        var c=mk('button','sv2c-chip',k==='@aliases'?'Spelling matches':k==='@jde'?'JDE codes (citrus)':k==='@oc'?'Field crops lists':(L[k]||k));c.type='button';
         c.setAttribute('aria-pressed',st.key===k?'true':'false');
         c.addEventListener('click',function(){st.key=k;st.editing=null;st.msg=null;st.q='';drawGroups();load();});
         chips.appendChild(c);
@@ -230,7 +230,7 @@ function mount(body,ctx){
     var isA=st.key==='@aliases';
     var shared=!isA&&!!SHARED[st.key];
     card.appendChild(mk('h3',null,isA?'Spelling matches':(L[st.key]||st.key)+(shared?' · all products':'')));
-    if(shared)card.appendChild(mk('div','sv2c-note','One list for every product (Citrus, Grapes, Mango, Pomegranate, Potatoes, Other crops). Admins, power users and every list editor can add, rename or turn off ports here, whichever product this was opened from. Shipments keep their saved values.'));
+    if(shared)card.appendChild(mk('div','sv2c-note','One list for every product (Citrus, Grapes, Mango, Pomegranate, Potatoes, Field crops). Admins, power users and every list editor can add, rename or turn off ports here, whichever product this was opened from. Shipments keep their saved values.'));
     card.appendChild(mk('div','sv2c-count',isA?'Sheet spelling → DalOS name. Used to suggest the DalOS name in the intake form and by the one-time cleanup.':'Used in: New intake → '+(L[st.key]||st.key)+' (product-filtered, active values only)'));
     var bar=mk('div','sv2c-bar');
     var q=mk('input');q.type='search';q.placeholder='Search values…';q.setAttribute('aria-label','Search values');q.value=st.q;

@@ -26,7 +26,8 @@ var PRODUCT='other_crops';
 /* 2026-12-22 (Tarek): the same panel for Potatoes — its 12 Pivots lists in ref_options (product 'potatoes'). Stations, clients,
    countries and ports are shared master lists (Admin > System config), not here. Potatoes saves the option's TEXT, not its code. */
 var PT_LISTS_KEYS=['farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
-var NAMES={other_crops:'Other crops',potatoes:'Potatoes'};
+var NAMES={other_crops:'Field crops',   /* 2026-12-22 Tarek: same wording as the rest of Shipments */
+  potatoes:'Potatoes'};
 function prodOf(p){return p==='potatoes'?'potatoes':PRODUCT;}
 function listsFor(p){if(prodOf(p)!=='potatoes')return LISTS;return PT_LISTS_KEYS.map(function(k){for(var i=0;i<LISTS.length;i++)if(LISTS[i][0]===k)return LISTS[i];return [k,k,k];});}
 /* v0.2 (Ash): no writes in this build. Add / rename / turn off only show PENDING (no RPC is called). A later commit turns
