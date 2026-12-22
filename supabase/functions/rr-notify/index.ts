@@ -1,0 +1,150 @@
+// rr-notify — emails for Rejection Review v2, test stage. DRAFT, NOT DEPLOYED.
+// Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
+// notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
+// TEST STAGE: only Dummy season lots, and only TEST_RECIPIENT_IDS get mail. The real people are saved as would_send.
+// Emails carry the notes, Lot, Container and Client, and NO photos: recipients sign in to see them.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const TEST_RECIPIENT_IDS = ['f3d7ce1d-60db-42ae-8f74-14089c680812']
+const APP_URL = 'https://daloshq.com/dalos-vision-dev/'
+const FROM = 'DalOS Vision <vision@daltexcorp.com>'
+
+const json = (o: unknown, s = 200) =>
+  new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } })
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+const fmt = (iso?: string) => iso
+  ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(iso))
+  : ''
+const pct = (n: unknown) => n === null || n === undefined ? '' : `${Number(n)}%`
+
+const EXC: Record<string, string> = {
+  client: 'Client agreed', resorted: 'Re-sorted and re-checked', minor: 'Minor defect within tolerance', other: 'Other',
+}
+// kind: action = has a task to do; view = for information; outcome = the case is closed
+type Msg = { title: string; ar: string; tone: string; line: string; button: string }
+function message(event: string, kind: string, outcome?: string): Msg | null {
+  if (event === 'rr_opened') return kind === 'action'
+    ? { title: 'Action needed: rejection', ar: 'محتاج قرارك: فحص مرفوض', tone: '#b03030', button: 'Open and decide',
+        line: 'A lot was rejected and needs your review. The first reviewer to act decides for the group.' }
+    : { title: 'Inspection rejected', ar: 'اتّرفض فحص', tone: '#b03030', button: 'View lot',
+        line: 'A lot was rejected. This is for your information; the reviewers will decide.' }
+  if (event === 'rr_escalated') return { title: 'Board decision needed', ar: 'محتاج قرار مجلس الإدارة', tone: '#2a50c0', button: 'Open and decide',
+    line: 'A reviewer sent this lot to the board. The board’s decision is final.' }
+  if (event === 'rr_approved') return { title: 'Rejection approved', ar: 'اتأكّد الرفض', tone: '#b04010', button: 'View lot',
+    line: 'The rejection stands and the case is closed.' }
+  if (event === 'rr_exception') return { title: 'Exception granted', ar: 'اتمنح استثناء', tone: '#1e6b3a', button: 'View lot',
+    line: 'The lot can go ahead and the case is closed.' }
+  if (event === 'rr_board_decided') return outcome === 'board_exception'
+    ? { title: 'Board: exception granted', ar: 'مجلس الإدارة: اتمنح استثناء', tone: '#1e6b3a', button: 'View lot', line: 'The board allowed this lot. The case is closed.' }
+    : { title: 'Board: rejected', ar: 'مجلس الإدارة: مرفوض', tone: '#b03030', button: 'View lot', line: 'The board rejected this lot. The case is closed.' }
+  return null
+}
+
+const box = (t?: string) => t && String(t).trim()
+  ? `<div style="white-space:pre-wrap;background:#f0ede6;border-radius:6px;padding:6px 8px">${esc(t)}</div>`
+  : '<span style="color:#7a7668">—</span>'
+const mono = (t: unknown) => `<span style="font-family:monospace">${esc(t)}</span>`
+
+function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
+  const l = ctx.lot, r = ctx.rejection, ev = ctx.event, c = ctx.case
+  const rows: [string, string][] = [['Inspection', mono(c.inspection_id)]]
+  if (l.lot_number) rows.push(['Lot No', mono(l.lot_number)])
+  if (l.container_number) rows.push(['Container', mono(l.container_number)])
+  if (l.client) rows.push(['Client', esc(l.client)])
+  rows.push(['Product', esc([l.product, l.variety].filter(Boolean).join(' · '))], ['Packhouse', esc(l.packhouse)],
+    ['Reason', `<b>${esc(r.reason_en || r.reason_key || '—')}</b>`],
+    ['Inspector’s note', box(r.note)],
+    ['Evidence', `${r.files} file${r.files === 1 ? '' : 's'}`],
+    ['Rejected by', esc([r.by, fmt(r.at)].filter(Boolean).join(' · '))])
+  if (ev.event !== 'rr_opened' && c.expected_claim_pct !== null && c.expected_claim_pct !== undefined) rows.push(['Expected claim', `<b>${pct(c.expected_claim_pct)}</b>`])
+  if (ev.event === 'rr_escalated') {
+    rows.push(['Sent by', esc([ev.actor, fmt(ev.at)].filter(Boolean).join(' · '))], ['Note for the board', box(ev.note)])
+  } else if (ev.event !== 'rr_opened') {
+    rows.push(['Decision', `<b style="color:${m.tone}">${esc(m.title)}</b>`])
+    if (ev.exception_reason) rows.push(['Exception reason', esc(EXC[ev.exception_reason] || ev.exception_reason)])
+    if (c.final_claim_pct !== null && c.final_claim_pct !== undefined) rows.push(['Final claim', `<b>${pct(c.final_claim_pct)}</b>`])
+    rows.push(['Decision note', box(ev.note)],
+      ['Decided by', esc([ev.actor + (ev.admin_override ? ' (admin override)' : ''), fmt(ev.at)].filter(Boolean).join(' · '))])
+  }
+  const notes = (ctx.notes ?? []) as any[]
+  const thread = notes.length ? `<p style="margin:16px 0 6px;font-weight:bold">Notes on this lot (${notes.length})</p>` + notes.map((n) =>
+    `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 8px"><div style="font-size:12px;color:#7a7668">${esc([n.by, fmt(n.at)].filter(Boolean).join(' · '))}</div><div style="white-space:pre-wrap">${esc(n.note)}</div></div>`).join('') : ''
+  const why = kind === 'action' ? 'You get this because this lot is waiting for your decision.'
+    : kind === 'view' ? 'You get this because you are on the rejection notify list.' : 'You get this because you took part in this case or were told about it.'
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0ede6;padding:24px 10px"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #d0cbbe;border-radius:10px;overflow:hidden">
+<tr><td style="background:#1e2d22;padding:16px 22px;font-family:Georgia,serif;color:#fff;font-size:20px">
+<div style="font:11px Arial,sans-serif;letter-spacing:1.5px;color:#c8d4c0;margin-bottom:4px">DALOS VISION · REJECTION REVIEW</div>${esc(m.title)}
+<div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
+<tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
+<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>
+<p style="margin:0 0 10px">${esc(m.line)}</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
+${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
+</table>${thread}
+<p style="text-align:center;margin:20px 0 8px"><a href="${esc(link)}" style="display:inline-block;background:#2b5c3f;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:bold">${esc(m.button)}</a></p>
+<div style="background:#fdf3e0;border:1px solid #e8c87a;color:#7a4a10;border-radius:6px;padding:8px 10px;font-size:12px">For security, this email has no photos. Sign in to see the evidence.<br><span dir="rtl">للأمان، الإيميل ده مفيهوش صور. سجّل دخول عشان تشوف الإثبات.</span></div>
+</td></tr>
+<tr><td style="background:#f0ede6;padding:10px 22px;font:11px Arial,sans-serif;color:#7a7668">${why}</td></tr>
+</table></td></tr></table>`
+}
+
+Deno.serve(async (req) => {
+  try {
+    if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
+    const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      { auth: { autoRefreshToken: false, persistSession: false } })
+    const { data: key, error: kErr } = await db.rpc('rf_notify_key')
+    if (kErr || !key || (req.headers.get('x-rejection-key') ?? '') !== key) return json({ error: 'unauthorized' }, 401)
+
+    const body = await req.json().catch(() => ({}))
+    if (typeof body?.event_id !== 'string') return json({ error: 'bad request' }, 400)
+    const { data: ctx, error: cErr } = await db.rpc('rr_email_context', { p_event_id: body.event_id })
+    if (cErr) { console.log('context failed', cErr.message); return json({ error: cErr.message }, 500) }
+    if (!ctx) return json({ status: 'skipped', reason: 'event' })
+    if (ctx.is_dummy !== true) return json({ status: 'skipped', reason: 'test_stage_dummy_only' })
+    if (ctx.already_sent) return json({ status: 'skipped', reason: 'already_sent' })
+
+    const people: any[] = ctx.recipients ?? []
+    const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome))
+    const log = async (meta: Record<string, unknown>) => {
+      const { error } = await db.rpc('rr_email_log', { p_event_id: body.event_id, p_meta: {
+        ...meta, would_send: people.map((p) => ({ user_id: p.user_id, name: p.name, via: p.via, kind: p.kind })) } })
+      if (error) console.log('log failed', error.message)
+    }
+    const { data: testers, error: tErr } = await db.from('users').select('id,email,full_name').in('id', TEST_RECIPIENT_IDS).eq('active', true)
+    if (tErr) return json({ error: tErr.message }, 500)
+    const to = (testers ?? []).filter((t: any) => t.email)
+    if (!kinds.length || !to.length) {
+      await log({ count: 0, delivered: false, recipients: [] })
+      return json({ status: 'no_recipients' })
+    }
+
+    // one email per person for real; in testing, one per kind so each version can be checked
+    const link = `${APP_URL}?insp=${encodeURIComponent(ctx.case.inspection_id)}&rr=${encodeURIComponent(ctx.case.id)}`
+    const l = ctx.lot
+    const mails = kinds.flatMap((kind) => {
+      const m = message(ctx.event.event, kind, ctx.case.outcome)!
+      const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
+      const subject = `[TEST v2] ${m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
+        .replace(/[\r\n]+/g, ' ')
+      const page = html(ctx, m, kind, link, names)
+      return to.map((t: any) => ({ from: FROM, to: [t.email], subject, html: page }))
+    })
+    const r = await fetch('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + (Deno.env.get('RESEND_API_KEY') ?? ''), 'Content-Type': 'application/json',
+        'Idempotency-Key': 'rr-' + body.event_id }, // a repeated call for the same event is not mailed twice
+      body: JSON.stringify(mails),
+    })
+    const rb = await r.json().catch(() => ({}))
+    const ok = r.status >= 200 && r.status < 300
+    console.log('rr-notify', ctx.event.event, ctx.case.inspection_id, 'sent', mails.length, 'would go to', people.length, 'resend', r.status)
+    await log({ count: to.length, delivered: ok, recipients: to.map((t: any) => ({ user_id: t.id, name: t.full_name, via: 'test' })),
+      ...(ok ? {} : { error: JSON.stringify(rb).slice(0, 300) }) })
+    return json({ status: ok ? 'sent' : 'send_failed', mails: mails.length, would_send: people.length }, ok ? 200 : 502)
+  } catch (e) {
+    console.log('Error:', (e as Error).message)
+    return json({ error: (e as Error).message }, 500)
+  }
+})
