@@ -1,4 +1,4 @@
--- rr_v2_p1_02_functions_20261222 — DRAFT FOR REVIEW, NOT APPLIED (shared DB = prod)
+-- rr_v2_p1_02_functions_20261222 — APPLIED 2026-12-22 (version 20261222192938; shared DB = prod)
 -- Rejection review v2, Part 1, script 2 of the build: the step functions. Needs rr_v2_p1_01_tables_20261222.
 --
 -- For signed-in users:  rr_open_case, rr_review, rr_board_decide, rr_add_note, rr_mark_seen,
