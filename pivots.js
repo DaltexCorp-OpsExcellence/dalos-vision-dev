@@ -3382,7 +3382,7 @@ function PtRemoveAsk(props){
    (bags renumber on edit, so neither the number nor the row id follows it).
    Second inspection: inspections.reinspection_of = the earlier inspection's id; the last one in the
    chain counts. ptLk holds both for the listing; 'off' until the database part is there. */
-var PT_RC_REASONS=[['too_many_defects','Too many defects','عيوب كتيرة'],['too_much_sand','Too much sand','رمل كتير'],['wrong_size','Wrong size','حجم غير مطابق'],['other','Other','أخرى']];
+var PT_RC_REASONS=[['too_many_defects','Too many defects','عيوب كتيرة'],['too_much_sand','Too much sand','رمل كتير'],['wrong_size','Wrong size','حجم غير مطابق'],['processing_issue','Processing issue','عيوب تشغيل'],['other','Other','أخرى']];
 var PT_RE_REASONS=[['not_loaded','Not loaded for some days','لم يتم التحميل لعدة أيام'],['client_asked','Client asked','طلب العميل'],['storage','Storage problem','مشكلة تخزين'],['other','Other','أخرى']];
 function ptReason(L,k){var o=L.filter(function(x){return x[0]===k;})[0];return o?o[1]:(k||'');}
 function ptReasonAr(L,k){var o=L.filter(function(x){return x[0]===k;})[0];return o&&o[2]||'';}
