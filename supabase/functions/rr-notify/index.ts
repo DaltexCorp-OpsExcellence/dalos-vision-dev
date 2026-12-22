@@ -20,9 +20,18 @@ const pct = (n: unknown) => n === null || n === undefined ? '' : `${Number(n)}%`
 const EXC: Record<string, string> = {
   client: 'Client agreed', resorted: 'Re-sorted and re-checked', minor: 'Minor defect within tolerance', other: 'Other',
 }
-// kind: action = has a task to do; view = for information; outcome = the case is closed
+// kind: action = has a task to do; view = for information; outcome = the case is closed; alert = Admin, step is late
 type Msg = { title: string; ar: string; tone: string; line: string; button: string }
-function message(event: string, kind: string, outcome?: string): Msg | null {
+const ago = (h: number) => h < 48 ? '1 day' : `${Math.floor(h / 24)} days`
+function message(event: string, kind: string, outcome?: string, wait?: any): Msg | null {
+  if (event === 'rr_reminder' && wait) {
+    const t = ago(Number(wait.hours)), who = wait.step === 'board' ? 'the board' : 'the reviewers'
+    return kind === 'alert'
+      ? { title: `Overdue: no decision for ${t}`, ar: 'متأخر: لسه مفيش قرار', tone: '#b03030', button: 'Open case',
+          line: `This lot has been waiting for ${who} for ${t}. As an Admin, please follow up with them.` }
+      : { title: `Reminder: waiting ${t} for a decision`, ar: 'تذكير: فحص مستني قرارك', tone: '#b07010', button: 'Open and decide',
+          line: `Nobody has decided on this lot yet. It has been waiting for ${t}. The first person to act decides.` }
+  }
   if (event === 'rr_opened') return kind === 'action'
     ? { title: 'Action needed: rejection', ar: 'محتاج قرارك: فحص مرفوض', tone: '#b03030', button: 'Open and decide',
         line: 'A lot was rejected and needs your review. The first reviewer to act decides for the group.' }
@@ -59,6 +68,11 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
   if (ev.event !== 'rr_opened' && c.expected_claim_pct !== null && c.expected_claim_pct !== undefined) rows.push(['Expected claim', `<b>${pct(c.expected_claim_pct)}</b>`])
   if (ev.event === 'rr_escalated') {
     rows.push(['Sent by', esc([ev.actor, fmt(ev.at)].filter(Boolean).join(' · '))], ['Note for the board', box(ev.note)])
+  } else if (ev.event === 'rr_reminder') {
+    if (ctx.waiting?.step === 'board' && ctx.escalation) {
+      rows.push(['Sent by', esc([ctx.escalation.by, fmt(ctx.escalation.at)].filter(Boolean).join(' · '))], ['Note for the board', box(ctx.escalation.note)])
+    }
+    rows.push(['Waiting since', `<b style="color:${m.tone}">${esc(fmt(ctx.waiting?.since))}</b>`], ['Waiting for', esc((ctx.waiting?.on ?? []).join(', '))])
   } else if (ev.event !== 'rr_opened') {
     rows.push(['Decision', `<b style="color:${m.tone}">${esc(m.title)}</b>`])
     if (ev.exception_reason) rows.push(['Exception reason', esc(EXC[ev.exception_reason] || ev.exception_reason)])
@@ -70,6 +84,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
   const thread = notes.length ? `<p style="margin:16px 0 6px;font-weight:bold">Notes on this lot (${notes.length})</p>` + notes.map((n) =>
     `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 8px"><div style="font-size:12px;color:#7a7668">${esc([n.by, fmt(n.at)].filter(Boolean).join(' · '))}</div><div style="white-space:pre-wrap">${esc(n.note)}</div></div>`).join('') : ''
   const why = kind === 'action' ? 'You get this because this lot is waiting for your decision.'
+    : kind === 'alert' ? 'You get this because you are an Admin and this lot has waited more than 72 hours.'
     : kind === 'view' ? 'You get this because you are on the rejection notify list.' : 'You get this because you took part in this case or were told about it.'
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0ede6;padding:24px 10px"><tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #d0cbbe;border-radius:10px;overflow:hidden">
@@ -106,7 +121,7 @@ Deno.serve(async (req) => {
     if (ctx.already_sent) return json({ status: 'skipped', reason: 'already_sent' })
 
     const people: any[] = ctx.recipients ?? []
-    const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome))
+    const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting))
     const log = async (meta: Record<string, unknown>) => {
       const { error } = await db.rpc('rr_email_log', { p_event_id: body.event_id, p_meta: {
         ...meta, would_send: people.map((p) => ({ user_id: p.user_id, name: p.name, via: p.via, kind: p.kind })) } })
@@ -124,7 +139,7 @@ Deno.serve(async (req) => {
     const link = `${APP_URL}?insp=${encodeURIComponent(ctx.case.inspection_id)}&rr=${encodeURIComponent(ctx.case.id)}`
     const l = ctx.lot
     const mails = kinds.flatMap((kind) => {
-      const m = message(ctx.event.event, kind, ctx.case.outcome)!
+      const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting)!
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
       const subject = `[TEST v2] ${m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
         .replace(/[\r\n]+/g, ' ')
