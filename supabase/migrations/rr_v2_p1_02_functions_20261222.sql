@@ -329,7 +329,8 @@ BEGIN
     'gaps', (SELECT coalesce(jsonb_agg(jsonb_build_object('step', s.step, 'packhouse_id', h.id, 'packhouse', h.name,
                                                           'product_id', p.id, 'product', p.name) ORDER BY s.step DESC, h.name, p.name), '[]')
                FROM public.packhouses h
-               CROSS JOIN LATERAL unnest(h.product_ids) x(pid)
+               CROSS JOIN LATERAL jsonb_array_elements_text(
+                 CASE WHEN jsonb_typeof(h.product_ids) = 'array' THEN h.product_ids ELSE '[]' END) x(pid)   -- jsonb on live
                JOIN public.products p ON p.id = x.pid AND p.active
                CROSS JOIN (VALUES ('review'),('board')) s(step)
               WHERE h.active AND NOT EXISTS (SELECT 1 FROM public.fn_rr_named(s.step, p.id, h.id))));
