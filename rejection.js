@@ -990,4 +990,7 @@ function DetailCard(props){
 VR.deepLinkId=function(){try{var q=new URLSearchParams(location.search).get('insp');return q&&/^[A-Z]{2,3}-[A-Z0-9]+-\d{3,5}$/i.test(q)?q:null;}catch(e){return null;}};
 VR.clearDeepLink=function(){try{var u=new URL(location.href);if(u.searchParams.has('insp')){u.searchParams.delete('insp');history.replaceState(history.state,'',u.toString());}}catch(e){}};
 
+/* shared with rejection_v2.js (new review, test stage); nothing else uses this */
+VR.ui={h:h,uS:uS,ago:ago,fmtWhen:fmtWhen,nFiles:nFiles,sumRows:sumRows,scopeNames:scopeNames,NOTE_STYLE:NOTE_STYLE,EXC:EXC,EXC_AR:EXC_AR,ROLE_OPTS:ROLE_OPTS,DUMMY_SEASON:DUMMY_SEASON,
+  Lightbox:Lightbox,MultiPick:MultiPick,FullInspection:FullInspection};
 })();

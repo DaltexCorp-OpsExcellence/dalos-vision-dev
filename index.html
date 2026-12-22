@@ -997,9 +997,12 @@ var SV2_SALES_REGION_ENABLED=VISION_IS_DEV;
 </script>
 <script>/* Rejection flow (rejection.js, 2026-12-02): reject with reason + evidence → email → QC manager review → append-only log.
    ON on the staging host only. Prod sets REJECT_FLOW_ENABLED=true at promotion (and flips the notify-rejection edge fn out of test mode). */
-var REJECT_FLOW_ENABLED=VISION_IS_DEV;</script>
-<script src="rejection.js?v=75f550f959"></script>
-<script src="viewas.js?v=c40341fb5f"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
+var REJECT_FLOW_ENABLED=VISION_IS_DEV;
+/* Rejection Review v2, Part 1 (rejection_v2.js, 2026-12-22): TEST STAGE. Staging host only, Dummy season only. Stays off on prod until Tarek approves the cutover. */
+var REJECT_V2_ENABLED=VISION_IS_DEV;</script>
+<script src="rejection.js?v=f379bbe986"></script>
+<script src="rejection_v2.js?v=04bba13ccd"></script>
+<script src="viewas.js?v=55631c5f63"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
 <script src="vision.js?v=da4a68c205"></script>
 <script>
 /* Fade the entry splash once the app shell first paints (React commits to #root),

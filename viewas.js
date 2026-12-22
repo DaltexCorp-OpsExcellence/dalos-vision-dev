@@ -19,7 +19,7 @@ if(window.VISION_IS_DEV!==true)return;
 var KEY='dalos_viewas_v1';
 var nativeFetch=window.fetch.bind(window);
 var READ_RPC=/^(get_|list_|has_|is_|search_|fetch_|lookup_)/;
-var READ_NAMED={config_list_values:1,cqc_container_duplicate_check:1,compute_inspection_aggregates:1};
+var READ_NAMED={config_list_values:1,cqc_container_duplicate_check:1,compute_inspection_aggregates:1,rr_queue:1,rr_case:1,rr_admin_config:1,rr_preview:1};
 var real=null,bar=null,toastEl=null,blocked=0;
 
 function load(){try{var s=JSON.parse(sessionStorage.getItem(KEY)||'null');return s&&s.user&&s.by?s:null;}catch(e){return null;}}
