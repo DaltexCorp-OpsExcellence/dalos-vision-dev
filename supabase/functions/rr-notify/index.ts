@@ -35,7 +35,7 @@ function message(event: string, kind: string, outcome?: string, wait?: any): Msg
   if (event === 'rr_opened') return kind === 'action'
     ? { title: 'Action needed: rejection', ar: 'محتاج قرارك: فحص مرفوض', tone: '#b03030', button: 'Open and decide',
         line: 'A lot was rejected and needs your review. The first reviewer to act decides for the group.' }
-    : { title: 'Inspection rejected', ar: 'اتّرفض فحص', tone: '#b03030', button: 'View lot',
+    : { title: 'Inspection rejected', ar: 'فحص مرفوض', tone: '#b03030', button: 'View lot',
         line: 'A lot was rejected. This is for your information; the reviewers will decide.' }
   if (event === 'rr_escalated') return { title: 'Board decision needed', ar: 'محتاج قرار مجلس الإدارة', tone: '#2a50c0', button: 'Open and decide',
     line: 'A reviewer sent this lot to the board. The board’s decision is final.' }

@@ -24,7 +24,7 @@ const EXC: Record<string, string> = {
   client: 'Client agreed', resorted: 'Re-sorted and re-checked', minor: 'Minor defect within tolerance', other: 'Other',
 }
 const EVENT: Record<string, { title: string; ar: string; tone: string; line: string }> = {
-  rejected:      { title: 'Inspection rejected', ar: 'اتّرفض فحص', tone: '#b03030', line: 'An export inspection was rejected and is waiting for QC manager review.' },
+  rejected:      { title: 'Inspection rejected', ar: 'فحص مرفوض', tone: '#b03030', line: 'An export inspection was rejected and is waiting for QC manager review.' },
   qc_confirmed:  { title: 'Rejection confirmed', ar: 'اتأكّد الرفض', tone: '#b04010', line: 'The QC manager confirmed the rejection. The lot stays rejected.' },
   qc_exception:  { title: 'Exception granted', ar: 'اتمنح استثناء', tone: '#1e6b3a', line: 'The QC manager granted an exception. The lot can go ahead.' },
   sent_to_board: { title: 'Sent to the Senior Board', ar: 'اتبعت لمجلس الإدارة', tone: '#2a50c0', line: 'The QC manager sent this rejection to the Senior Board for a Special Accept or Special Reject.' },
