@@ -1,4 +1,4 @@
-// rr-evidence — opens the evidence photos of a Rejection Review v2 case. DRAFT, NOT DEPLOYED.
+// rr-evidence — opens the evidence photos of a Rejection Review v2 case. Deployed 2026-12-22.
 // Called by the app with the person's own sign-in (verify_jwt = true). Body: { case_id }.
 // Access is decided by rr_case, run AS THE PERSON: no access to the case, no links.
 // Only the files saved on that rejection are signed. File paths in the request are never used.

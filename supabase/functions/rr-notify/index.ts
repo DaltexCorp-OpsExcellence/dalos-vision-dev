@@ -1,4 +1,4 @@
-// rr-notify — emails for Rejection Review v2, test stage. DRAFT, NOT DEPLOYED.
+// rr-notify — emails for Rejection Review v2, test stage. Deployed 2026-12-22.
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
 // TEST STAGE: only Dummy season lots, and only TEST_RECIPIENT_IDS get mail. The real people are saved as would_send.

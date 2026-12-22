@@ -1,4 +1,4 @@
--- rr_v2_p1_03_email_20261222 — DRAFT FOR REVIEW, NOT APPLIED (shared DB = prod)
+-- rr_v2_p1_03_email_20261222 — APPLIED 2026-12-22 (version 20261222193558; shared DB = prod)
 -- Rejection review v2, Part 1, script 3: what the email function (rr-notify) needs. Needs scripts 1 and 2.
 -- DEPLOY rr-notify FIRST, then run this: the trigger starts calling it at once.
 --
