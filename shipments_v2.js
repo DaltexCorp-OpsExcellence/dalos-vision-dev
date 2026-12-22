@@ -638,7 +638,7 @@ function createInstance(host,O){
      '<button type="button" class="sv2-reset" id="sv2-resetbtn" data-act="resetAll">Reset filters</button>'+
      '<span class="sv2-sp"></span>'+
      (OC?'<button type="button" class="sv2-btn sec" data-act="ocCsv" title="Download the shown shipments as a CSV file (UTF-8, opens in Excel)">Export CSV</button>':'')+
-     (OC&&window.SV2Ref?'<button type="button" class="sv2-btn sec" data-act="ocConfig" id="sv2-occfg"'+(O.canConfigure?'':' hidden')+'>Configurations</button>':'')+   /* 2026-12-14: + the product's list editor (shown after the rights check) */
+     ((OC||PTM)&&window.SV2Ref?'<button type="button" class="sv2-btn sec" data-act="ocConfig" id="sv2-occfg"'+(O.canConfigure?'':' hidden')+'>Configurations</button>':'')+   /* 2026-12-22: + Potatoes (its own lists) */   /* 2026-12-14: + the product's list editor (shown after the rights check) */
      '<span class="sv2-vsw" role="group" aria-label="List view"><button type="button" data-act="view" data-v="container" id="sv2-vcont">By container</button>'+
      '<button type="button" data-act="view" data-v="rows" id="sv2-vrows">All rows</button></span>'+
      '<button type="button" class="sv2-btn" data-act="openCreate">+ New shipment</button>'+
@@ -2520,8 +2520,8 @@ function createInstance(host,O){
     var name=(CROP?PRODUCT_NAME.toLowerCase().replace(/[^0-9a-z]+/g,'-'):'other-crops')+'-shipments-'+(SEASON_NAME||'season').replace(/[^0-9A-Za-z]+/g,'-')+'.csv';
     try{var b=new Blob([txt],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
       setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},0);toast('CSV downloaded');}catch(e){showFormError('The CSV could not be made in this browser.');}}
-  function ocConfig(){if(!window.SV2Ref)return;window.SV2Ref.openPanel({sb:sb,onClose:function(){if(dead)return;
-    loadRefs().then(function(){if(dead)return;if(MODE==='list'){if(DATA.length){deriveAll();rebuildFacetVals();renderList();}}},function(){});}});}
+  function ocConfig(){if(!window.SV2Ref)return;window.SV2Ref.openPanel({sb:sb,product:OC?'other_crops':'potatoes',onClose:function(){if(dead)return;
+    (OC?loadRefs():ptLoadManaged()).then(function(){if(dead)return;if(MODE==='list'){if(DATA.length){deriveAll();rebuildFacetVals();renderList();}}},function(){});}});}
 
   /* ---------------------------------------------------------- one delegated handler per event type */
   var searchT=null;
@@ -2532,7 +2532,7 @@ function createInstance(host,O){
     switch(a){
       case 'openCreate':openCreate();break;
       case 'ocCsv':if(OC)ocCsv();break;
-      case 'ocConfig':if(OC)ocConfig();break;
+      case 'ocConfig':if(OC||PTM)ocConfig();break;
       case 'open':pvOpen(i);break;   /* 2026-12-08: every product opens the popup view first; Edit in it opens the form */
       case 'leave':leaveForm();break;
       case 'save':SAVE_NEW=false;submitShip();break;
@@ -2721,9 +2721,9 @@ function createInstance(host,O){
     bootRefs(false);
     /* 2026-12-14 (Tarek): Other crops list editors (shipment_list_editors, e.g. Salah) get the Configurations button too.
        The server (ref_option_add/_update/_set_active) already accepts admins + that product's editor; fail closed on error. */
-    if(OC&&!O.canConfigure&&!RO&&window.SV2Ref)Promise.resolve(sb.rpc('get_shipment_list_rights')).then(function(r){
+    if((OC||PTM)&&!O.canConfigure&&!RO&&window.SV2Ref)Promise.resolve(sb.rpc('get_shipment_list_rights')).then(function(r){
       if(dead||!r||r.error||!r.data)return;var mp=r.data.manage_products;
-      if(Array.isArray(mp)&&mp.indexOf('other_crops')>=0){var b=el('occfg');if(b)b.hidden=false;}
+      if(Array.isArray(mp)&&mp.indexOf(OC?'other_crops':'potatoes')>=0){var b=el('occfg');if(b)b.hidden=false;}
     },function(){});
   }
 

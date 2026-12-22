@@ -23,6 +23,12 @@ var LISTS=[
   ['operation','Operation','نوع تشغيل'],['condition','Condition','الحاله']
 ];
 var PRODUCT='other_crops';
+/* 2026-12-22 (Tarek): the same panel for Potatoes — its 12 Pivots lists in ref_options (product 'potatoes'). Stations, clients,
+   countries and ports are shared master lists (Admin > System config), not here. Potatoes saves the option's TEXT, not its code. */
+var PT_LISTS_KEYS=['farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
+var NAMES={other_crops:'Other crops',potatoes:'Potatoes'};
+function prodOf(p){return p==='potatoes'?'potatoes':PRODUCT;}
+function listsFor(p){if(prodOf(p)!=='potatoes')return LISTS;return PT_LISTS_KEYS.map(function(k){for(var i=0;i<LISTS.length;i++)if(LISTS[i][0]===k)return LISTS[i];return [k,k,k];});}
 /* v0.2 (Ash): no writes in this build. Add / rename / turn off only show PENDING (no RPC is called). A later commit turns
    this on, after the OC DB package is applied with Tarek's yes. Not a runtime switch. */
 var WRITES=true;   /* 2026-12-14 (Tarek): ON — admins + Other crops list editors (server-checked by the 3 RPCs) */
@@ -79,12 +85,13 @@ function seedData(){var rows=SEED.map(function(x,i){return {code:x[1],list_key:x
 /* table not there yet (PostgREST PGRST205 / 42P01 / 404) -> the built-in seed; a permission error stays an error */
 function isMissing(e){if(!e)return false;var c=String(e.code||''),st=e.status||(e.context&&e.context.status);
   return c==='PGRST205'||c==='42P01'||c==='PGRST202'||st===404||/does not exist|Could not find the table/i.test(String(e.message||''));}
-function load(sb){
-  return loadDb(sb).catch(function(e){if(isMissing(e))return seedData();throw e;});
+function load(sb,product){
+  var p=prodOf(product);
+  return loadDb(sb,p).catch(function(e){if(p===PRODUCT&&isMissing(e))return seedData();throw e;});
 }
-function loadDb(sb){
+function loadDb(sb,p){
   return Promise.resolve(sb.from('ref_options').select('code,list_key,label_ar,label_en,active,is_bulk,sort_order')
-      .eq('product_id',PRODUCT).order('sort_order').order('label_ar')).then(function(r){
+      .eq('product_id',p||PRODUCT).order('sort_order').order('label_ar')).then(function(r){
     if(!r||r.error)throw (r&&r.error)||new Error('read failed');
     var byList={},byCode={};
     (r.data||[]).forEach(function(o){(byList[o.list_key]=byList[o.list_key]||[]).push(o);byCode[o.code]=o;});
@@ -92,19 +99,20 @@ function loadDb(sb){
   });
 }
 function mountEditor(root,opts){
-  css();opts=opts||{};var sb=opts.sb;
-  var st={key:opts.listKey||'crop',q:'',data:null,msg:null,editing:null,busy:false};
+  css();opts=opts||{};var sb=opts.sb,P=prodOf(opts.product),LL=listsFor(P),PT=P==='potatoes';
+  var st={key:opts.listKey||LL[0][0],q:'',data:null,msg:null,editing:null,busy:false};
   var box=mk('div','sv2r');root.appendChild(box);
   var note=mk('div','sv2r-note');
   note.appendChild(mk('b',null,'Admins and the list editor add, rename or turn off options. '));
-  note.appendChild(document.createTextNode('Each option keeps its code for good; shipments save the code, so renaming or turning off an option never changes saved shipments. A turned-off option stays on old shipments and is not offered for new ones.'));
+  note.appendChild(document.createTextNode(PT?'Potatoes shipments save the option\u2019s name, so a rename only changes what new shipments get; saved shipments keep the old name. A turned-off option stays on old shipments and is not offered for new ones. Stations, clients, countries and ports are shared lists an admin changes in System config.'
+    :'Each option keeps its code for good; shipments save the code, so renaming or turning off an option never changes saved shipments. A turned-off option stays on old shipments and is not offered for new ones.'));
   box.appendChild(note);
-  var chips=mk('div','sv2r-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label','Other crops lists');box.appendChild(chips);
+  var chips=mk('div','sv2r-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label',NAMES[P]+' lists');box.appendChild(chips);
   var card=mk('div','sv2r-card');box.appendChild(card);
-  function drawChips(){clear(chips);LISTS.forEach(function(l){var c=mk('button','sv2r-chip',l[2]+' \u00b7 '+l[1]);c.type='button';c.setAttribute('data-list',l[0]);
+  function drawChips(){clear(chips);LL.forEach(function(l){var c=mk('button','sv2r-chip',l[2]+' \u00b7 '+l[1]);c.type='button';c.setAttribute('data-list',l[0]);
     c.setAttribute('aria-pressed',st.key===l[0]?'true':'false');c.addEventListener('click',function(){st.key=l[0];st.editing=null;st.msg=null;st.q='';drawChips();draw();});chips.appendChild(c);});}
   function reload(){clear(card);card.appendChild(mk('div','sv2r-count','Loading\u2026'));
-    return load(sb).then(function(d){st.data=d;draw();},function(e){clear(card);card.appendChild(mk('div','sv2r-msg err',e&&e.code==='42501'?'You don\u2019t have access to these lists.':'These lists could not load. Close and try again.'));});}
+    return load(sb,P).then(function(d){st.data=d;draw();},function(e){clear(card);card.appendChild(mk('div','sv2r-msg err',e&&e.code==='42501'?'You don\u2019t have access to these lists.':'These lists could not load. Close and try again.'));});}
   function done(r,okText){st.busy=false;
     if(r&&r.error){st.msg={err:true,t:errText(r.error)};draw();return;}
     st.msg={err:false,t:okText};st.editing=null;if(opts.onChange)try{opts.onChange();}catch(_e){}reload();}
@@ -131,7 +139,7 @@ function mountEditor(root,opts){
     var bulk=null;if(st.key==='packing_type'){bulk=mk('input');bulk.type='checkbox';bulk.setAttribute('data-f','is_bulk');var bl=mk('label');bl.style.display='flex';bl.style.alignItems='center';bl.style.gap='6px';bl.appendChild(bulk);bl.appendChild(document.createTextNode('Bulk (bags, bins)'));add.appendChild(bl);}
     var ab=mk('button','sv2r-btn','Add option');ab.type='button';ab.setAttribute('data-act','add');
     ab.addEventListener('click',function(){var a=ia.value.trim();if(!a){st.msg={err:true,t:'Type the Arabic name first.'};drawMsg();ia.focus();return;}
-      rpc('ref_option_add',{p_product:PRODUCT,p_list_key:st.key,p_label_ar:a,p_label_en:ie.value.trim()||null,p_code:ic.value.trim()||null,p_is_bulk:bulk?bulk.checked:false,p_sort_order:null},'Added.');});
+      rpc('ref_option_add',{p_product:P,p_list_key:st.key,p_label_ar:a,p_label_en:ie.value.trim()||null,p_code:ic.value.trim()||null,p_is_bulk:bulk?bulk.checked:false,p_sort_order:null},'Added.');});
     add.appendChild(ab);card.appendChild(add);
     var msg=mk('div','sv2r-msg');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');card.appendChild(msg);
     function drawMsg(){msg.className='sv2r-msg'+(st.msg?(st.msg.info?' info':st.msg.err?' err':' ok'):'');msg.textContent=st.msg?st.msg.t:'';}
@@ -153,7 +161,7 @@ function mountEditor(root,opts){
           r.appendChild(mk('td',null,o.active?'On':'Off'));
           var c4=mk('td'),sv=mk('button','sv2r-btn','Save');sv.type='button';sv.setAttribute('data-act','saveRename');
           sv.addEventListener('click',function(){var a=ea.value.trim();if(!a){st.msg={err:true,t:'The Arabic name can\u2019t be empty.'};drawMsg();return;}
-            rpc('ref_option_update',{p_code:o.code,p_label_ar:a,p_label_en:ee.value.trim(),p_sort_order:null,p_is_bulk:null},'Renamed. Saved shipments keep the code, so they show the new name.');});
+            rpc('ref_option_update',{p_code:o.code,p_label_ar:a,p_label_en:ee.value.trim(),p_sort_order:null,p_is_bulk:null},PT?'Renamed. New shipments get the new name; saved ones keep the old one.':'Renamed. Saved shipments keep the code, so they show the new name.');});
           var cx=mk('button','sv2r-btn sec','Cancel');cx.type='button';cx.addEventListener('click',function(){st.editing=null;drawTableOnly();});
           c4.appendChild(sv);c4.appendChild(document.createTextNode(' '));c4.appendChild(cx);r.appendChild(c4);
         } else {
@@ -182,14 +190,14 @@ function mountEditor(root,opts){
 function openPanel(opts){
   css();opts=opts||{};
   var ovl=mk('div','sv2r-ovl'),p=mk('div','sv2r-panel');p.setAttribute('role','dialog');p.setAttribute('aria-modal','true');p.setAttribute('aria-labelledby','sv2r-title');
-  var h=mk('div','sv2r-ph'),t=mk('h2',null,'Configurations \u00b7 Other crops lists');t.id='sv2r-title';
+  var h=mk('div','sv2r-ph'),t=mk('h2',null,'Configurations \u00b7 '+NAMES[prodOf(opts.product)]+' lists');t.id='sv2r-title';
   var x=mk('button','sv2r-btn sec','Close');x.type='button';x.setAttribute('aria-label','Close');
   h.appendChild(t);h.appendChild(x);p.appendChild(h);var body=mk('div');p.appendChild(body);ovl.appendChild(p);document.body.appendChild(ovl);
   var last=document.activeElement;
   function close(){document.removeEventListener('keydown',key,true);if(ovl.parentNode)ovl.parentNode.removeChild(ovl);if(opts.onClose)try{opts.onClose();}catch(_e){}if(last&&last.focus)try{last.focus();}catch(_e){}}
   function key(e){if(e.key==='Escape'){e.preventDefault();close();}}
   x.addEventListener('click',close);ovl.addEventListener('mousedown',function(e){if(e.target===ovl)close();});document.addEventListener('keydown',key,true);
-  var ed=mountEditor(body,{sb:opts.sb,listKey:opts.listKey,onChange:opts.onChange});x.focus();
+  var ed=mountEditor(body,{sb:opts.sb,product:opts.product,listKey:opts.listKey,onChange:opts.onChange});x.focus();
   return {close:close,editor:ed};
 }
 window.SV2Ref={LISTS:LISTS,PRODUCT:PRODUCT,WRITES:WRITES,PENDING:PENDING,SEED:SEED,load:load,mountEditor:mountEditor,openPanel:openPanel,errText:errText};
