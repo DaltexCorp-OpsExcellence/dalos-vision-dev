@@ -965,10 +965,15 @@ function createInstance(host,O){
   /* Potatoes managed lists (PTM). Never rejects: a failed read just leaves that list on PT_LISTS. */
   function ptSafe(q){try{return Promise.resolve(q).then(function(r){return r&&!r.error?(r.data||[]):null;},function(){return null;});}catch(e){return Promise.resolve(null);}}
   function ptLoadManaged(){
-    var keys=Object.keys(OC_PT_KEYS).map(function(n){return OC_PT_KEYS[n];}),names=Object.keys(PT_MASTER_KEYS);
-    return Promise.all([ptSafe(sb.from('ref_options').select('code,list_key,label_ar,label_en,active,sort_order').eq('product_id','potatoes').in('list_key',keys).order('sort_order'))]
+    /* 2026-12-22 (Tarek): Client = the shared Field crops client list (ref_options other_crops/client, English name first),
+       not the System config masters. Saved value is still the name (text). A failed read falls back as before. */
+    var keys=Object.keys(OC_PT_KEYS).map(function(n){return OC_PT_KEYS[n];}),names=Object.keys(PT_MASTER_KEYS).filter(function(n){return n!=='clients';});
+    return Promise.all([ptSafe(sb.from('ref_options').select('code,list_key,label_ar,label_en,active,sort_order').eq('product_id','potatoes').in('list_key',keys).order('sort_order')),
+        ptSafe(sb.from('ref_options').select('label_ar,label_en,active,sort_order').eq('product_id','other_crops').eq('list_key','client').order('sort_order'))]
       .concat(names.map(function(n){return ptSafe(sb.rpc('config_list_values',{p_product:'potatoes',p_list:PT_MASTER_KEYS[n]}));})))
-      .then(function(r){var ms={};names.forEach(function(n,i){ms[n]=r[i+1];});REF.pt=ptBuildLists(r[0],OC_PT_KEYS,ms);},function(){REF.pt=null;});}
+      .then(function(r){var ms={};names.forEach(function(n,i){ms[n]=r[i+2];});REF.pt=ptBuildLists(r[0],OC_PT_KEYS,ms);
+        var cl=Array.isArray(r[1])?r[1].filter(function(o){return o&&o.active!==false&&(o.label_en||o.label_ar);}).sort(function(x,y){return (+x.sort_order||0)-(+y.sort_order||0);}).map(function(o){return String(o.label_en||o.label_ar);}):[];
+        if(cl.length){REF.pt.lists.clients=cl;REF.pt.src.clients='ref';}},function(){REF.pt=null;});}
   /* Potatoes' counterpart of ocLists(): PT_LISTS itself unless the managed lists are on and loaded */
   function ptLists(){return ptListsFrom(PTM?REF.pt:null);}
   /* potato suggestions = the sheet's defaults + whatever is already in this product's list */

@@ -25,10 +25,13 @@ var LISTS=[
 var PRODUCT='other_crops';
 /* 2026-12-22 (Tarek): the same panel for Potatoes — its 12 Pivots lists in ref_options (product 'potatoes'). Stations, clients,
    countries and ports are shared master lists (Admin > System config), not here. Potatoes saves the option's TEXT, not its code. */
-var PT_LISTS_KEYS=['farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
+/* 2026-12-22 (Tarek): + Client = the SHARED Field crops client list (product other_crops; linked to the Admin 'Field crops clients' card) */
+var PT_LISTS_KEYS=['client','farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
 var NAMES={other_crops:'Field crops',   /* 2026-12-22 Tarek: same wording as the rest of Shipments */
   potatoes:'Potatoes'};
 function prodOf(p){return p==='potatoes'?'potatoes':PRODUCT;}
+/* which product's options a list of product P lives in: Potatoes' Client list is the Field crops one */
+function srcProd(P,key){return P==='potatoes'&&key==='client'?PRODUCT:P;}
 function listsFor(p){if(prodOf(p)!=='potatoes')return LISTS;return PT_LISTS_KEYS.map(function(k){for(var i=0;i<LISTS.length;i++)if(LISTS[i][0]===k)return LISTS[i];return [k,k,k];});}
 /* v0.2 (Ash): no writes in this build. Add / rename / turn off only show PENDING (no RPC is called). A later commit turns
    this on, after the OC DB package is applied with Tarek's yes. Not a runtime switch. */
@@ -105,7 +108,7 @@ function mountEditor(root,opts){
   var box=mk('div','sv2r');root.appendChild(box);
   var note=mk('div','sv2r-note');
   note.appendChild(mk('b',null,'Admins and the list editor add, rename or turn off options. '));
-  note.appendChild(document.createTextNode(PT?'Potatoes shipments save the option\u2019s name, so a rename only changes what new shipments get; saved shipments keep the old name. A turned-off option stays on old shipments and is not offered for new ones. Stations, clients, countries and ports are shared lists an admin changes in System config.'
+  note.appendChild(document.createTextNode(PT?'Potatoes shipments save the option\u2019s name, so a rename only changes what new shipments get; saved shipments keep the old name. A turned-off option stays on old shipments and is not offered for new ones. Stations, countries and ports are shared lists an admin changes in System config.'
     :'Each option keeps its code for good; shipments save the code, so renaming or turning off an option never changes saved shipments. A turned-off option stays on old shipments and is not offered for new ones.'));
   box.appendChild(note);
   var chips=mk('div','sv2r-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label',NAMES[P]+' lists');box.appendChild(chips);
@@ -113,7 +116,7 @@ function mountEditor(root,opts){
   function drawChips(){clear(chips);LL.forEach(function(l){var c=mk('button','sv2r-chip',l[2]+' \u00b7 '+l[1]);c.type='button';c.setAttribute('data-list',l[0]);
     c.setAttribute('aria-pressed',st.key===l[0]?'true':'false');c.addEventListener('click',function(){st.key=l[0];st.editing=null;st.msg=null;st.q='';drawChips();draw();});chips.appendChild(c);});}
   function reload(){clear(card);card.appendChild(mk('div','sv2r-count','Loading\u2026'));
-    return load(sb,P).then(function(d){st.data=d;draw();},function(e){clear(card);card.appendChild(mk('div','sv2r-msg err',e&&e.code==='42501'?'You don\u2019t have access to these lists.':'These lists could not load. Close and try again.'));});}
+    return Promise.all([load(sb,P),PT?load(sb,PRODUCT):null]).then(function(d){st.data=d[0];st.dataOc=d[1];draw();},function(e){clear(card);card.appendChild(mk('div','sv2r-msg err',e&&e.code==='42501'?'You don\u2019t have access to these lists.':'These lists could not load. Close and try again.'));});}
   function done(r,okText){st.busy=false;
     if(r&&r.error){st.msg={err:true,t:errText(r.error)};draw();return;}
     st.msg={err:false,t:okText};st.editing=null;if(opts.onChange)try{opts.onChange();}catch(_e){}reload();}
@@ -123,7 +126,9 @@ function mountEditor(root,opts){
   function draw(){
     clear(card);var L=listLabel(st.key);
     card.appendChild(mk('h3',null,L[2]+' \u00b7 '+L[1]));
-    var rows=((st.data&&st.data.byList[st.key])||[]).slice();
+    var SH=srcProd(P,st.key)!==P,src=SH?st.dataOc:st.data;
+    if(SH)card.appendChild(mk('div','sv2r-note','Shared list: the same clients as every Field crop and the Admin \u201cField crops clients\u201d card. Adding, renaming or turning off here changes it there too.'));
+    var rows=((src&&src.byList[st.key])||[]).slice();
     var q=st.q.trim().toLowerCase();
     var shown=q?rows.filter(function(o){return (o.code+' '+o.label_ar+' '+(o.label_en||'')).toLowerCase().indexOf(q)>=0;}):rows;
     /* add form */
@@ -140,7 +145,7 @@ function mountEditor(root,opts){
     var bulk=null;if(st.key==='packing_type'){bulk=mk('input');bulk.type='checkbox';bulk.setAttribute('data-f','is_bulk');var bl=mk('label');bl.style.display='flex';bl.style.alignItems='center';bl.style.gap='6px';bl.appendChild(bulk);bl.appendChild(document.createTextNode('Bulk (bags, bins)'));add.appendChild(bl);}
     var ab=mk('button','sv2r-btn','Add option');ab.type='button';ab.setAttribute('data-act','add');
     ab.addEventListener('click',function(){var a=ia.value.trim();if(!a){st.msg={err:true,t:'Type the Arabic name first.'};drawMsg();ia.focus();return;}
-      rpc('ref_option_add',{p_product:P,p_list_key:st.key,p_label_ar:a,p_label_en:ie.value.trim()||null,p_code:ic.value.trim()||null,p_is_bulk:bulk?bulk.checked:false,p_sort_order:null},'Added.');});
+      rpc('ref_option_add',{p_product:srcProd(P,st.key),p_list_key:st.key,p_label_ar:a,p_label_en:ie.value.trim()||null,p_code:ic.value.trim()||null,p_is_bulk:bulk?bulk.checked:false,p_sort_order:null},'Added.');});
     add.appendChild(ab);card.appendChild(add);
     var msg=mk('div','sv2r-msg');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');card.appendChild(msg);
     function drawMsg(){msg.className='sv2r-msg'+(st.msg?(st.msg.info?' info':st.msg.err?' err':' ok'):'');msg.textContent=st.msg?st.msg.t:'';}
@@ -162,7 +167,7 @@ function mountEditor(root,opts){
           r.appendChild(mk('td',null,o.active?'On':'Off'));
           var c4=mk('td'),sv=mk('button','sv2r-btn','Save');sv.type='button';sv.setAttribute('data-act','saveRename');
           sv.addEventListener('click',function(){var a=ea.value.trim();if(!a){st.msg={err:true,t:'The Arabic name can\u2019t be empty.'};drawMsg();return;}
-            rpc('ref_option_update',{p_code:o.code,p_label_ar:a,p_label_en:ee.value.trim(),p_sort_order:null,p_is_bulk:null},PT?'Renamed. New shipments get the new name; saved ones keep the old one.':'Renamed. Saved shipments keep the code, so they show the new name.');});
+            rpc('ref_option_update',{p_code:o.code,p_label_ar:a,p_label_en:ee.value.trim(),p_sort_order:null,p_is_bulk:null},PT?(SH?'Renamed. Field crops shipments show the new name; saved Potatoes shipments keep the old one.':'Renamed. New shipments get the new name; saved ones keep the old one.'):'Renamed. Saved shipments keep the code, so they show the new name.');});
           var cx=mk('button','sv2r-btn sec','Cancel');cx.type='button';cx.addEventListener('click',function(){st.editing=null;drawTableOnly();});
           c4.appendChild(sv);c4.appendChild(document.createTextNode(' '));c4.appendChild(cx);r.appendChild(c4);
         } else {
