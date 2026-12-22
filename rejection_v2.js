@@ -278,6 +278,11 @@ function CasePage(props){
   if(!open)action=h('div',{className:'vr-card'},title('Result'),h('div',{style:{marginBottom:8}},Badge(step,c.outcome)),
     kv([['Decided by',c.closed_by_name],['When',U.fmtWhen(c.closed_at)],['Exception reason',fin&&fin.exception_reason?U.EXC[fin.exception_reason]:null],['Expected claim',pct(c.expected_claim_pct)],['Final claim',pct(c.final_claim_pct)]]),
     fin&&fin.note?h('div',{className:'vr2-nt dec',style:{margin:'10px 0 0'}},txt(fin.note)):null);
+  else if(viewingAs())action=h('div',{className:'vr-card'},title(step==='board'?'With the board':'In initial review',step==='board'?'#2a50c0':'var(--amber)'),
+    h('div',{className:'vr-warn',style:{marginTop:0,marginBottom:8}},h('b',null,'You’re previewing as '+(me.name||'another user')+', so decisions are off here. '),
+      openTasks.some(function(t){return t.user_id===me.id;})?'They can decide this lot from their own sign-in.':'This lot is not waiting for them.'),
+    h('div',{style:{fontSize:13}},'Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
+    h('div',{className:'vr-sub',style:{marginTop:4}},wait(step==='board'?c.escalated_at:c.opened_at)));
   else if(d.can.review||d.can.board)action=h(Decide,{key:step,board:step==='board',d:d,id:props.id,save:save,cid:cid});
   else action=h('div',{className:'vr-card'},title(step==='board'?'With the board':'In initial review',step==='board'?'#2a50c0':'var(--amber)'),
     h('div',{style:{fontSize:13}},step==='board'&&c.escalated_by===me.id?'You sent this lot to the board, so someone else must decide it. ':'','Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
@@ -360,6 +365,7 @@ function Notes(props){
       return h('div',{key:e.id,className:'vr2-nt'+(b&&e.event!=='rr_opened'?' dec':'')+(isNew?' new':'')},
         h('div',{className:'vr2-nh'},h('b',null,e.actor_id===props.meId?'You':e.actor||'—'),h('span',null,[roleName(e.actor_role),STEP[e.step]].filter(Boolean).join(' · ')+(b?'':' · note')+(isNew?' · new':'')),b?h('span',{className:'vr-badge '+b[0]},b[1]):null,h('time',null,U.fmtWhen(e.created_at))),
         extra.length?h('div',{className:'vr-sub'},extra.join(' · ')):null,e.note?txt(e.note):!extra.length?h('i',{className:'vr-sub'},'No note'):null);}),
+    open&&viewingAs()?h('div',{className:'vr-sub',style:{marginTop:8}},'Notes are off while previewing.'):
     open?h('div',{style:{marginTop:8}},h('textarea',{className:'vr-in','aria-label':'Add a note',rows:2,maxLength:4000,disabled:busy[0],placeholder:'Add a note (this is not a decision)…',value:t[0],onChange:function(e){t[1](e.target.value);}}),
         h('div',{className:'vr-acts',style:{marginTop:8}},h('button',{type:'button',className:'btn btn-secondary vr-tap',disabled:!t[0].trim()||busy[0],onClick:add},busy[0]?'Adding…':'Add note'))):
       h('div',{className:'vr-sub'},'🔒 The case is closed, so notes are locked.'));
@@ -407,7 +413,7 @@ function Admin(props){
   React.useEffect(function(){load();supabase.from('users').select('id,full_name,role').eq('active',true).order('full_name').then(function(r){users[1](r.data||[]);});},[]);
   function look(p,ph){var n=++pReq.current;pv[1]({p:p,h:ph,data:null,err:null});if(!p||!ph)return;
     rpc('rr_preview',{p_product_id:p,p_packhouse_id:ph}).then(function(r){if(n===pReq.current)pv[1]({p:p,h:ph,data:r.error?null:r.data,err:r.error?plain(r.error):null});});}
-  if(st[0].denied)return null;
+  if(st[0].denied||(!st[0].data&&!st[0].err))return null;   /* nothing until the DB has said yes: no flash for non-admins */
   var D=st[0].data,step=tab[0];
   function done(){editId[1](null);ed[1](BLANK);}
   function call(name,args,msg){if(busy[0])return;busy[1](true);

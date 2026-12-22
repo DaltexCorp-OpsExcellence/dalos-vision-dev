@@ -20,6 +20,8 @@ var KEY='dalos_viewas_v1';
 var nativeFetch=window.fetch.bind(window);
 var READ_RPC=/^(get_|list_|has_|is_|search_|fetch_|lookup_)/;
 var READ_NAMED={config_list_values:1,cqc_container_duplicate_check:1,compute_inspection_aggregates:1,rr_queue:1,rr_case:1,rr_admin_config:1,rr_preview:1};
+/* POSTs that only hand out links to view rejection photos; nothing is saved */
+var READ_POST={'functions/v1/rr-evidence':1,'storage/v1/object/sign/inspection-rejection-evidence':1};
 var real=null,bar=null,toastEl=null,blocked=0;
 
 function load(){try{var s=JSON.parse(sessionStorage.getItem(KEY)||'null');return s&&s.user&&s.by?s:null;}catch(e){return null;}}
@@ -51,6 +53,7 @@ window.fetch=function(input,init){
   }
   if(method==='GET'||method==='HEAD')return nativeFetch(input,init);
   var path=(url.match(/\.supabase\.co\/([^?]+)/)||[])[1]||url;
+  if(method==='POST'&&READ_POST[path])return nativeFetch(input,init);
   return block(method+' '+path.replace(/^rest\/v1\//,''));
 };
 
