@@ -1,4 +1,4 @@
--- rr_v2_p1_04_reminders_20261222 — DRAFT FOR REVIEW, NOT APPLIED (shared DB = prod)
+-- rr_v2_p1_04_reminders_20261222 — APPLIED 2026-12-22 (version 20261222194547; shared DB = prod)
 -- Rejection review v2, Part 1, script 4: reminders. Needs scripts 1 to 3.
 -- DEPLOY the new rr-notify FIRST, then run this.
 --
