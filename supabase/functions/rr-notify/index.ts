@@ -1,12 +1,14 @@
-// rr-notify — emails for Rejection Review v2, test stage. Deployed 2026-12-22.
+// rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23 (DRAFT, not deployed).
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
-// TEST STAGE: only Dummy season lots, and only TEST_RECIPIENT_IDS get mail. The real people are saved as would_send.
+// Dummy season lots: only TEST_RECIPIENT_IDS get mail, and the real people are saved as would_send.
+// Real lots: mailed to the real people, only when the case was opened after the cutover (ctx.applies, set by the DB).
 // Emails carry the notes, Lot, Container and Client, and NO photos: recipients sign in to see them.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const TEST_RECIPIENT_IDS = ['f3d7ce1d-60db-42ae-8f74-14089c680812']
-const APP_URL = 'https://daloshq.com/dalos-vision-dev/'
+const PROD_URL = 'https://daloshq.com/vision/'
+const STAGING_URL = 'https://daloshq.com/dalos-vision-dev/'
 const FROM = 'DalOS Vision <vision@daltexcorp.com>'
 
 const json = (o: unknown, s = 200) =>
@@ -92,7 +94,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
 <div style="font:11px Arial,sans-serif;letter-spacing:1.5px;color:#c8d4c0;margin-bottom:4px">DALOS VISION · REJECTION REVIEW</div>${esc(m.title)}
 <div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
-<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>
+${wouldGo ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>` : ''}
 <p style="margin:0 0 10px">${esc(m.line)}</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
@@ -117,34 +119,39 @@ Deno.serve(async (req) => {
     const { data: ctx, error: cErr } = await db.rpc('rr_email_context', { p_event_id: body.event_id })
     if (cErr) { console.log('context failed', cErr.message); return json({ error: cErr.message }, 500) }
     if (!ctx) return json({ status: 'skipped', reason: 'event' })
-    if (ctx.is_dummy !== true) return json({ status: 'skipped', reason: 'test_stage_dummy_only' })
+    const dummy = ctx.is_dummy === true
+    if (!dummy && !(ctx.is_dummy === false && ctx.applies === true)) return json({ status: 'skipped', reason: 'not_live' })
     if (ctx.already_sent) return json({ status: 'skipped', reason: 'already_sent' })
 
     const people: any[] = ctx.recipients ?? []
     const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting))
+    const real = people.filter((p) => kinds.includes(p.kind) && p.email)
     const log = async (meta: Record<string, unknown>) => {
       const { error } = await db.rpc('rr_email_log', { p_event_id: body.event_id, p_meta: {
-        ...meta, would_send: people.map((p) => ({ user_id: p.user_id, name: p.name, via: p.via, kind: p.kind })) } })
+        ...meta, ...(dummy ? { would_send: people.map((p) => ({ user_id: p.user_id, name: p.name, via: p.via, kind: p.kind })) } : {}) } })
       if (error) console.log('log failed', error.message)
     }
-    const { data: testers, error: tErr } = await db.from('users').select('id,email,full_name').in('id', TEST_RECIPIENT_IDS).eq('active', true)
-    if (tErr) return json({ error: tErr.message }, 500)
-    const to = (testers ?? []).filter((t: any) => t.email)
+    let to: any[] = real.map((p) => ({ id: p.user_id, name: p.name, email: p.email, via: p.via, kind: p.kind }))
+    if (dummy) {
+      const { data: testers, error: tErr } = await db.from('users').select('id,email,full_name').in('id', TEST_RECIPIENT_IDS).eq('active', true)
+      if (tErr) return json({ error: tErr.message }, 500)
+      to = (testers ?? []).filter((t: any) => t.email).map((t: any) => ({ id: t.id, name: t.full_name, email: t.email, via: 'test' }))
+    }
     if (!kinds.length || !to.length) {
       await log({ count: 0, delivered: false, recipients: [] })
       return json({ status: 'no_recipients' })
     }
 
     // one email per person for real; in testing, one per kind so each version can be checked
-    const link = `${APP_URL}?insp=${encodeURIComponent(ctx.case.inspection_id)}&rr=${encodeURIComponent(ctx.case.id)}`
+    const link = `${dummy ? STAGING_URL : PROD_URL}?insp=${encodeURIComponent(ctx.case.inspection_id)}&rr=${encodeURIComponent(ctx.case.id)}`
     const l = ctx.lot
     const mails = kinds.flatMap((kind) => {
       const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting)!
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
-      const subject = `[TEST v2] ${m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
+      const subject = `${dummy ? '[TEST v2] ' : ''}${m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
         .replace(/[\r\n]+/g, ' ')
-      const page = html(ctx, m, kind, link, names)
-      return to.map((t: any) => ({ from: FROM, to: [t.email], subject, html: page }))
+      const page = html(ctx, m, kind, link, dummy ? names : '')
+      return to.filter((t: any) => dummy || t.kind === kind).map((t: any) => ({ from: FROM, to: [t.email], subject, html: page }))
     })
     const r = await fetch('https://api.resend.com/emails/batch', {
       method: 'POST',
@@ -154,10 +161,10 @@ Deno.serve(async (req) => {
     })
     const rb = await r.json().catch(() => ({}))
     const ok = r.status >= 200 && r.status < 300
-    console.log('rr-notify', ctx.event.event, ctx.case.inspection_id, 'sent', mails.length, 'would go to', people.length, 'resend', r.status)
-    await log({ count: to.length, delivered: ok, recipients: to.map((t: any) => ({ user_id: t.id, name: t.full_name, via: 'test' })),
+    console.log('rr-notify', ctx.event.event, ctx.case.inspection_id, 'sent', mails.length, dummy ? 'would go to' : 'people', people.length, 'resend', r.status)
+    await log({ count: to.length, delivered: ok, recipients: to.map((t: any) => ({ user_id: t.id, name: t.name, via: t.via, ...(t.kind ? { kind: t.kind } : {}) })),
       ...(ok ? {} : { error: JSON.stringify(rb).slice(0, 300) }) })
-    return json({ status: ok ? 'sent' : 'send_failed', mails: mails.length, would_send: people.length }, ok ? 200 : 502)
+    return json({ status: ok ? 'sent' : 'send_failed', mails: mails.length, people: people.length }, ok ? 200 : 502)
   } catch (e) {
     console.log('Error:', (e as Error).message)
     return json({ error: (e as Error).message }, 500)

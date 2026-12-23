@@ -1,13 +1,14 @@
 /* ══════════════════════════════════════════════════════════════════════════════════════
-   DalOS Vision — Rejection Review v2, Part 1 screens (TEST STAGE), 2026-12-22.
-   Loaded by index.html AFTER rejection.js and BEFORE vision.js. Does nothing unless REJECT_V2_ENABLED=true
-   (staging: VISION_IS_DEV). vision.js is not changed: this file wraps the window.VisionReject functions it calls:
+   DalOS Vision — Rejection Review v2, Part 1 screens, 2026-12-22; cutover-ready 2026-12-23.
+   Loaded by index.html AFTER rejection.js and BEFORE vision.js. Does nothing unless REJECT_V2_ENABLED=true.
+   Staging always shows it. On prod every function below passes straight to today's page until the DB switch says so
+   (rr_state → show); the same switch turns it off again. vision.js is not changed: this file wraps the window.VisionReject functions it calls:
      · QueuePage / canQueue / useCounts → switch "Today's flow | New review (test)", own tabs, open to named reviewers
      · ReviewPage + ?insp=&rr=          → the v2 case page, or today's page with a strip that links the two
      · submitAfterSave                  → also opens the v2 case (Dummy season only)
      · DetailCard, AdminConfig          → a v2 block below today's
-   While testing, both flows run on the same Dummy lot. A v2 decision is saved in the rr_ tables only and never
-   changes the inspection. The DB decides who may do what (rr_case → can); buttons only follow it.
+   Mode 'test': both flows run on the same Dummy lot and a v2 decision never changes the inspection.
+   Modes 'rehearsal' (Dummy) and 'live': the server opens the case with the rejection, and the decision changes the lot (case.applies). The DB decides who may do what (rr_case → can); buttons only follow it.
    DB: rr_queue, rr_case, rr_open_case, rr_review, rr_board_decide, rr_add_note, rr_mark_seen, rr_admin_config, rr_preview,
    rr_config_save, rr_config_delete. Photos: edge function rr-evidence.
    ══════════════════════════════════════════════════════════════════════════════════════ */
@@ -72,48 +73,63 @@ function viewingAs(){try{return !!sessionStorage.getItem('dalos_viewas_v1');}cat
 
 /* ───────────────────────────── store: the cases this person can open ───────────────────────────── */
 var TABS=['mine','review','board','closed'];
-var S={uid:null,user:null,tabs:null,byId:{},byInsp:{},had:false,err:null,loading:null,next:null,triedAt:0,target:{},subs:[]};
+var S={mode:'test',show:false,uid:null,user:null,tabs:null,byId:{},byInsp:{},had:false,err:null,loading:null,next:null,triedAt:0,target:{},subs:[]};
+function active(){return window.VISION_IS_DEV===true||VISION_IS_DEV===true||S.show;}
 function emit(){S.subs.slice().forEach(function(f){f();});}
 function index(){
   S.byId={};S.byInsp={};
   TABS.forEach(function(t){(S.tabs[t]||[]).forEach(function(c){S.byId[c.case_id]=c;var o=S.byInsp[c.inspection_id];if(!o||c.round>=o.round)S.byInsp[c.inspection_id]=c;});});
   if(S.tabs.mine.length)S.had=true; /* stays true after the last task is decided, so the page does not vanish */
 }
+/* a refresh asked for while one runs must see what changed since: run once more after it.
+   dormant (prod before the switch): one small question per visit and every 10 minutes, nothing else.
+   A failed or missing answer keeps what we had. */
 function refresh(){
-  /* a refresh asked for while one runs must see what changed since: run once more after it */
   if(S.loading){if(!S.next)S.next=S.loading.then(function(){S.next=null;return refresh();});return S.next;}
   var uid=S.uid;S.triedAt=Date.now();
+  var was=active(); /* already showing: ask for the lists at the same time */
+  S.loading=Promise.all([rpc('rr_state'),was?loadCases():null]).then(function(rs){
+    var r=rs[0];if(uid!==S.uid){S.loading=null;return refresh();}
+    if(!r.error&&r.data){S.mode=r.data.mode;S.show=r.data.show===true;}
+    if(active()&&!was)return loadCases().then(function(){S.loading=null;emit();});
+    S.loading=null;
+    if(!active()){S.tabs=null;S.byId={};S.byInsp={};S.had=false;}
+    emit();});
+  return S.loading;
+}
+function loadCases(){
+  var uid=S.uid;
   /* on a list, or had a task before: keep the menu with no open task. A failed check changes nothing. Not in a preview: the server would answer for the Admin */
   var named=S.had||viewingAs()?null:rpc('rr_is_named');
-  S.loading=Promise.all(TABS.map(function(t){return rpc('rr_queue',{p_tab:t});}).concat(named)).then(function(rs){
-    S.loading=null;if(uid!==S.uid)return refresh(); /* somebody else signed in meanwhile */
+  return Promise.all(TABS.map(function(t){return rpc('rr_queue',{p_tab:t});}).concat(named)).then(function(rs){
+    if(uid!==S.uid)return; /* somebody else signed in meanwhile: refresh() starts again */
     var nm=rs.pop();if(nm&&nm.data===true)S.had=true;
     var bad=rs.filter(function(r){return r.error;})[0];
     if(bad){S.err=plain(bad.error);console.warn('[Reject v2] queue',bad.error);}
-    else{S.err=null;S.tabs={};TABS.forEach(function(t,i){S.tabs[t]=rs[i].data||[];});index();}
-    emit();});
-  return S.loading;
+    else{S.err=null;S.tabs={};TABS.forEach(function(t,i){S.tabs[t]=rs[i].data||[];});index();}});
 }
 /* called with the signed-in user on each render: loads once per person, retries a failed load after a minute */
 function touch(u){
   if(!u||!u.id)return;
-  if(S.uid!==u.id){S.uid=u.id;S.tabs=null;S.byId={};S.byInsp={};S.had=false;S.err=null;S.triedAt=0;}
+  if(S.uid!==u.id){S.uid=u.id;S.tabs=null;S.byId={};S.byInsp={};S.had=false;S.err=null;S.triedAt=0;S.mode='test';S.show=false;}
   S.user=u;
-  if(!S.tabs&&!S.loading&&Date.now()-S.triedAt>60000){S.triedAt=Date.now();setTimeout(refresh,0);}
+  if(!S.loading&&Date.now()-S.triedAt>(S.tabs?600000:active()?60000:600000)){S.triedAt=Date.now();setTimeout(refresh,0);}
 }
 function useCases(){var b=uS(0)[1];React.useEffect(function(){var f=function(){b(function(n){return n+1;});};S.subs.push(f);return function(){S.subs=S.subs.filter(function(x){return x!==f;});};},[]);return S;}
-try{var _bc=new BroadcastChannel('dalos_saves');_bc.onmessage=function(e){if(S.tabs&&e.data&&e.data.type==='session_saved')refresh();};}catch(e){}
+try{var _bc=new BroadcastChannel('dalos_saves');_bc.onmessage=function(e){if(active()&&S.tabs&&e.data&&e.data.type==='session_saved')refresh();};}catch(e){}
 
 /* ───────────────────────────── opening a case after a rejection ───────────────────────────── */
 function openCase(id){
   return rpc('rr_open_case',{p_inspection_id:id}).then(function(r){
-    if(r.error){VR.toast('The rejection is saved, but its new-review test case did not open: '+plain(r.error),true);return null;}
+    if(r.error){VR.toast(S.mode==='test'?'The rejection is saved, but its new-review test case did not open: '+plain(r.error):'The rejection is saved. It could not open in the new review, so it follows the earlier flow: '+plain(r.error),true);return null;}
     return refresh().then(function(){return r.data;});});
 }
 var baseSubmit=VR.submitAfterSave;
 VR.submitAfterSave=function(id,v){
   return baseSubmit(id,v).then(function(r){
-    if(r&&!r.error){var row=VR.row(id);
+    if(r&&!r.error&&active()){
+      if(S.mode==='live'){refresh();return r;} /* the server opened the case in the same save */
+      var row=VR.row(id);
       (row?Promise.resolve({data:row}):Promise.resolve(supabase.from('inspections').select('season_id').eq('id',id).single())).then(function(x){
         if(x&&x.data&&x.data.season_id===DUMMY)return openCase(id);}).catch(function(e){console.warn('[Reject v2] open',e);});}
     return r;});
@@ -121,22 +137,26 @@ VR.submitAfterSave=function(id,v){
 
 /* ───────────────────────────── queue ───────────────────────────── */
 var baseCanQueue=VR.canQueue,baseQueue=VR.QueuePage,baseCounts=VR.useCounts;
-VR.canQueue=function(u){touch(u);return baseCanQueue(u)||S.had;};
+VR.canQueue=function(u){touch(u);return baseCanQueue(u)||(active()&&S.had);};
 /* home tile: people who are only v2 reviewers see their own tasks, not today's queue */
 VR.useCounts=function(){var c=baseCounts();useCases();
-  return S.user&&!baseCanQueue(S.user)?Object.assign({},c,{queue:S.tabs?S.tabs.mine.length:0,board:0}):c;};
+  return active()&&S.user&&!baseCanQueue(S.user)?Object.assign({},c,{queue:S.tabs?S.tabs.mine.length:0,board:0}):c;};
 VR.QueuePage=function(props){return h(QueueShell,props);};
 function savedView(){try{return sessionStorage.getItem('vr2_view');}catch(e){return null;}}
 function go(props,c){S.target[c.inspection_id]=c.case_id;if(props.onOpen)props.onOpen(c.inspection_id);}
+/* from today's lists: a lot whose new-review case counts opens there, any other opens as today */
+function counts(id){var c=active()&&S.byInsp[id];return c&&c.applies?c:null;}
 function goOld(props){return function(id){delete S.target[id];if(props.onOpen)props.onOpen(id);};}
 function QueueShell(props){
-  useCases();var v1=baseCanQueue(props.currentUser);
-  var v=uS(savedView()==='v2'?'v2':'v1'),view=v1?v[0]:'v2';
+  useCases();var v1=baseCanQueue(props.currentUser),live=S.mode==='live';
+  var v=uS(savedView()),view=!v1?'v2':v[0]||(live?'v2':'v1');
+  React.useEffect(function(){if(!active()&&!S.loading&&Date.now()-S.triedAt>5000)refresh();},[]);
+  if(!active())return baseQueue(props);
   function pick(x){v[1](x);try{sessionStorage.setItem('vr2_view',x);}catch(e){}}
   return h('div',{style:{maxWidth:1000,margin:'0 auto'}},
-    v1?h('div',{className:'vr2-seg',role:'group','aria-label':'Which review flow'},
-      h('button',{type:'button',className:view==='v1'?'on':'','aria-pressed':view==='v1',onClick:function(){pick('v1');}},'Today’s flow'),
-      h('button',{type:'button',className:view==='v2'?'on':'','aria-pressed':view==='v2',onClick:function(){pick('v2');}},'New review (test)'+(S.tabs&&S.tabs.mine.length?' · '+S.tabs.mine.length:''))):null,
+    v1?h('div',{className:'vr2-seg',role:'group','aria-label':'Which review flow'},(live?['v2','v1']:['v1','v2']).map(function(x){
+      var t=x==='v1'?(live?'All rejected lots':'Today’s flow'):(live?'Reviews':S.mode==='rehearsal'?'New review (rehearsal)':'New review (test)')+(S.tabs&&S.tabs.mine.length?' · '+S.tabs.mine.length:'');
+      return h('button',{key:x,type:'button',className:view===x?'on':'','aria-pressed':view===x,onClick:function(){pick(x);}},t);})):null,
     view==='v1'?baseQueue(Object.assign({},props,{onOpen:goOld(props)})):h(Queue,props));
 }
 function wait(iso){var hrs=(Date.now()-new Date(iso).getTime())/3600000;return h('span',{style:{color:hrs>=72?'var(--red)':hrs>=24?'var(--amber)':'var(--text3)',fontWeight:hrs>=24?600:400}},'waiting '+U.ago(iso));}
@@ -151,7 +171,7 @@ function Queue(props){
   var EMPTY={mine:'You have no lots to decide.',review:'No lots in initial review.',board:'No lots with the board.',closed:'No closed cases yet.'};
   return h('div',null,
     h('div',{style:{fontFamily:'var(--font-display)',fontSize:24}},'Rejection Review'),
-    h('div',{className:'vr-sub',style:{marginBottom:10}},'New review, test stage: Dummy season lots only. The first reviewer to act decides.'),
+    h('div',{className:'vr-sub',style:{marginBottom:10}},(S.mode==='live'?'':S.mode==='rehearsal'?'New review, rehearsal: Dummy season lots only. Decisions change the lot. ':'New review, test stage: Dummy season lots only. ')+'The first reviewer to act decides.'),
     prods.length>1?h('div',{className:'vr-pchips'},['all'].concat(prods).map(function(p){return h('button',{key:p,type:'button',className:'vr-pchip'+(prod[0]===p?' on':''),onClick:function(){prod[1](p);}},p==='all'?'All products':pName(p));})):null,
     h('div',{className:'vr-tabs'},[['mine','My tasks'],['review','Under review'],['board','With the board'],['closed','Closed']].map(function(t){
       return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(tab[0]===t[0]?' on':''),onClick:function(){tab[1](t[0]);},onKeyDown:function(e){if(e.key==='Enter')tab[1](t[0]);}},t[1],h('span',{className:'n'},T[t[0]].length));})),
@@ -176,10 +196,13 @@ function ReviewShell(props){
   useCases();VR.useStore();var id=props.id; /* today's store loads itself, also when the page opens straight from a link */
   var cs=uS(S.target[id]||null),caseId=cs[0],busy=uS(false);
   function show(x){if(x)S.target[id]=x;else delete S.target[id];cs[1](x);window.scrollTo(0,0);}
-  if(caseId)return h(CasePage,Object.assign({},props,{key:caseId,caseId:caseId,onOld:function(){show(null);}}));
   var c=S.byInsp[id],row=VR.row(id),strip=null;
+  if(!active()&&!caseId)return baseReview(Object.assign({},props,{key:'v1'}));
+  if(!caseId&&counts(id))caseId=c.case_id;
+  if(!caseId&&!S.tabs&&!S.err)return h('div',{className:'vr-card',style:{maxWidth:1100,margin:'0 auto'}},'Loading…');
+  if(caseId)return h(CasePage,Object.assign({},props,{key:caseId,caseId:caseId,onOld:function(){show(null);}}));
   if(c)strip=h('div',{className:'vr2-test'},h('span',null,'This lot also has a case in the new review (test).'),Badge(c.step,c.outcome),h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:function(){show(c.case_id);}},'Open it →'));
-  else if(S.tabs&&row&&row.season_id===DUMMY&&VR.kindOf(row)==='aw'&&VR.canReject(props.currentUser))
+  else if(S.mode!=='live'&&S.tabs&&row&&row.season_id===DUMMY&&VR.kindOf(row)==='aw'&&VR.canReject(props.currentUser))
     strip=h('div',{className:'vr2-test'},h('span',null,'Dummy lot: you can also run it through the new review (test).'),h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',disabled:busy[0],
       onClick:function(){busy[1](true);openCase(id).then(function(r){busy[1](false);if(r&&r.case_id)show(r.case_id);});}},busy[0]?'Opening…':'Start test case'));
   return h('div',null,strip?h('div',{style:{maxWidth:1100,margin:'0 auto'}},strip):null,baseReview(Object.assign({},props,{key:'v1'})));
@@ -276,7 +299,7 @@ function CasePage(props){
       h('div',{className:'vr-sub',style:{margin:'4px 0 10px'}},rej.by+' · '+U.fmtWhen(rej.at)+' · '+U.nFiles(rej.files.length)),
       h(Photos,{caseId:cid,expected:rej.files,caption:rej.by+' · '+U.fmtWhen(rej.at)})),
     h('div',{className:'vr-card'},title('Who decides'),
-      fallback?h('div',{className:'vr-warn',style:{marginTop:0,marginBottom:8}},'Nobody is named for this step, so it went to the Admins.'):null,
+      fallback?h('div',{className:'vr-warn',style:{marginTop:0,marginBottom:8}},'Nobody else is named for this step, so it went to the Admins.'):null,
       ['board','review'].map(function(s){var L=d.tasks.filter(function(t){return t.step===s;});if(!L.length)return null;
         return h('div',{key:s},h('div',{className:'vr-lbl',style:{marginTop:s==='review'&&d.tasks.some(function(t){return t.step==='board';})?12:0}},s==='board'?'Board':'Step 2 · Reviewers'),
           L.map(function(t){var other=t.action==='decided_by_other';
@@ -308,7 +331,7 @@ function CasePage(props){
     h('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:10,flexWrap:'wrap'}},back,
       h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1,minWidth:0}},'Rejection review ',h('span',{style:Object.assign({fontSize:16,whiteSpace:'nowrap'},MONO)},c.inspection_id)),
       c.round>1?h('span',{className:'vr-badge vr-b-leg'},'Round '+c.round):null,Badge(step,c.outcome)),
-    h('div',{className:'vr2-test'},h('span',null,h('b',null,'Test: '),'a decision here does not change the lot. The lot itself still follows today’s flow.'),h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.onOld},'Today’s flow for this lot')),
+    c.applies?null:h('div',{className:'vr2-test'},h('span',null,h('b',null,'Test: '),'a decision here does not change the lot. The lot itself still follows today’s flow.'),h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.onOld},'Today’s flow for this lot')),
     h('div',{className:'vr-two'},left,right));
 }
 
@@ -389,7 +412,7 @@ function History(props){
     h('div',{className:'vr-log',style:{marginTop:10}},props.events.map(function(e){var m=e.meta||{},k=HIST[e.event]||['',e.event],sub=null;
       if(e.event==='rr_emailed'){var about=byId[m.for_event_id];
         sub=h('div',null,about?h('div',null,'About: '+(HIST[about.event]||['',about.event])[1].toLowerCase()):null,
-          h('div',null,m.count?(m.delivered===false?'Not delivered to: ':'To (test only): ')+names(m.recipients):'Nobody was emailed.'),
+          h('div',null,m.count?(m.delivered===false?'Not delivered to: ':m.would_send?'To (test only): ':'To: ')+names(m.recipients):'Nobody was emailed.'),
           m.would_send&&m.would_send.length?h('div',null,'For real it would go to: '+names(m.would_send)):null);}
       else if(e.event==='rr_reminder')sub='After '+m.hours+' hours'+(m.admin_alert?', Admins alerted too':'');
       else if(e.event==='rr_board_decided')sub=(BADGE[m.outcome]||['',''])[1];
@@ -403,16 +426,26 @@ VR.DetailCard=function(props){return h('div',null,baseCard(Object.assign({},prop
 var baseBanner=VR.DetailBanner;
 VR.DetailBanner=function(props){return baseBanner(Object.assign({},props,{onOpen:goOld(props)}));};
 function SideBlock(props){
-  useCases();var c=props.batch&&S.byInsp[props.batch.id];if(!c)return null;
+  useCases();var c=active()&&props.batch&&S.byInsp[props.batch.id];if(!c)return null;
+  /* a lot that counts: the card above already shows its state and opens it, so add only who it waits for */
+  if(c.applies)return c.step==='closed'?null:h('div',{className:'vr-card'},h('div',{style:{fontSize:13}},'Waiting for '+(c.waiting_on||[]).join(', ')),
+    c.my_task?h('button',{type:'button',className:'btn btn-primary btn-sm vr-tap',style:{marginTop:8},onClick:function(){go(props,c);}},'Decide now →'):null);
   return h('div',{className:'vr2-test',style:{flexDirection:'column',alignItems:'stretch'}},
     h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h('b',{style:{flex:1}},'New review (test)'),Badge(c.step,c.outcome)),
     h('div',null,c.step==='closed'?'Decided by '+c.closed_by:'Waiting for '+(c.waiting_on||[]).join(', ')),
     h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:function(){go(props,c);}},c.my_task?'Decide now →':'Open the case →'));
 }
 
+/* the form: today's page locks the decision while a lot is awaiting or confirmed; lots with the board too (the server enforces it) */
+var baseLock=VR.decisionLock;
+VR.decisionLock=function(batch){var l=baseLock(batch),c=batch&&counts(batch.id);
+  if(c&&c.step==='board')return 'This lot is with the board. The decision is locked until they decide.';
+  return c&&c.step==='review'&&l?'This lot is in Rejection Review. The decision is locked until a reviewer decides.':l;};
+
 /* ───────────────────────────── Admin > System config ───────────────────────────── */
 var baseAdmin=VR.AdminConfig;
-VR.AdminConfig=function(props){return h('div',null,h(Admin,props),baseAdmin(props));};
+VR.AdminConfig=function(props){return h(AdminShell,props);};
+function AdminShell(props){useCases();return h('div',null,active()?h(Admin,props):null,baseAdmin(props));}
 function Admin(props){
   var cfg=props.config||{},products=cfg.products||[],phs=(cfg.packhouses||[]).filter(function(p){return p.active!==false;});
   var tab=uS('review'),st=uS({}),users=uS([]),busy=uS(false);
@@ -485,7 +518,7 @@ function Admin(props){
       P.err?h('div',{className:'vr-fail',style:{marginTop:10,boxSizing:'border-box'}},P.err):P.data?[['review','Step 2 · Reviewers'],['board','Board']].map(function(s){var L=P.data[s[0]]||[],fb=L.some(function(x){return x.via==='admin_fallback';});
         return h('div',{key:s[0]},h('div',{className:'vr-lbl'},s[1]),fb?h('div',{className:'vr-sub',style:{color:'var(--amber)',marginBottom:6}},'Nobody is named, so it goes to the Admins.'):null,
           L.map(function(x){return h('div',{key:x.user_id,className:'vr2-task'},h('b',null,x.name),h('span',{className:'vr-sub'},x.via==='user'?'named':x.via==='role'?'by role':'Admin'));}));}):P.p&&P.h?h('div',{className:'vr-sub',style:{marginTop:10}},'Loading…'):null);}
-  return h('div',{className:'vr2-adm'},h('h3',null,'Rejection workflow',h('span',{className:'vr-badge vr-b-board'},'New review · test')),
+  return h('div',{className:'vr2-adm'},h('h3',null,'Rejection workflow',S.mode==='live'?null:h('span',{className:'vr-badge vr-b-board'},'New review · '+S.mode)),
     h('div',{className:'vr-tabs',style:{marginTop:6}},[['review','Step 2 · Reviewers'],['board','Board'],['preview','Preview']].map(function(t){function pick(){done();tab[1](t[0]);}
       return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(step===t[0]?' on':''),onClick:pick,onKeyDown:function(e){if(e.key==='Enter')pick();}},t[1]);}),h('div',{className:'vr-tab later'},'Part 2: Steps 3, 4 and 5')),
     st[0].err?h('div',{className:'vr-fail',style:{marginBottom:8,boxSizing:'border-box'}},'Could not load the lists. '+st[0].err,h('span',{style:{flex:1}}),h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:load},'Retry')):null,
