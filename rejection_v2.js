@@ -193,8 +193,9 @@ function Queue(props){
 var baseReview=VR.ReviewPage;
 VR.ReviewPage=function(props){return h(ReviewShell,props);};
 function ReviewShell(props){
-  useCases();VR.useStore();var id=props.id; /* today's store loads itself, also when the page opens straight from a link */
+  touch(props.currentUser);useCases();VR.useStore();var id=props.id; /* today's store loads itself, also when the page opens straight from a link */
   var cs=uS(S.target[id]||null),caseId=cs[0],busy=uS(false);
+  React.useEffect(function(){try{sessionStorage.setItem('dalos_review_case',JSON.stringify({id:id,c:caseId}));}catch(e){}},[id,caseId]);
   function show(x){if(x)S.target[id]=x;else delete S.target[id];cs[1](x);window.scrollTo(0,0);}
   var c=S.byInsp[id],row=VR.row(id),strip=null;
   if(!active()&&!caseId)return baseReview(Object.assign({},props,{key:'v1'}));
@@ -207,6 +208,8 @@ function ReviewShell(props){
       onClick:function(){busy[1](true);openCase(id).then(function(r){busy[1](false);if(r&&r.case_id)show(r.case_id);});}},busy[0]?'Opening…':'Start test case'));
   return h('div',null,strip?h('div',{style:{maxWidth:1100,margin:'0 auto'}},strip):null,baseReview(Object.assign({},props,{key:'v1'})));
 }
+/* after a refresh, reopen the same case (vision.js reopens the lot) */
+try{if(location.hash==='#review'){var _last=JSON.parse(sessionStorage.getItem('dalos_review_case')||'null');if(_last&&_last.id&&UUID.test(_last.c||''))S.target[_last.id]=_last.c;}}catch(e){}
 var baseLink=VR.deepLinkId;
 VR.deepLinkId=function(){var id=baseLink();if(id){try{var c=new URLSearchParams(location.search).get('rr');if(c&&UUID.test(c))S.target[id]=c;}catch(e){}}return id;};
 VR.clearDeepLink=function(){try{var u=new URL(location.href);u.searchParams.delete('insp');u.searchParams.delete('rr');history.replaceState(history.state,'',u.toString());}catch(e){}};

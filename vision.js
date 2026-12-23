@@ -17278,9 +17278,14 @@ function App(){
   var sNavHist=useState(null); var navHistory=sNavHist[0]; var setNavHistory=sNavHist[1];
   var sNavTarget=useState(null); var navTarget=sNavTarget[0]; var setNavTarget=sNavTarget[1];
   /* Rejection flow: review page target, where Back returns to, and the read-only full-inspection preview */
-  var sRevId=useState(null); var revId=sRevId[0]; var setRevId=sRevId[1];
-  var sRevBack=useState('escalation'); var revBack=sRevBack[0]; var setRevBack=sRevBack[1];
+  /* the open lot is kept for this tab, so a refresh reopens it instead of showing an empty page */
+  var _rev0=function(k){try{return (JSON.parse(sessionStorage.getItem('dalos_review_lot')||'null')||{})[k]||null;}catch(e){return null;}};
+  var sRevId=useState(function(){return view==='review'?_rev0('id'):null;}); var revId=sRevId[0]; var setRevId=sRevId[1];
+  var sRevBack=useState(function(){return (view==='review'&&_rev0('back'))||'escalation';}); var revBack=sRevBack[0]; var setRevBack=sRevBack[1];
   var sRevFull=useState(null); var revFull=sRevFull[0]; var setRevFull=sRevFull[1];
+  React.useEffect(function(){if(revId)try{sessionStorage.setItem('dalos_review_lot',JSON.stringify({id:revId,back:revBack}));}catch(e){}},[revId,revBack]);
+  /* the review page without a lot (typed address, new tab): go to the list, or home for people who have no list */
+  React.useEffect(function(){if(currentUser&&view==='review'&&!revId)setView(vrOn()&&window.VisionReject.canQueue(currentUser)?'escalation':'home');},[currentUser,view,revId]);
   var sCqcLink=useState(null); var cqcLink=sCqcLink[0]; var setCqcLink=sCqcLink[1];
   React.useEffect(function(){if(view!=='clientqc'&&cqcLink)setCqcLink(null);},[view]);
   var sShipReturn=useState(null); var shipReturn=sShipReturn[0]; var setShipReturn=sShipReturn[1];
@@ -19534,7 +19539,7 @@ function App(){
           }}),
         view==='escalation' &&vrOn()&&window.VisionReject.canQueue(liveCurrentUser)&&window.VisionReject.QueuePage({config:config,currentUser:liveCurrentUser,onOpen:openReview}),
         view==='escalation' &&!vrOn()&&perms.viewEscalation&&ce(EscalationReview,{batches:batches,perms:perms,currentUser:liveCurrentUser,onDecide:boardDecide,loading:inspLoading,loadErr:inspErr,onRetry:loadConfigFromDB}),
-        view==='review' &&vrOn()&&revId&&window.VisionReject.ReviewPage({key:revId,id:revId,config:config,currentUser:liveCurrentUser,onEdit:function(insp){setRevFull(null);setNavHistory(null);setCqcLink(null);if(insp.product_id)setCropId(insp.product_id);if(insp.packhouse_id)setPhId(insp.packhouse_id);setNavTarget(insp.id);setView('fg');},onBack:function(){setRevFull(null);setView(revBack||'escalation');},onOpenFull:function(id){loadInspPreview(id,setRevFull,config);},onChanged:function(){refreshBatchesById&&refreshBatchesById([revId]);}}),
+        view==='review' &&vrOn()&&revId&&window.VisionReject.ReviewPage({key:revId,id:revId,config:config,currentUser:liveCurrentUser,onEdit:function(insp){setRevFull(null);setNavHistory(null);setCqcLink(null);if(insp.product_id)setCropId(insp.product_id);if(insp.packhouse_id)setPhId(insp.packhouse_id);setNavTarget(insp.id);setView('fg');},onBack:function(){setRevFull(null);var bk=revBack||'escalation';setView(bk==='escalation'&&!window.VisionReject.canQueue(liveCurrentUser)?'home':bk);},onOpenFull:function(id){loadInspPreview(id,setRevFull,config);},onChanged:function(){refreshBatchesById&&refreshBatchesById([revId]);}}),
         view==='review'&&revFull&&ce(InspPreviewModal,{popup:revFull,onClose:function(){setRevFull(null);}}),
         view==='admin'      &&perms.viewAdmin     &&ce(AdminCenter,{users:users,setUsers:setUsers,config:config,setConfig:setConfig,currentUser:liveCurrentUser,reloadConfig:loadConfigFromDB})
       )
