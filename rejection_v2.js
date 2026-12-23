@@ -294,7 +294,7 @@ function CasePage(props){
     h('div',{className:'vr-sub',style:{marginTop:4}},wait(step==='board'?c.escalated_at:c.opened_at)));
   else if(d.can.review||d.can.board)action=h(Decide,{key:step,board:step==='board',d:d,id:props.id,save:save,cid:cid});
   else action=h('div',{className:'vr-card'},title(step==='board'?'With the board':'In initial review',step==='board'?'#2a50c0':'var(--amber)'),
-    h('div',{style:{fontSize:13}},step==='board'&&c.escalated_by===me.id?'You sent this lot to the board, so someone else must decide it. ':'','Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
+    h('div',{style:{fontSize:13}},step==='board'&&c.escalated_by===me.id?'You sent this lot to the board, so someone else must decide it. ':step==='review'&&c.opened_by===me.id?'You rejected this lot, so someone else must review it. ':'','Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
     h('div',{className:'vr-sub',style:{marginTop:4}},wait(step==='board'?c.escalated_at:c.opened_at),' · You can still add a note below.'));
 
   var right=h('div',null,
