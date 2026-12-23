@@ -1,4 +1,4 @@
--- Rejection Review v2, Part 1, script 7: get ready for the cutover. DRAFT, not applied.
+-- Rejection Review v2, Part 1, script 7: get ready for the cutover. Applied 2026-12-23, switch on 'test'.
 -- Installs one switch, set to 'test'. While it says 'test' nothing changes for anyone, on staging or prod.
 -- Not touched: submit_rejection, qc_review_decide, board_decide, the save functions, the review guard.
 -- Replaced:    fn_rr_cases_guard, rr_queue, rr_email_context (new review only) and rf_notify_context (today's emails:

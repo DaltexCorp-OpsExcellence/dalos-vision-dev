@@ -127,6 +127,7 @@ function StatusBadge(props){
     'Accepted':'pass',
     'Rejected':'fail',
     'Pending':'neutral',
+    'Still sampling':'warn', /* potatoes: how a Pending lot is shown */
     'Draft':'neutral',
     'Escalated':'escalated',
     'Special Accept':'special-accept',
@@ -4620,6 +4621,7 @@ function MissingContainerRow(props){
         b.decision==='A'?ce('span',{style:{fontWeight:600,color:'var(--green)'}},'Accepted'):
         b.decision==='SA'?ce('span',{style:{fontWeight:600,color:'#6a10b0'}},'\u2605 Sp. Accept'):
         b.decision==='SR'?ce('span',{style:{fontWeight:600,color:'#b04010'}},'\u2605 Sp. Reject'):
+        !b.decision?ce('span',{style:{fontWeight:600,color:'var(--amber)'}},PIVOTS(b.crop)?'Still sampling':'No decision'):
         ce('span',{style:{fontWeight:600,color:'var(--red)'}},'Rejected')
       )
     ),
@@ -5027,6 +5029,7 @@ function FGView(props){
   var stateMissing=useState(false); var showMissing=stateMissing[0]; var setShowMissing=stateMissing[1];
   /* potatoes: linked second inspections + recycled bags (pivots.js links); null for orchards */
   var PL=PV&&PV.links||null; var sPLt=useState(0);
+  function stText(b){return PV&&b.status==='Pending'?'Still sampling':b.status;}
   function plStatus(id,node,how){return PL&&PL.status?PL.status(id,node,how):node;}
   React.useEffect(function(){return PL?PL.watch(function(){sPLt[1](function(n){return n+1;});}):undefined;},[cropId]);
   React.useEffect(function(){if(PL)PL.load();},[cropId,props.batches]);
@@ -5304,7 +5307,7 @@ function FGView(props){
             recent.map(function(b){
               var statusColor=b.status==='Accepted'||b.status==='Special Accept'?'var(--green)':
                               b.status==='Rejected'||b.status==='Special Reject'?'var(--red)':
-                              b.status==='Escalated'?'#2a50c0':'var(--text3)';
+                              b.status==='Escalated'?'#2a50c0':PV&&b.status==='Pending'?'#8a5a10':'var(--text3)';
               var dateStr=b.date?b.date.slice(5).replace('-','/'):'';
               var pallets=(b.pallets||[]);
               var palletStr=PIVOTS(b.crop)?PIVOTS(b.crop).listing.bagsLabel(b):pallets.length /* potatoes: 'N bags' (pivots.js) */
@@ -5324,7 +5327,7 @@ function FGView(props){
                 ce('div',{style:{display:'flex',alignItems:'center',gap:6,marginBottom:2}},
                   ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:11,fontWeight:600,color:'var(--text)',flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},
                     b.container?b.container+' \u00b7 '+b.id:b.id),
-                  (function(){var _sb=ce('span',{style:{fontSize:10,fontWeight:600,color:statusColor,background:statusColor+'18',borderRadius:4,padding:'1px 5px',flexShrink:0}},b.status||'Draft');return plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,compact:true,fallback:_sb}):_sb,'row');})(),
+                  (function(){var _sb=ce('span',{style:{fontSize:10,fontWeight:600,color:statusColor,background:statusColor+'18',borderRadius:4,padding:'1px 5px',flexShrink:0}},stText(b)||'Draft');return plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,compact:true,fallback:_sb}):_sb,'row');})(),
                   ce('span',{style:{fontSize:9,color:'var(--text3)',fontFamily:'var(--font-mono)',flexShrink:0}},dateStr)
                 ),
                 /* Row 2: Variety · Client */
@@ -5390,7 +5393,7 @@ function FGView(props){
     ),
     ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16,position:'sticky',top:50,zIndex:15,background:'var(--bg)',padding:'8px 0',marginTop:0}},
       ce('div',{className:'tabs',style:{marginBottom:0,flex:1}},
-        tabs.map(function(t){return ce('div',Object.assign({key:t,className:'tab'+(filter===t?' active':''),onClick:function(){setFilter(t);}},visionKbd(function(){setFilter(t);})),t,t!=='All'&&ce('span',{style:{marginLeft:5,background:t==='Accepted'?'#e8f5ec':t==='Rejected'?'#fdecea':'#fff3e0',color:t==='Accepted'?'#1e6b3a':t==='Rejected'?'#b01010':'#b06010',padding:'1px 5px',borderRadius:8,fontSize:10}},seasonBatches.filter(function(b){return b.status===t;}).length));})
+        tabs.map(function(t){return ce('div',Object.assign({key:t,className:'tab'+(filter===t?' active':''),onClick:function(){setFilter(t);}},visionKbd(function(){setFilter(t);})),PV&&t==='Pending'?'Still sampling':t,t!=='All'&&ce('span',{style:{marginLeft:5,background:t==='Accepted'?'#e8f5ec':t==='Rejected'?'#fdecea':'#fff3e0',color:t==='Accepted'?'#1e6b3a':t==='Rejected'?'#b01010':'#b06010',padding:'1px 5px',borderRadius:8,fontSize:10}},seasonBatches.filter(function(b){return b.status===t;}).length));})
       ),
       ce('div',{style:{display:'flex',gap:8,alignItems:'center',marginLeft:16,flexShrink:0}},
         (cropId==='mango'||cropId==='citrus')&&ce('div',{id:'dalos-view-toggle',style:{display:'flex',border:'1px solid var(--border2)',borderRadius:7,overflow:'hidden',flexShrink:0}},
@@ -5615,7 +5618,7 @@ function FGView(props){
                       ce('td',{style:{fontFamily:'var(--font-mono)',fontSize:12}},PV?PV.listing.brixCell(b):(b.brix?(parseFloat(b.brix).toFixed(1)+'\u00b0Bx'):'—')),
                       ce('td',null,ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:b.totalDefect>10?'var(--red)':b.totalDefect>5?'var(--amber)':'var(--green)'}},b.totalDefect.toFixed(1)+'%')),
                       ce('td',null,plStatus(b.id,decisionBadge(b.decision),'mute')),
-                      ce('td',null,plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,fallback:ce(StatusBadge,{s:b.status})}):ce(StatusBadge,{s:b.status}))),
+                      ce('td',null,plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,fallback:ce(StatusBadge,{s:stText(b)})}):ce(StatusBadge,{s:stText(b)}))),
                       ce('td',null,ce('div',{style:{display:'flex',gap:4}},
                         ce('button',{className:'btn btn-secondary btn-sm',onClick:function(bid){return function(e){e.stopPropagation();setEditBatch(batches.find(function(x){return x.id===bid;}));setSel(null);};}(b.id)},'Edit'),
                         !vrOn()&&perms.escalate&&(b.decision==='R'||b.status==='Rejected')&&b.status!=='Escalated'&&b.status!=='Special Accept'&&b.status!=='Special Reject'&&
@@ -8575,7 +8578,7 @@ function ExportView(props){
                       ),
                       ce('td',{style:{fontSize:12,maxWidth:100,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},r.client),
                       ce('td',{style:{fontSize:12}},r.farm),
-                      ce('td',null,r.decision==='A'?ce('span',{className:'badge badge-pass'},'A'):ce('span',{className:'badge badge-fail'},'R')),
+                      ce('td',null,r.decision==='A'?ce('span',{className:'badge badge-pass'},'A'):!r.decision?ce('span',{className:'badge badge-neutral'},'\u2014'):ce('span',{className:'badge badge-fail'},'R')),
                       ce('td',null,ce('span',{className:'badge badge-'+(r.status==='Accepted'?'pass':r.status==='Rejected'?'fail':r.status==='Escalated'?'escalated':'neutral')},r.status)),
                       ce('td',null,ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:600,color:r.totalDefect>10?'var(--red)':r.totalDefect>5?'var(--amber)':'var(--green)'}},r.totalDefect.toFixed(1)+'%')),
                       ce('td',{style:{fontFamily:'var(--font-mono)',fontSize:12}},r.brix?parseFloat(r.brix).toFixed(1)+'°Bx':'—'),
