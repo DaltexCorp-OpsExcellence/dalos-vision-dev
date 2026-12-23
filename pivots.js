@@ -490,8 +490,12 @@ function PivotsInspectionForm(props){
   /* STILL SAMPLING: more samples come on following days, so the lot is saved with no decision (status 'Pending', no rejection
      email, nothing locked). Offered only while no decision was ever saved: the edit RPC keeps an old decision when a blank one
      is sent, so going back would leave status and decision disagreeing. */
-  var sStill=useState(batch?(batch.status==='Pending'&&!batch.decision):(!!_d.still&&!_d.decision)); var still=sStill[0]; var setStill=sStill[1];
-  var decSavedRef=React.useRef(false);
+  /* Reopened lots start UNTICKED on purpose (Tarek 2026-12-23): every edit must say again "still sampling" or decide. */
+  var sStill=useState(!batch&&!!_d.still&&!_d.decision); var still=sStill[0]; var setStill=sStill[1];
+  var decSavedRef=React.useRef(false),stillSavedRef=React.useRef(false);
+  var stillAsk=!still&&!decision&&!!batch&&batch.status==='Pending'&&!batch.decision;
+  /* form left open after a "still sampling" save: the next change asks again too */
+  React.useEffect(function(){if(isDirty&&stillSavedRef.current){stillSavedRef.current=false;setStill(false);}},[isDirty]);
   function canStill(){return !decSavedRef.current&&(!batch||(batch.status==='Pending'&&!batch.decision));}
   /* Rejection flow (rejection.js; staging flag) — same hooks as the orchards form in vision.js */
   var sRejVal=useState(function(){return vrOn()?window.VisionReject.emptyValue():null;}); var rejVal=sRejVal[0]; var setRejVal=sRejVal[1];
@@ -981,7 +985,7 @@ function PivotsInspectionForm(props){
     if(rcWait.length) errs.push('New sample of the recycled bag'+(rcWait.length>1?'s ':' ')+rcWait.join(', ')+' \u2014 enter it, or press Undo on the bag');
     if(reOf&&!reReason) errs.push('Second inspection \u2014 choose the reason');
     if(reOf&&date&&reOf.date&&date<reOf.date) errs.push('Date \u2014 a second inspection cannot be before the first ('+reOf.date+')');
-    if(!decision&&!(still&&canStill())) errs.push('Decision \u2014 Accept or Reject must be selected');
+    if(!decision&&!(still&&canStill())) errs.push('Decision \u2014 tick Still sampling, or choose Accept or Reject');
     var _rejId=batch?batch.id:(sGrpSession[0]||null);
     var _needRej=vrOn()&&window.VisionReject.needsPanel(_rejId?{id:_rejId}:null,decision);
     if(_needRej) window.VisionReject.panelErrors(rejVal,'potatoes').forEach(function(e){errs.push(e);});
@@ -1039,7 +1043,7 @@ function PivotsInspectionForm(props){
     if(errs.length>0){
       /* Scroll to first invalid field + flash red ring */
       try {
-        var fieldKeyMap={'Line clearance \u2014 mark every item Compliant or Non-Compliant':'clearance','LOT No':'lot','Variety':'variety','Decision \u2014 Accept or Reject must be selected':'decision','Pallet label required for all pallets (e.g. P-4471)':'__pallet__','All trace codes must be assigned V1, V2 or Both in a mixed variety session':'traceCodes'};
+        var fieldKeyMap={'Line clearance \u2014 mark every item Compliant or Non-Compliant':'clearance','LOT No':'lot','Variety':'variety','Decision \u2014 tick Still sampling, or choose Accept or Reject':'decision','Pallet label required for all pallets (e.g. P-4471)':'__pallet__','All trace codes must be assigned V1, V2 or Both in a mixed variety session':'traceCodes'};
         var isDupErr=errs[0].indexOf('Duplicate pallet number')===0;
         var isStaleBag=/^Bags? B\d/.test(errs[0])||errs[0].indexOf('Mark PASS or FAIL')===0;
         var firstKey=isDupErr?'__dup__':isStaleBag?'__stale__':(errs[0].indexOf('Rejection')===0?'rejection':(fieldKeyMap[errs[0]]||''));
@@ -1215,7 +1219,7 @@ function PivotsInspectionForm(props){
       }
       var ts=new Date();
       setSavedAtTime(String(ts.getHours()).padStart(2,'0')+':'+String(ts.getMinutes()).padStart(2,'0'));
-      setSaveStatus('saved');saveSentRef.current=false;if(isEdit&&newBatch.decision)decSavedRef.current=true;
+      setSaveStatus('saved');saveSentRef.current=false;if(isEdit&&newBatch.decision)decSavedRef.current=true;if(isEdit&&!newBatch.decision)stillSavedRef.current=true;
       if(isEdit&&batch&&batch.id){setRemovedBags([]);ptFetchRemovals(batch.id).then(setRmLog);} /* logged by the RPC — never re-send */
       try{var _rp=rejPendingRef.current;rejPendingRef.current=null;var _rid=realId||(batch&&batch.id);
         if(_rp&&_rid&&vrOn()) window.VisionReject.submitAfterSave(_rid,_rp).then(function(res){if(res&&!res.error)setRejVal(window.VisionReject.emptyValue());});}catch(e){console.warn('[Reject] submit hook',e);}
@@ -3081,7 +3085,10 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
       /* DECISION */
       ce('div',{className:'card','data-field':'decision'},
         ce('div',{className:'section-title'},ce('div',{className:'section-title-bar',style:{background:'#1e2d22'}}),'Decision — القرار'),
-        canStill()&&ce('label',{style:{display:'flex',alignItems:'center',gap:12,minHeight:44,padding:'10px 12px',margin:'0 0 12px',borderRadius:8,cursor:'pointer',border:'1px solid '+(still?'var(--amber-border)':'var(--border2)'),background:still?'var(--amber-bg)':'var(--card)'}},
+        stillAsk&&canStill()&&ce('div',{role:'status',style:{margin:'0 0 10px',padding:'10px 12px',borderRadius:8,border:'1px solid var(--amber-border)',background:'var(--amber-bg)',color:'#7a4a10',fontSize:13,lineHeight:1.45}},
+          ce('b',null,'Is sampling finished? '),'This lot was saved as Still sampling. Tick the box again if more samples are coming, or choose Accept or Reject.',
+          ce('div',{lang:'ar',dir:'rtl',style:{marginTop:3}},'هل انتهى أخذ العينات؟ علّم المربع مرة أخرى لو لسه فيه عينات، أو اختر قبول أو رفض.')),
+        canStill()&&ce('label',{style:{display:'flex',alignItems:'center',gap:12,minHeight:44,padding:'10px 12px',margin:'0 0 12px',borderRadius:8,cursor:'pointer',border:(stillAsk?'2px solid ':'1px solid ')+(still||stillAsk?'var(--amber-border)':'var(--border2)'),background:still?'var(--amber-bg)':'var(--card)'}},
           ce('input',{type:'checkbox',checked:still,style:{width:20,height:20,flexShrink:0,accentColor:'var(--accent)'},onChange:function(e){var on=e.target.checked;setStill(on);if(on)setDecision('');setIsDirty(true);}}),
           ce('span',null,ce('b',{style:{fontSize:14}},'Still sampling ',ptAr('لسه فيه عينات')),
             ce('span',{style:{display:'block',fontSize:12,color:'var(--text2)',marginTop:1}},still?'Saves with no decision. Untick when sampling is finished, to Accept or Reject.':'More samples will be added later'))),
