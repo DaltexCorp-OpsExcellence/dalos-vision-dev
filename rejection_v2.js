@@ -83,8 +83,11 @@ function refresh(){
   /* a refresh asked for while one runs must see what changed since: run once more after it */
   if(S.loading){if(!S.next)S.next=S.loading.then(function(){S.next=null;return refresh();});return S.next;}
   var uid=S.uid;S.triedAt=Date.now();
-  S.loading=Promise.all(TABS.map(function(t){return rpc('rr_queue',{p_tab:t});})).then(function(rs){
+  /* on a list, or had a task before: keep the menu with no open task. A failed check changes nothing. Not in a preview: the server would answer for the Admin */
+  var named=S.had||viewingAs()?null:rpc('rr_is_named');
+  S.loading=Promise.all(TABS.map(function(t){return rpc('rr_queue',{p_tab:t});}).concat(named)).then(function(rs){
     S.loading=null;if(uid!==S.uid)return refresh(); /* somebody else signed in meanwhile */
+    var nm=rs.pop();if(nm&&nm.data===true)S.had=true;
     var bad=rs.filter(function(r){return r.error;})[0];
     if(bad){S.err=plain(bad.error);console.warn('[Reject v2] queue',bad.error);}
     else{S.err=null;S.tabs={};TABS.forEach(function(t,i){S.tabs[t]=rs[i].data||[];});index();}
