@@ -37,7 +37,13 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 .vr2-pct{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2)}
 .vr2-pct .vr-in{width:100px;text-align:right;font-family:var(--font-mono)}
 .vr2-hist summary{cursor:pointer;font-size:13px;color:var(--accent);min-height:32px;display:flex;align-items:center}
-.vr2-cfg{display:grid;grid-template-columns:1.3fr 1fr 1.4fr 76px 150px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.vr2-adm{margin-bottom:22px}
+.vr2-adm h3{font:400 22px var(--font-display),serif;margin:0;color:var(--text);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vr2-adm h3 .vr-badge{font-family:var(--font-body)}
+.vr2-adm .vr-tab.later{cursor:default;opacity:.65}
+.vr2-adm .vr-card{padding:4px 14px}
+.vr2-adm .vr2-cfg:last-child{border-bottom:0}
+.vr2-cfg{display:grid;grid-template-columns:1.1fr 64px 1.3fr 1.6fr 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
 .vr2-cfg.h{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:600;border-bottom:2px solid var(--border2)}
 .vr2-cfg.editing{background:rgba(46,125,80,.07);box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}
 .vr2-cfg.off>div:not(:last-child){opacity:.55}
@@ -403,7 +409,7 @@ function SideBlock(props){
 
 /* ───────────────────────────── Admin > System config ───────────────────────────── */
 var baseAdmin=VR.AdminConfig;
-VR.AdminConfig=function(props){return h('div',null,baseAdmin(props),h(Admin,props));};
+VR.AdminConfig=function(props){return h('div',null,h(Admin,props),baseAdmin(props));};
 function Admin(props){
   var cfg=props.config||{},products=cfg.products||[],phs=(cfg.packhouses||[]).filter(function(p){return p.active!==false;});
   var tab=uS('review'),st=uS({}),users=uS([]),busy=uS(false);
@@ -415,6 +421,8 @@ function Admin(props){
     rpc('rr_preview',{p_product_id:p,p_packhouse_id:ph}).then(function(r){if(n===pReq.current)pv[1]({p:p,h:ph,data:r.error?null:r.data,err:r.error?plain(r.error):null});});}
   if(st[0].denied||(!st[0].data&&!st[0].err))return null;   /* nothing until the DB has said yes: no flash for non-admins */
   var D=st[0].data,step=tab[0];
+  /* a product can be on a row while it is not an active product (Other crops): keep its name and let it be picked */
+  var pickable=products.concat(D&&D.rows.some(function(r){return (r.product_ids||[]).indexOf('other_crops')>=0;})&&!products.some(function(p){return p.id==='other_crops';})?[{id:'other_crops',name:'Other crops'}]:[]);
   function done(){editId[1](null);ed[1](BLANK);}
   function call(name,args,msg){if(busy[0])return;busy[1](true);
     rpc(name,args).then(function(r){busy[1](false);
@@ -427,33 +435,45 @@ function Admin(props){
   function who(r){return r.kind==='role'?roleName(r.role):r.name||'—';}
   var sel={width:'auto',maxWidth:240,padding:'6px 8px',fontSize:13};
   function set(p){ed[1](function(q){return Object.assign({},q,p);});}
-  function coverage(){
-    var by={},n=0;D.gaps.filter(function(g){return g.step===step;}).forEach(function(g){(by[g.packhouse]=by[g.packhouse]||[]).push(g.product);});
-    var ks=Object.keys(by);if(!ks.length)return h('div',{className:'vr-info',style:{margin:'0 0 10px'}},'✓ Every active packhouse and product has someone named.');
-    return h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},h('b',null,'Nobody is named for these lots, so they go to the Admins:'),
-      h('div',{style:{marginTop:4}},ks.map(function(k){return h('div',{key:k},h('b',null,k),': '+by[k].join(', '));})));}
+  /* names as in the mockup: no "Packhouse" ending, products in one sentence */
+  function phName(n){var x=String(n||'').replace(/ Packhouse$/,'');return x==='Test'?n:x;}
+  function phNames(ids){return ids&&ids.length?ids.map(function(id){var x=(cfg.packhouses||[]).find(function(y){return y.id===id;});return phName(x?x.name:id);}).join(', '):'All packhouses';}
+  function prodNames(ids){return ids&&ids.length?ids.map(function(id,i){var x=pickable.find(function(y){return y.id===id;}),n=x?x.name:id;return i?n.toLowerCase():n;}).join(', '):'All products';}
+  function join(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];}
+  /* one line. While every row is switched off, say so, and check the list as if it were on */
+  function coverage(rows){
+    var usable=rows.filter(function(r){return r.kind==='role'||r.user_active!==false;}),on=usable.filter(function(r){return r.active;}),asIf=!on.length&&usable.length,L=asIf?usable:on;
+    function hits(r,ph,p){return (!r.packhouse_ids||r.packhouse_ids.indexOf(ph)>=0)&&(p==null||!r.product_ids||r.product_ids.indexOf(p)>=0);}
+    var by={},order=[];D.gaps.filter(function(g){return g.step===step&&!(asIf&&L.some(function(r){return hits(r,g.packhouse_id,g.product_id);}));}).forEach(function(g){
+      if(!by[g.packhouse_id]){by[g.packhouse_id]={n:phName(g.packhouse),p:[],part:L.some(function(r){return hits(r,g.packhouse_id);})};order.push(g.packhouse_id);}by[g.packhouse_id].p.push(g.product);});
+    var name=step==='board'?'The board':'Step 2',who=step==='board'?'board member':'reviewer';
+    var gap=!L.length?null:order.length?h('span',null,'Coverage: '+name+' has no one for ',h('b',null,join(order.map(function(k){var x=by[k];return x.n+(x.part?' ('+x.p.join(', ')+')':'');}))),'. Those lots will go to Admins.'):null;
+    return h('div',null,
+      !L.length?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},'Coverage: nobody is on this list. Every new case goes to Admins.'):null,
+      asIf?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},h('b',null,L.length===1?'The '+who+' below is switched off.':'All '+L.length+' '+(step==='board'?'board members':'reviewers')+' below are switched off.'),' Until you turn '+(L.length===1?'the row':'them')+' on, every new case goes to Admins.'):null,
+      gap?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},gap):L.length&&!asIf?h('div',{className:'vr-info',style:{margin:'0 0 10px'}},'✓ Coverage: every active packhouse and product has someone.'):null);}
   function list(){var rows=D.rows.filter(function(r){return r.step===step;});
-    return h('div',null,coverage(),
-      h('div',{className:'vr2-cfg h'},['Who','Products','Packhouses','Kind',''].map(function(t,i){return h('div',{key:i},t);})),
+    return h('div',null,coverage(rows),h('div',{className:'vr-card'},
+      h('div',{className:'vr2-cfg h'},['Assignee','Kind','Products','Packhouses',''].map(function(t,i){return h('div',{key:i},t);})),
       rows.length?rows.map(function(r){var gone=r.kind==='user'&&r.user_active===false;
         return h('div',{key:r.id,className:'vr2-cfg'+(r.active?'':' off')+(editId[0]===r.id?' editing':'')},
-          h('div',null,h('b',null,who(r)),!r.active?h('div',{className:'vr-sub'},'Switched off'):gone?h('div',{className:'vr-sub',style:{color:'var(--red)'}},'This account is not active'):null),
-          h('div',null,U.scopeNames(r.product_ids,null,products,'All products')),h('div',null,U.scopeNames(r.packhouse_ids,null,cfg.packhouses||[],'All packhouses')),
+          h('div',null,h('span',{className:'nm'},who(r)),!r.active?h('div',{className:'vr-sub'},'Switched off'):gone?h('div',{className:'vr-sub',style:{color:'var(--red)'}},'This account is not active'):null),
           h('div',null,h('span',{className:'vr-badge '+(r.kind==='role'?'vr-b-board':'vr-b-leg')},r.kind==='role'?'Role':'User')),
+          h('div',null,prodNames(r.product_ids)),h('div',null,phNames(r.packhouse_ids)),
           h('div',{className:'vr-cfg-acts'},
             h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',disabled:busy[0],onClick:function(){call('rr_config_save',args(r.id,r.step,form(r),!r.active),r.active?'Switched off':'Switched on');}},r.active?'Turn off':'Turn on'),
             h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap','aria-label':'Edit '+who(r),title:'Edit',disabled:busy[0]||editId[0]===r.id,onClick:function(){editId[1](r.id);ed[1](form(r));}},'✎'),
             h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap','aria-label':'Remove '+who(r),title:'Remove',disabled:busy[0],onClick:function(){if(window.confirm('Remove '+who(r)+' from this list?'))call('rr_config_delete',{p_id:r.id},'Removed');}},'✕')));}):
-        h('div',{className:'vr-sub',style:{padding:'10px 0'}},'Nobody on this list yet.'),
+        h('div',{className:'vr-sub',style:{padding:'10px 0'}},'Nobody on this list yet.')),
       h('div',{className:'vr-edit-bar'+(editId[0]?' on':'')},editId[0]?h('div',{className:'vr-edit-lbl'},'Editing the highlighted row'):null,
         h('select',{className:'vr-in',style:sel,'aria-label':'User or role',value:ed[0].kind,onChange:function(e){set({kind:e.target.value});}},h('option',{value:'user'},'User'),h('option',{value:'role'},'Role')),
         ed[0].kind==='user'?h('select',{className:'vr-in',style:sel,'aria-label':'User',value:ed[0].user_id,onChange:function(e){set({user_id:e.target.value});}},h('option',{value:''},'Pick a user…'),users[0].map(function(u){return h('option',{key:u.id,value:u.id},u.full_name+' ('+roleName(u.role)+')');})):
           h('select',{className:'vr-in',style:sel,'aria-label':'Role',value:ed[0].role,onChange:function(e){set({role:e.target.value});}},U.ROLE_OPTS.map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);})),
-        h(U.MultiPick,{items:products,value:ed[0].products,allLabel:'All products',onChange:function(v){set({products:v});}}),
+        h(U.MultiPick,{items:pickable,value:ed[0].products,allLabel:'All products',onChange:function(v){set({products:v});}}),
         h(U.MultiPick,{items:phs,value:ed[0].packhouses,allLabel:'All packhouses',onChange:function(v){set({packhouses:v});}}),
         h('button',{type:'button',className:'btn btn-sm btn-primary vr-tap',disabled:busy[0],onClick:save},editId[0]?'Save changes':'+ Add'),
         editId[0]?h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:done},'Cancel'):null),
-      h('div',{className:'vr-info'},'Changes apply to new cases. Cases already open keep the people they have.'));}
+      h('div',{className:'vr-sub',style:{marginTop:10}},'Changes apply to new cases. Cases already open keep the people they have.'));}
   function preview(){var P=pv[0];
     return h('div',null,h('div',{className:'vr-sub',style:{marginBottom:8}},'Pick a product and a packhouse to see who would decide.'),
       h('div',{className:'vr-edit-bar',style:{marginTop:0}},
@@ -462,10 +482,10 @@ function Admin(props){
       P.err?h('div',{className:'vr-fail',style:{marginTop:10,boxSizing:'border-box'}},P.err):P.data?[['review','Step 2 · Reviewers'],['board','Board']].map(function(s){var L=P.data[s[0]]||[],fb=L.some(function(x){return x.via==='admin_fallback';});
         return h('div',{key:s[0]},h('div',{className:'vr-lbl'},s[1]),fb?h('div',{className:'vr-sub',style:{color:'var(--amber)',marginBottom:6}},'Nobody is named, so it goes to the Admins.'):null,
           L.map(function(x){return h('div',{key:x.user_id,className:'vr2-task'},h('b',null,x.name),h('span',{className:'vr-sub'},x.via==='user'?'named':x.via==='role'?'by role':'Admin'));}));}):P.p&&P.h?h('div',{className:'vr-sub',style:{marginTop:10}},'Loading…'):null);}
-  return h('div',{className:'vr-card'},title('Rejection workflow · new review (test)'),
-    h('div',{className:'vr-tabs',style:{marginTop:0}},[['review','Step 2 · Reviewers'],['board','Board'],['preview','Preview']].map(function(t){function pick(){done();tab[1](t[0]);}
-      return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(step===t[0]?' on':''),onClick:pick,onKeyDown:function(e){if(e.key==='Enter')pick();}},t[1]);})),
+  return h('div',{className:'vr2-adm'},h('h3',null,'Rejection workflow',h('span',{className:'vr-badge vr-b-board'},'New review · test')),
+    h('div',{className:'vr-tabs',style:{marginTop:6}},[['review','Step 2 · Reviewers'],['board','Board'],['preview','Preview']].map(function(t){function pick(){done();tab[1](t[0]);}
+      return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(step===t[0]?' on':''),onClick:pick,onKeyDown:function(e){if(e.key==='Enter')pick();}},t[1]);}),h('div',{className:'vr-tab later'},'Part 2: Steps 3, 4 and 5')),
     st[0].err?h('div',{className:'vr-fail',style:{marginBottom:8,boxSizing:'border-box'}},'Could not load the lists. '+st[0].err,h('span',{style:{flex:1}}),h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:load},'Retry')):null,
-    step==='preview'?preview():D?list():st[0].err?null:h('div',{className:'vr-sub'},'Loading…'));
+    step==='preview'?h('div',{className:'vr-card',style:{padding:'14px 16px'}},preview()):D?list():st[0].err?null:h('div',{className:'vr-sub'},'Loading…'));
 }
 })();
