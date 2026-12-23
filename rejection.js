@@ -378,7 +378,9 @@ VR.ConfirmRejectModal=function(props){return h(ConfirmRejectModal,props);};
 function ConfirmRejectModal(props){
   var v=props.value,preview=useNotifyPreview(props.cropId,props.packhouseId);
   var r=(reasonsCache[props.cropId]||[]).find(function(x){return x.key===v.reason;});
-  return h('div',{className:'vr-scrim',onClick:function(e){if(e.target===e.currentTarget)props.onNo();}},
+  /* on the page itself, not inside the card: the glass card's blur makes it the frame for fixed boxes, so on phones
+     the dialog opened below the screen, under the Save bar */
+  var box=h('div',{className:'vr-scrim',onClick:function(e){if(e.target===e.currentTarget)props.onNo();}},
     h('div',{className:'vr-dlg'},
       h('h3',null,'Confirm rejection'),
       h('div',{className:'vr-sub'},'You are about to save this lot as rejected.'+(props.seasonId===DUMMY_SEASON?' '+DUMMY_MAIL:preview?' This emails '+preview.total+' '+(preview.total===1?'person':'people')+'.':'')),
@@ -389,6 +391,7 @@ function ConfirmRejectModal(props){
       h('div',{className:'vr-acts'},
         h('button',{type:'button',className:'btn btn-secondary',onClick:props.onNo},'Go back'),
         h('button',{type:'button',className:'btn',style:{background:'var(--red)',borderColor:'var(--red)',color:'#fff'},onClick:props.onYes},'Yes, reject'))));
+  return window.ReactDOM&&ReactDOM.createPortal?ReactDOM.createPortal(box,document.body):box;
 }
 
 /* after the inspection saved: record reason + evidence (one RPC). Errors never undo the save. */
