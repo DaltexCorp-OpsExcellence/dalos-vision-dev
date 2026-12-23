@@ -121,13 +121,21 @@ function decisionBadge(d){
   if(d==='SR') return ce('span',{className:'badge badge-special-reject'},'\u2605 Special Reject');
   return ce('span',{className:'badge badge-neutral'},d||'\u2014');
 }
+/* STILL SAMPLING, listing line: how many samples fail so far, or how long since the last one was added */
+function loadStillSamples(ids){var m={};
+  function pg(part,i){return supabase.from('sample_rows').select('id,inspection_id,sample_result,created_at').in('inspection_id',part).order('id').range(i,i+999).then(function(r){if(r.error)throw r.error;
+    (r.data||[]).forEach(function(x){var q=m[x.inspection_id]=m[x.inspection_id]||{n:0,fail:0,last:''};q.n++;if(x.sample_result===false)q.fail++;if(x.created_at>q.last)q.last=x.created_at;});
+    return (r.data||[]).length===1000?pg(part,i+1000):null;});}
+  var jobs=[];for(var k=0;k<ids.length;k+=100)jobs.push(pg(ids.slice(k,k+100),0));return Promise.all(jobs).then(function(){return m;});}
+function stillNote(q,node){if(!q)return node;var a=new Date(q.last),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);var d=isNaN(a)?0:Math.round((b-a)/86400000);
+  return ce('div',null,node,ce('div',{style:{fontSize:11,marginTop:3,color:d>=3?'var(--red)':'var(--text3)',fontWeight:d>=3?600:400}},d>=3?'No new samples for '+d+' days':q.fail+' of '+q.n+' fail so far'));}
 function StatusBadge(props){
   var s=props.s||'';
   var map={
     'Accepted':'pass',
     'Rejected':'fail',
     'Pending':'neutral',
-    'Still sampling':'warn', /* potatoes: how a Pending lot is shown */
+    'Still sampling':'warn', /* how a Pending inspection is shown */
     'Draft':'neutral',
     'Escalated':'escalated',
     'Special Accept':'special-accept',
@@ -518,6 +526,7 @@ function InspectionForm(props){
     if(rd.farmCode!==undefined) setFarmCode(rd.farmCode);
     if(rd.netWt!==undefined) setNetWt(rd.netWt);
     if(rd.decision) setDecision(rd.decision);
+    if(rd.still!==undefined) setStill(!!rd.still&&!rd.decision);
     console.log('[DalOS] Draft applied to edit-mode form —',Object.keys(rd).length,'fields restored');
   },[]); /* empty deps: run once on mount */
   /* FIX: restore the label checklist + extra labels from a recovered draft, in BOTH new and
@@ -663,14 +672,26 @@ function InspectionForm(props){
   /* a recovered NEW-inspection draft brings its header back too — trace codes, decision, lock, carton/sticker fields (were reset to defaults) */
   var strace=useState((function(){var r=normTC(batch&&batch.traceCodes?batch.traceCodes:(batch&&batch.traceCode?[batch.traceCode]:(_d.traceCodes||[])));return r.length?r:[{code:'',variety:null}];})()); var traceCodes=strace[0]; var setTraceCodes=strace[1];
   var sdec=useState(batch?batch.decision:(_d.decision||'')); var decision=sdec[0]; var setDecision=sdec[1];
+  /* STILL SAMPLING (same rules as Potatoes, pivots.js): more samples come later, so the lot is saved with no decision (status
+     'Pending', no rejection email, nothing locked). Offered only while no decision was ever saved: the edit RPCs keep an old
+     decision when a blank one is sent. Reopened lots start UNTICKED on purpose: every edit says it again, or decides. */
+  var sStill=useState(!batch&&!!_d.still&&!_d.decision); var still=sStill[0]; var setStill=sStill[1];
+  /* grapes "Add more pallets" goes on with the inspection just saved, without a batch prop */
+  var sStillPrev=useState(false); var stillPrev=sStillPrev[0]; var setStillPrev=sStillPrev[1];
+  var decSavedRef=React.useRef(false),stillSavedRef=React.useRef(false);
+  var stillAsk=!still&&!decision&&(stillPrev||(!!batch&&batch.status==='Pending'&&!batch.decision));
+  /* form left open after a "still sampling" save: the next change asks again too */
+  React.useEffect(function(){if(isDirty&&stillSavedRef.current){stillSavedRef.current=false;setStill(false);}},[isDirty]);
+  function canStill(){return !decSavedRef.current&&(!batch||(batch.status==='Pending'&&!batch.decision));}
+  function stillReset(){setStill(false);setStillPrev(false);decSavedRef.current=false;stillSavedRef.current=false;}
   /* Rejection flow: reason + evidence panel value, confirm dialog, and the value captured for the post-save submit */
   var sRejVal=useState(function(){return vrOn()?window.VisionReject.emptyValue():null;}); var rejVal=sRejVal[0]; var setRejVal=sRejVal[1];
   var sRejAsk=useState(false); var rejAsk=sRejAsk[0]; var setRejAsk=sRejAsk[1];
   var rejConfirmedRef=React.useRef(false); var rejPendingRef=React.useRef(null);
   /* A board decision (SA / SR) and a pending escalation survive an inspector edit — only an A or R
      the inspector picks changes the status (was: anything but R saved as 'Accepted'). */
-  function decisionStatus(){if(decision==='SA')return 'Special Accept';if(decision==='SR')return 'Special Reject';if(decision==='R'&&batch&&batch.status==='Escalated')return 'Escalated';return decision==='R'?'Rejected':'Accepted';}
-  function decisionText(){return decision==='SA'?'Special Accept':decision==='SR'?'Special Reject':decision==='A'?'Accepted':decision==='R'?'Rejected':'\u2014';}
+  function decisionStatus(){if(still&&!decision)return 'Pending';if(decision==='SA')return 'Special Accept';if(decision==='SR')return 'Special Reject';if(decision==='R'&&batch&&batch.status==='Escalated')return 'Escalated';return decision==='R'?'Rejected':'Accepted';}
+  function decisionText(){return still&&!decision?'Still sampling':decision==='SA'?'Special Accept':decision==='SR'?'Special Reject':decision==='A'?'Accepted':decision==='R'?'Rejected':'\u2014';}
   var sHL=useState(isEdit||!!_d.hdrLocked); var hdrLocked=sHL[0]; var setHdrLocked=sHL[1];
   /* The locked header uses pointerEvents:none, so clicks and typing are swallowed
      with no feedback — the fields still look editable. Inspectors (and I, twice
@@ -849,7 +870,7 @@ function InspectionForm(props){
   /* Assigned HERE, after every useState above, not up beside the effect: these are
      `var`s, so at the effect's position they are still hoisted-undefined and the
      snapshot would capture nothing. */
-  snapRef.current={seasonId:config.activeSeasonId||null,lot:lot,date:date,variety:variety,category:category,varietyType:varietyType,variety2:variety2,category2:category2,client:client,country:country,farm:farm,farm2:farm2,farm3:farm3,farm4:farm4,additionalFarms:additionalFarms,plot:plot,plot2:plot2,plot3:plot3,plot4:plot4,container:container,cls:cls,wax:wax,packing:packing,labelling:labelling,cartonCompany:cartonCompany,cartonCompany2:cartonCompany2,cartonColor:cartonColor,pallets:pallets,decision:decision,
+  snapRef.current={seasonId:config.activeSeasonId||null,lot:lot,date:date,variety:variety,category:category,varietyType:varietyType,variety2:variety2,category2:category2,client:client,country:country,farm:farm,farm2:farm2,farm3:farm3,farm4:farm4,additionalFarms:additionalFarms,plot:plot,plot2:plot2,plot3:plot3,plot4:plot4,container:container,cls:cls,wax:wax,packing:packing,labelling:labelling,cartonCompany:cartonCompany,cartonCompany2:cartonCompany2,cartonColor:cartonColor,pallets:pallets,decision:decision,still:still,
     traceCodes:traceCodes,ggn:ggn,phCode:phCode,farmCode:farmCode,netWt:netWt,
     importer:importer,importerAddr:importerAddr,stickerImg:stickerImg,
     extraLabels:extraLabels,hdrLocked:hdrLocked,stickerChecks:stickerChecks,
@@ -1107,7 +1128,7 @@ function InspectionForm(props){
     /* Citrus pallet numbers are system-assigned ({inspection_id}-{n}) on save —
        nothing to validate here (no typed label). */
     if(!variety.trim()) errs.push('Variety');
-    if(!decision) errs.push('Decision \u2014 Accept or Reject must be selected');
+    if(!decision&&!(still&&canStill())) errs.push('Decision \u2014 tick Still sampling, or choose Accept or Reject');
     var _rejId=batch?batch.id:(sGrpSession[0]||null);
     var _needRej=vrOn()&&window.VisionReject.needsPanel(_rejId?{id:_rejId}:null,decision);
     if(_needRej) window.VisionReject.panelErrors(rejVal,cropId).forEach(function(e){errs.push(e);});
@@ -1139,7 +1160,7 @@ function InspectionForm(props){
     if(errs.length>0){
       /* Scroll to first invalid field + flash red ring */
       try {
-        var fieldKeyMap={'Line clearance \u2014 mark every item Compliant or Non-Compliant':'clearance','LOT No':'lot','Variety':'variety','Decision \u2014 Accept or Reject must be selected':'decision','Pallet label required for all pallets (e.g. P-4471)':'__pallet__','All trace codes must be assigned V1, V2 or Both in a mixed variety session':'traceCodes'};
+        var fieldKeyMap={'Line clearance \u2014 mark every item Compliant or Non-Compliant':'clearance','LOT No':'lot','Variety':'variety','Decision \u2014 tick Still sampling, or choose Accept or Reject':'decision','Pallet label required for all pallets (e.g. P-4471)':'__pallet__','All trace codes must be assigned V1, V2 or Both in a mixed variety session':'traceCodes'};
         var isDupErr=errs[0].indexOf('Duplicate pallet number')===0;
         var firstKey=isDupErr?'__dup__':(errs[0].indexOf('Rejection')===0?'rejection':(fieldKeyMap[errs[0]]||''));
         if(firstKey){
@@ -1309,6 +1330,7 @@ function InspectionForm(props){
       var ts=new Date();
       setSavedAtTime(String(ts.getHours()).padStart(2,'0')+':'+String(ts.getMinutes()).padStart(2,'0'));
       setSaveStatus('saved');
+      if(isEdit||cropId==='grapes'){if(newBatch.decision)decSavedRef.current=true;else if(isEdit)stillSavedRef.current=true;setStillPrev(!newBatch.decision);}
       setIsDirty(false); /* stop autosave from re-creating the draft after cleanup */
       /* Rejection flow: record reason + evidence for the saved R inspection (never undoes the save) */
       try{var _rp=rejPendingRef.current;rejPendingRef.current=null;var _rid=realId||(batch&&batch.id);
@@ -1500,7 +1522,7 @@ function InspectionForm(props){
         doc.setFillColor(244,248,244);doc.roundedRect(sx,y,sw2-2,14,2,2,'F');
         doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor(110,110,110);doc.text(s[0],sx+3,y+5);
         doc.setFontSize(11);doc.setFont('helvetica','bold');
-        doc.setTextColor.apply(doc,i===3?(decision==='A'?LGRN:RED):DKGRAY);
+        doc.setTextColor.apply(doc,i===3?(still&&!decision?DKGRAY:decision==='A'?LGRN:RED):DKGRAY);
         doc.text(s[1],sx+3,y+12);
       });
       y+=18;
@@ -1940,7 +1962,7 @@ function InspectionForm(props){
     setPallets([newPallet(1)]);setActivePalletIdx(0);
     setExpandedRow(null);
     /* Decision / clearance / lock */
-    setDecision('');
+    setDecision('');stillReset();
     setClearance({c0:'',c1:'',c2:'',c3:''});
     setHdrLocked(false);
     /* Validation & dirty tracking */
@@ -2003,7 +2025,7 @@ function InspectionForm(props){
               if(cropId!=='grapes') setLot(savedLot);
               if(cropId!=='grapes') sGrpSession[1](null); /* next unit = new inspection */
               setSaveStatus('idle'); /* clear stale "Saved at" banner from previous unit */
-              setDecision('');
+              setDecision('');if(cropId==='grapes')setStill(false);else stillReset();
               setPallets([newPallet(1,'',container)]);
               setActivePalletIdx(0);
               setSavedLot(false);
@@ -4299,14 +4321,21 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
       /* DECISION */
       ce('div',{className:'card','data-field':'decision'},
         ce('div',{className:'section-title'},ce('div',{className:'section-title-bar',style:{background:'#1e2d22'}}),'Decision — القرار'),
-        ce('div',{style:{fontSize:12,color:'var(--text3)',marginBottom:10}},'Auto-suggested: ',ce('strong',{style:{color:autoDec==='A'?'var(--green)':'var(--red)'}},autoDec==='A'?'Accept (A)':'Reject (R)')),
+        stillAsk&&canStill()&&ce('div',{role:'status',style:{margin:'0 0 10px',padding:'10px 12px',borderRadius:8,border:'1px solid var(--amber-border)',background:'var(--amber-bg)',color:'#7a4a10',fontSize:13,lineHeight:1.45}},
+          ce('b',null,'Is sampling finished? '),'This inspection was saved as Still sampling. Tick the box again if more samples are coming, or choose Accept or Reject.',
+          ce('div',{lang:'ar',dir:'rtl',style:{marginTop:3}},'هل انتهى أخذ العينات؟ علّم المربع مرة أخرى لو لسه فيه عينات، أو اختر قبول أو رفض.')),
+        canStill()&&ce('label',{style:{display:'flex',alignItems:'center',gap:12,minHeight:44,padding:'10px 12px',margin:'0 0 12px',borderRadius:8,cursor:'pointer',border:(stillAsk?'2px solid ':'1px solid ')+(still||stillAsk?'var(--amber-border)':'var(--border2)'),background:still?'var(--amber-bg)':'var(--card)'}},
+          ce('input',{type:'checkbox',checked:still,style:{width:20,height:20,flexShrink:0,accentColor:'var(--accent)'},onChange:function(e){var on=e.target.checked;setStill(on);if(on)setDecision('');setIsDirty(true);}}),
+          ce('span',null,ce('b',{style:{fontSize:14}},'Still sampling ',ce('span',{lang:'ar',dir:'rtl',style:{color:'var(--text3)',fontWeight:400,fontSize:'.92em',display:'inline-block'}},'لسه فيه عينات')),
+            ce('span',{style:{display:'block',fontSize:12,color:'var(--text2)',marginTop:1}},still?'Saves with no decision. Untick when sampling is finished, to Accept or Reject.':'More samples will be added later'))),
+        !still&&ce('div',{style:{fontSize:12,color:'var(--text3)',marginBottom:10}},'Auto-suggested: ',ce('strong',{style:{color:autoDec==='A'?'var(--green)':'var(--red)'}},autoDec==='A'?'Accept (A)':'Reject (R)')),
         (decision==='SA'||decision==='SR')&&ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--bg2)',color:decision==='SA'?'#6a10b0':'var(--red)'}},
           '\u2605 Board decision: '+decisionText()+' \u2014 kept when you save. Pick A or R only to override it.'),
         (function(){var _lk=vrOn()?window.VisionReject.decisionLock(batch):null;return _lk?ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'#7a4a10'}},'\uD83D\uDD12 '+_lk):null;})(),
-        ce('div',{className:'decision-bar',style:(vrOn()&&window.VisionReject.decisionLock(batch))?{opacity:.55,pointerEvents:'none'}:null},
-          ce('button',{className:'decision-btn decision-a'+(decision==='A'?' sel':''),onClick:function(){setDecision('A');setIsDirty(true);}},
+        ce('div',{className:'decision-bar',style:(still||(vrOn()&&window.VisionReject.decisionLock(batch)))?{opacity:.55,pointerEvents:'none'}:null},
+          ce('button',{disabled:still,className:'decision-btn decision-a'+(decision==='A'?' sel':''),onClick:function(){setDecision('A');setIsDirty(true);}},
             'A — Accept',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Average totals within limits')),
-          ce('button',{className:'decision-btn decision-r'+(decision==='R'?' sel':''),onClick:function(){setDecision('R');setIsDirty(true);}},
+          ce('button',{disabled:still,className:'decision-btn decision-r'+(decision==='R'?' sel':''),onClick:function(){setDecision('R');setIsDirty(true);}},
             'R — Reject',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Threshold exceeded or critical found'))
         )
       ),
@@ -4322,7 +4351,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
             ce('div',{style:{fontSize:12,opacity:.85}},'Tick ✓ beside Container, Variety, Class and Farm to confirm they are correct for this unit. Click Save again to proceed.')
           )
         ),
-        ce('button',{className:'btn btn-primary',style:{minWidth:140,minHeight:44,padding:'11px 28px',fontSize:15,opacity:isSaving?.7:1,display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8},onClick:handleSave,disabled:isSaving},isSaving&&ce('span',{className:'dalos-spinner'}),isSaving?'Saving\u2026':(vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')?'Save rejection':'Save inspection'))
+        ce('button',{className:'btn btn-primary',style:{minWidth:140,minHeight:44,padding:'11px 28px',fontSize:15,opacity:isSaving?.7:1,display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8},onClick:handleSave,disabled:isSaving},isSaving&&ce('span',{className:'dalos-spinner'}),isSaving?'Saving\u2026':(vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')?'Save rejection':still&&!decision?'Save, still sampling':'Save inspection'))
       )
     )
   );
@@ -4621,7 +4650,7 @@ function MissingContainerRow(props){
         b.decision==='A'?ce('span',{style:{fontWeight:600,color:'var(--green)'}},'Accepted'):
         b.decision==='SA'?ce('span',{style:{fontWeight:600,color:'#6a10b0'}},'\u2605 Sp. Accept'):
         b.decision==='SR'?ce('span',{style:{fontWeight:600,color:'#b04010'}},'\u2605 Sp. Reject'):
-        !b.decision?ce('span',{style:{fontWeight:600,color:'var(--amber)'}},PIVOTS(b.crop)?'Still sampling':'No decision'):
+        !b.decision?ce('span',{style:{fontWeight:600,color:'var(--amber)'}},'Still sampling'):
         ce('span',{style:{fontWeight:600,color:'var(--red)'}},'Rejected')
       )
     ),
@@ -5029,10 +5058,15 @@ function FGView(props){
   var stateMissing=useState(false); var showMissing=stateMissing[0]; var setShowMissing=stateMissing[1];
   /* potatoes: linked second inspections + recycled bags (pivots.js links); null for orchards */
   var PL=PV&&PV.links||null; var sPLt=useState(0);
-  function stText(b){return PV&&b.status==='Pending'?'Still sampling':b.status;}
-  function plStatus(id,node,how){return PL&&PL.status?PL.status(id,node,how):node;}
+  function stText(b){return b.status==='Pending'?'Still sampling':b.status;}
+  function plStatus(id,node,how){return PL&&PL.status?PL.status(id,node,how):how?node:stillNote(sStillD[0][id],node);}
   React.useEffect(function(){return PL?PL.watch(function(){sPLt[1](function(n){return n+1;});}):undefined;},[cropId]);
   React.useEffect(function(){if(PL)PL.load();},[cropId,props.batches]);
+  /* orchards: samples of the inspections still being sampled (potatoes load their own in pivots.js) */
+  var sStillD=useState({});var stillIds=PV?'':(props.batches||[]).filter(function(b){return b.status==='Pending'&&(b.crop===cropId||(b.crop||'').toLowerCase()===(cropId||'').toLowerCase());}).map(function(b){return b.id;}).sort().join(',');
+  React.useEffect(function(){if(!stillIds){sStillD[1]({});return;}var live=true;
+    loadStillSamples(stillIds.split(',')).then(function(m){if(live)sStillD[1](m);},function(e){console.warn('[DalOS] Still-sampling details did not load:',e&&(e.message||e));});
+    return function(){live=false;};},[stillIds,props.batches]);
   var sReins=useState(null); var reinspect=sReins[0]; var setReinspect=sReins[1];
   var sMissLot=useState(false); var showMissLot=sMissLot[0]; var setShowMissLot=sMissLot[1]; /* potatoes: 'No LOT' list */
   var stateContainers=useState({}); var containerOverrides=stateContainers[0]; var setContainerOverrides=stateContainers[1];
@@ -5307,7 +5341,7 @@ function FGView(props){
             recent.map(function(b){
               var statusColor=b.status==='Accepted'||b.status==='Special Accept'?'var(--green)':
                               b.status==='Rejected'||b.status==='Special Reject'?'var(--red)':
-                              b.status==='Escalated'?'#2a50c0':PV&&b.status==='Pending'?'#8a5a10':'var(--text3)';
+                              b.status==='Escalated'?'#2a50c0':b.status==='Pending'?'#8a5a10':'var(--text3)';
               var dateStr=b.date?b.date.slice(5).replace('-','/'):'';
               var pallets=(b.pallets||[]);
               var palletStr=PIVOTS(b.crop)?PIVOTS(b.crop).listing.bagsLabel(b):pallets.length /* potatoes: 'N bags' (pivots.js) */
@@ -5393,7 +5427,7 @@ function FGView(props){
     ),
     ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16,position:'sticky',top:50,zIndex:15,background:'var(--bg)',padding:'8px 0',marginTop:0}},
       ce('div',{className:'tabs',style:{marginBottom:0,flex:1}},
-        tabs.map(function(t){return ce('div',Object.assign({key:t,className:'tab'+(filter===t?' active':''),onClick:function(){setFilter(t);}},visionKbd(function(){setFilter(t);})),PV&&t==='Pending'?'Still sampling':t,t!=='All'&&ce('span',{style:{marginLeft:5,background:t==='Accepted'?'#e8f5ec':t==='Rejected'?'#fdecea':'#fff3e0',color:t==='Accepted'?'#1e6b3a':t==='Rejected'?'#b01010':'#b06010',padding:'1px 5px',borderRadius:8,fontSize:10}},seasonBatches.filter(function(b){return b.status===t;}).length));})
+        tabs.map(function(t){return ce('div',Object.assign({key:t,className:'tab'+(filter===t?' active':''),onClick:function(){setFilter(t);}},visionKbd(function(){setFilter(t);})),t==='Pending'?'Still sampling':t,t!=='All'&&ce('span',{style:{marginLeft:5,background:t==='Accepted'?'#e8f5ec':t==='Rejected'?'#fdecea':'#fff3e0',color:t==='Accepted'?'#1e6b3a':t==='Rejected'?'#b01010':'#b06010',padding:'1px 5px',borderRadius:8,fontSize:10}},seasonBatches.filter(function(b){return b.status===t;}).length));})
       ),
       ce('div',{style:{display:'flex',gap:8,alignItems:'center',marginLeft:16,flexShrink:0}},
         (cropId==='mango'||cropId==='citrus')&&ce('div',{id:'dalos-view-toggle',style:{display:'flex',border:'1px solid var(--border2)',borderRadius:7,overflow:'hidden',flexShrink:0}},
@@ -6245,7 +6279,8 @@ function AnalyticsView(props){
   var pending=nonDraft.filter(function(i){return i.status==='Pending';}).length;
   var escalated=nonDraft.filter(function(i){return i.status==='Escalated';}).length;
   var critCount=nonDraft.filter(function(i){return i.has_critical||i.live_has_critical;}).length;
-  var acceptRate=totalInsp>0?Math.round(accepted/totalInsp*100):0;
+  var decided=totalInsp-pending; /* lots still being sampled have no decision yet */
+  var acceptRate=decided>0?Math.round(accepted/decided*100):0;
   var defPcts=nonDraft.map(getDefPct).filter(function(v){return v>0;});
   var avgDefect=mavg(defPcts);
   var brixVals=nonDraft.map(getBrix).filter(function(v){return v>0;});
@@ -6830,7 +6865,7 @@ function AnalyticsView(props){
           (function(){var s=avgSev(nonDraft.map(function(i){return i.id;}));return s?sevGrid(s):null;})()
         )
       ),
-        ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Acceptance rate'),ce('div',{className:'kpi-value',style:{color:'#0f6e56'}},acceptRate+'%'),ce('div',{className:'kpi-sub'},accepted+' / '+totalInsp+' forms')),
+        ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Acceptance rate'),ce('div',{className:'kpi-value',style:{color:'#0f6e56'}},acceptRate+'%'),ce('div',{className:'kpi-sub'},accepted+' / '+decided+(pending>0?' decided forms':' forms'))),
         avgBrix>0&&ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Avg brix'),ce('div',{className:'kpi-value'},n(avgBrix,1)+'\u00b0'),ce('div',{className:'kpi-sub'},'From '+brixVals.length+' readings')),
         ce('div',{className:'kpi'},ce('div',{className:'kpi-label'},'Critical flags'),ce('div',{className:'kpi-value',style:{color:critCount>0?'var(--red)':'#0f6e56'}},critCount),ce('div',{className:'kpi-sub'},critCount>0?critCount+' form(s)':'None')),
         ce('div',{className:'kpi',style:{border:'0.5px dashed var(--amber)'}},
@@ -6849,7 +6884,7 @@ function AnalyticsView(props){
             escalated>0&&ce('div',{style:{flex:escalated,background:'#533AB7'}}),
             rejected>0&&ce('div',{style:{flex:rejected,background:'#e24b4a'}})
           ),
-          [['Accepted',accepted,'#1d9e75'],['Pending',pending,'#ef9f27'],['Escalated',escalated,'#533AB7'],['Rejected',rejected,'#e24b4a'],
+          [['Accepted',accepted,'#1d9e75'],['Still sampling',pending,'#ef9f27'],['Escalated',escalated,'#533AB7'],['Rejected',rejected,'#e24b4a'],
            ['Special Accept',nonDraft.filter(function(i){return i.status==='Special Accept';}).length,'#5dcaa5'],
            ['Special Reject',nonDraft.filter(function(i){return i.status==='Special Reject';}).length,'#c47a70']
           ].map(function(row,i){var count=row[1];
@@ -15562,7 +15597,7 @@ function ShipmentsMgmt(props){
     return ce('div',{key:insp.id,onClick:function(){openInspPreview(insp.id);},style:{border:'1px solid var(--border)',borderLeft:'3px solid '+(accent||'#2563ad'),borderRadius:8,marginBottom:8,padding:'9px 12px',cursor:'pointer'}},
       ce('div',{style:{display:'flex',alignItems:'center',gap:8}},
         ce('span',{style:{fontSize:11,fontWeight:700,fontFamily:'var(--font-mono)'}},insp.id),
-        insp.status&&ce('span',{style:{fontSize:9,padding:'2px 6px',borderRadius:6,background:'var(--bg2)',color:stCol,fontWeight:600}},insp.status),
+        insp.status&&ce('span',{style:{fontSize:9,padding:'2px 6px',borderRadius:6,background:'var(--bg2)',color:stCol,fontWeight:600}},insp.status==='Pending'?'Still sampling':insp.status),
         insp.has_critical&&ce('span',{className:'badge badge-fail',style:{fontSize:9}},'critical'),
         ce('span',{style:{marginLeft:'auto',fontSize:11,fontWeight:700,fontFamily:'var(--font-mono)',color:tdCol}},td!=null?Number(td).toFixed(1)+'%':'\u2014'),
         ce('span',{style:{color:'var(--text3)',fontSize:13,marginLeft:2}},'\u203a')
