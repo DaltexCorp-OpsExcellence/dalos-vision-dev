@@ -1144,7 +1144,7 @@ function InspectionForm(props){
     pallets.forEach(function(p,idx){
       var raw=(p.palletLabel||'').trim();
       if(!raw) return;
-      var composed=(_palletPfx&&!raw.startsWith(_palletPfx))?_palletPfx+raw:raw;
+      var composed=palletNumberOf(p,_palletPfx);
       if(_seen[composed]!==undefined){
         if(_dupLabels.indexOf(composed)<0) _dupLabels.push(composed);
         if(_dupFirstIdx<0) _dupFirstIdx=idx;
@@ -2894,7 +2894,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
           /* Pallet separator — clearly marks where each pallet starts */
           pIdx>0&&ce('div',{style:{display:'flex',alignItems:'center',gap:10,margin:'20px 0 8px',userSelect:'none'}},
             ce('div',{style:{height:2,flex:1,background:'linear-gradient(90deg,var(--accent) 0%,var(--border) 100%)',borderRadius:2}}),
-            ce('div',{style:{fontSize:10,fontWeight:700,color:'var(--accent)',textTransform:'uppercase',letterSpacing:'.12em',whiteSpace:'nowrap',padding:'3px 10px',border:'1.5px solid var(--accent)',borderRadius:20,background:'var(--green-bg)'}},'Pallet '+(pallet.palletLabel||((cropId==='citrus'||cropId==='pomegranate')?String(pallet.palletNo||pIdx+1):(packhouse.palletPrefix||'')+(pallet.palletNo||pIdx+1)))),
+            ce('div',{style:{fontSize:10,fontWeight:700,color:'var(--accent)',textTransform:'uppercase',letterSpacing:'.12em',whiteSpace:'nowrap',padding:'3px 10px',border:'1.5px solid var(--accent)',borderRadius:20,background:'var(--green-bg)'}},'Pallet '+(pallet.palletLabel||((cropId==='citrus'||cropId==='pomegranate'||cropId==='mango')?String(pallet.palletNo||pIdx+1):(packhouse.palletPrefix||'')+(pallet.palletNo||pIdx+1)))),
             ce('div',{style:{height:2,flex:1,background:'linear-gradient(90deg,var(--border) 0%,transparent 100%)',borderRadius:2}})
           ),
           ce('div',{className:'card',style:{marginBottom:12,padding:0,overflow:'hidden',border:'2px solid '+(isActive?'var(--accent)':'var(--border)'),transition:'border-color .2s',animation:animatingPalletId===pallet.palletId?'dalos-pallet-slide-out 340ms cubic-bezier(0.4,0,0.6,1) forwards':undefined}},
@@ -2906,14 +2906,14 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
               ?ce('div',{style:{display:'flex',flexDirection:'column',gap:3,flexShrink:0},'data-field':'palletLabel-'+pIdx,onClick:function(e){e.stopPropagation();}},
                   ce('div',{style:{fontSize:9,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:2}},'Pallet #'),
                   ce('div',{style:{display:'flex',alignItems:'center',gap:4}},
-                    (packhouse.palletPrefix)&&ce('div',{style:{padding:'4px 6px',background:'var(--bg2)',border:'1px solid var(--border2)',borderRadius:'4px 0 0 4px',fontFamily:'var(--font-mono)',fontSize:12,fontWeight:600,color:'var(--text3)',whiteSpace:'nowrap',borderRight:'none'}},(packhouse.palletPrefix)),
+                    palletPfxShown(pallet,packhouse.palletPrefix)&&ce('div',{style:{padding:'4px 6px',background:'var(--bg2)',border:'1px solid var(--border2)',borderRadius:'4px 0 0 4px',fontFamily:'var(--font-mono)',fontSize:12,fontWeight:600,color:'var(--text3)',whiteSpace:'nowrap',borderRight:'none'}},(packhouse.palletPrefix)),
                     ce('input',{className:'form-input',value:(function(){var lbl=pallet.palletLabel||'';var pfx=packhouse.palletPrefix||'';return (pfx&&lbl.startsWith(pfx))?lbl.slice(pfx.length):lbl;})(),
                       onChange:function(i){return function(e){updatePalletLabel(i,e.target.value);};}(pIdx),
                       placeholder:'e.g. 4471',
-                      style:{width:packhouse.palletPrefix?80:110,padding:'4px 8px',fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:'var(--accent)',
+                      style:{width:palletPfxShown(pallet,packhouse.palletPrefix)?80:110,padding:'4px 8px',fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:'var(--accent)',
                         borderColor:(pallet.palletLabel&&pallet.palletLabel.trim())?'var(--green-border)':'var(--amber-border)',
                         background:(pallet.palletLabel&&pallet.palletLabel.trim())?'var(--card)':'var(--amber-bg)',
-                        borderRadius:packhouse.palletPrefix?'0 4px 4px 0':'4px',
+                        borderRadius:palletPfxShown(pallet,packhouse.palletPrefix)?'0 4px 4px 0':'4px',
                         minHeight:'auto'}
                     })
                   )
@@ -3748,7 +3748,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
                   showExpandCol&&ce('div',null),
                   showFarmCol&&ce('div',null),
                   showFarmCol&&ce('div',null),
-                  ce('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)'}},(cropId==='mango'&&pallet.palletLabel?((packhouse.palletPrefix&&pallet.palletLabel.indexOf(packhouse.palletPrefix)!==0)?packhouse.palletPrefix+pallet.palletLabel:pallet.palletLabel):'P'+pallet.palletNo)+' avg'),
+                  ce('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)'}},(cropId==='mango'&&pallet.palletLabel?palletNumberOf(pallet,packhouse.palletPrefix):'P'+pallet.palletNo)+' avg'),
                   ce('div',null),showPackDate&&ce('div',null),ce('div',null),ce('div',null),
                   ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:11,textAlign:'right',color:'var(--text2)'}},(pAvgField('cartonWt')||'—')),
                   ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:11,textAlign:'right',color:'var(--text2)'}},(pAvgField('brix')||'—')),
@@ -5495,7 +5495,7 @@ function FGView(props){
         var labelledPallets=snapPallets.filter(function(p){return (p.palletLabel||'').toString().trim();});
         var palletTagStr=PV&&PV.listing.draftTag?PV.listing.draftTag(snap):(function(){ /* potatoes: pivots.js says 'N bags' */
           if(!labelledPallets.length) return palletCount?palletCount+' pallet'+(palletCount!==1?'s':''):'—';
-          var show=labelledPallets.slice(0,3).map(function(p){var l=(p.palletLabel||'').toString().trim();return (prefix&&!l.startsWith(prefix))?prefix+l:l;});
+          var show=labelledPallets.slice(0,3).map(function(p){return palletNumberOf(p,prefix);});
           var rest=labelledPallets.length-show.length;
           return show.join(', ')+(rest>0?' +'+rest+' more':'');
         })();
@@ -14342,6 +14342,16 @@ function palletNoCmp(a,b){return String(a==null?'':a).localeCompare(String(b==nu
 /* "Moved from" trail (pallets.moved_from_* — written by move_pallet_to_inspection).
    Read through select('*') so pages keep working where the columns don't exist yet. */
 function fmtMovedAt(ts){if(!ts)return '';try{return new Date(ts).toLocaleString('en-GB',{timeZone:'Africa/Cairo',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace(',','');}catch(e){return '';}}
+/* Pallet number as stored: packhouse prefix + typed label. A saved pallet whose label was not touched keeps its saved
+   number: a pallet saved without a label is stored as "1", and turning it into "TS-1" on the next edit deleted and
+   re-created the pallet with its samples. */
+function palletNumberOf(p,pfx){
+  var l=String((p&&p.palletLabel)||'').trim();
+  if(!l||(typeof p.palletId==='string'&&l===String(p.palletNo))) return l;
+  return (pfx&&!l.startsWith(pfx))?pfx+l:l;
+}
+/* the grey prefix box is hidden for a saved number that has no prefix */
+function palletPfxShown(p,pfx){var n=palletNumberOf(p,pfx);return !!pfx&&(!n||n.startsWith(pfx));}
 function palletMovedFrom(p){return p&&p.moved_from_inspection_id?{from:p.moved_from_inspection_id,fromNo:p.moved_from_pallet_number||'',at:p.moved_at||null,by:p.moved_by_name||''}:null;}
 function movedFromTag(m,full){
   if(!m) return null;
@@ -18152,8 +18162,7 @@ function App(){
     }
     /* Pallets → samples → defect readings (defects passed by KEY, resolved server-side) */
     var pallets=(newBatch.pallets||[]).map(function(p){
-      var lbl=(p.palletLabel||'').trim();
-      var palletNumber=lbl?((palletPrefix&&!lbl.startsWith(palletPrefix))?palletPrefix+lbl:lbl):String(p.palletNo);
+      var palletNumber=palletNumberOf(p,palletPrefix)||String(p.palletNo);
       /* citrus/pom: NEW pallets (temp numeric palletId) send '' so the RPC assigns max+1 — decided per
          pallet identity, never by array position (position-based blanking broke after de-dup). */
       if(_systemNumbered&&typeof p.palletId==='number') palletNumber='';
