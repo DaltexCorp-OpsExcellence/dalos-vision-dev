@@ -1,4 +1,5 @@
-// rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23.
+// rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23;
+// Product Manager step + Commercial 2026-12-24 (works before and after script 8).
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
 // Dummy season lots: only TEST_RECIPIENT_IDS get mail, and the real people are saved as would_send.
@@ -22,23 +23,34 @@ const pct = (n: unknown) => n === null || n === undefined ? '' : `${Number(n)}%`
 const EXC: Record<string, string> = {
   client: 'Client agreed', resorted: 'Re-sorted and re-checked', minor: 'Minor defect within tolerance', other: 'Other',
 }
-// kind: action = has a task to do; view = for information; outcome = the case is closed; alert = Admin, step is late
+// kind: action = has a task to do; view = for information; told = Commercial, may add notes; outcome = the case is closed; alert = Admin, step is late
 type Msg = { title: string; ar: string; tone: string; line: string; button: string }
 const ago = (h: number) => h < 48 ? '1 day' : `${Math.floor(h / 24)} days`
-function message(event: string, kind: string, outcome?: string, wait?: any): Msg | null {
+function message(event: string, kind: string, outcome?: string, wait?: any, to?: string): Msg | null {
   if (event === 'rr_reminder' && wait) {
-    const t = ago(Number(wait.hours)), who = wait.step === 'board' ? 'the board' : 'the reviewers'
+    const t = ago(Number(wait.hours)), who = wait.step === 'board' ? 'the board' : wait.step === 'decide' ? 'the Product Manager' : 'the reviewers'
     return kind === 'alert'
       ? { title: `Overdue: no decision for ${t}`, ar: 'متأخر: لسه مفيش قرار', tone: '#b03030', button: 'Open case',
           line: `This lot has been waiting for ${who} for ${t}. As an Admin, please follow up with them.` }
       : { title: `Reminder: waiting ${t} for a decision`, ar: 'تذكير: فحص مستني قرارك', tone: '#b07010', button: 'Open and decide',
-          line: `Nobody has decided on this lot yet. It has been waiting for ${t}. The first person to act decides.` }
+          line: `Nobody has decided on this lot yet. It has been waiting for ${t}.${wait.step === 'review' ? ' The first person to act decides.' : ''}` }
   }
   if (event === 'rr_opened') return kind === 'action'
     ? { title: 'Action needed: rejection', ar: 'محتاج قرارك: فحص مرفوض', tone: '#b03030', button: 'Open and decide',
         line: 'A lot was rejected and needs your review. The first reviewer to act decides for the group.' }
     : { title: 'Inspection rejected', ar: 'فحص مرفوض', tone: '#b03030', button: 'View lot',
         line: 'A lot was rejected. This is for your information; the reviewers will decide.' }
+  if (event === 'rr_escalated' && kind === 'told') return { title: 'Escalated: your opinion is welcome', ar: 'فحص مرفوض اتصعّد: رأيك يهمنا', tone: '#2a50c0', button: 'View lot',
+    line: 'A claim is possible on this lot. The Product Manager will decide. Open it to add your opinion as a note.' }
+  if (event === 'rr_escalated' && to === 'decide') return { title: 'Your decision needed', ar: 'محتاج قرارك: فحص اتصعّد', tone: '#2a50c0', button: 'Open and decide',
+    line: 'A reviewer escalated this lot to you. Grant an exception, reject it, or send it to the board if you are not sure.' }
+  if (event === 'rr_sent_to_board' && kind === 'told') return { title: 'Now with the board', ar: 'الفحص عند مجلس الإدارة', tone: '#2a50c0', button: 'View lot',
+    line: 'The Product Manager sent this lot to the board, who will make the final decision. You can still add a note.' }
+  if (event === 'rr_sent_to_board') return { title: 'Board decision needed', ar: 'محتاج قرار مجلس الإدارة', tone: '#2a50c0', button: 'Open and decide',
+    line: 'The Product Manager sent this lot to the board. The board’s decision is final.' }
+  if (event === 'rr_decided') return outcome === 'pm_exception'
+    ? { title: 'Exception granted', ar: 'اتمنح استثناء', tone: '#1e6b3a', button: 'View lot', line: 'The Product Manager allowed this lot. The case is closed.' }
+    : { title: 'Rejected', ar: 'اترفض', tone: '#b03030', button: 'View lot', line: 'The Product Manager decided that this lot stays rejected. The case is closed.' }
   if (event === 'rr_escalated') return { title: 'Board decision needed', ar: 'محتاج قرار مجلس الإدارة', tone: '#2a50c0', button: 'Open and decide',
     line: 'A reviewer sent this lot to the board. The board’s decision is final.' }
   if (event === 'rr_approved') return { title: 'Rejection approved', ar: 'اتأكّد الرفض', tone: '#b04010', button: 'View lot',
@@ -68,12 +80,12 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
     ['Evidence', `${r.files} file${r.files === 1 ? '' : 's'}`],
     ['Rejected by', esc([r.by, fmt(r.at)].filter(Boolean).join(' · '))])
   if (ev.event !== 'rr_opened' && c.expected_claim_pct !== null && c.expected_claim_pct !== undefined) rows.push(['Expected claim', `<b>${pct(c.expected_claim_pct)}</b>`])
-  if (ev.event === 'rr_escalated') {
-    rows.push(['Sent by', esc([ev.actor, fmt(ev.at)].filter(Boolean).join(' · '))], ['Note for the board', box(ev.note)])
+  const sent = (e: any, label: string) => { if (e) rows.push([label, esc([e.by, fmt(e.at)].filter(Boolean).join(' · '))], ['Their note', box(e.note)]) }
+  if (ev.event === 'rr_escalated') sent({ by: ev.actor, at: ev.at, note: ev.note }, 'Escalated by')
+  else if (ev.event === 'rr_sent_to_board') {
+    sent(ctx.escalation, 'Escalated by'); sent({ by: ev.actor, at: ev.at, note: ev.note }, 'Sent to the board by')
   } else if (ev.event === 'rr_reminder') {
-    if (ctx.waiting?.step === 'board' && ctx.escalation) {
-      rows.push(['Sent by', esc([ctx.escalation.by, fmt(ctx.escalation.at)].filter(Boolean).join(' · '))], ['Note for the board', box(ctx.escalation.note)])
-    }
+    if (ctx.waiting?.step !== 'review') { sent(ctx.escalation, 'Escalated by'); sent(ctx.to_board, 'Sent to the board by') }
     rows.push(['Waiting since', `<b style="color:${m.tone}">${esc(fmt(ctx.waiting?.since))}</b>`], ['Waiting for', esc((ctx.waiting?.on ?? []).join(', '))])
   } else if (ev.event !== 'rr_opened') {
     rows.push(['Decision', `<b style="color:${m.tone}">${esc(m.title)}</b>`])
@@ -87,6 +99,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
     `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 8px"><div style="font-size:12px;color:#7a7668">${esc([n.by, fmt(n.at)].filter(Boolean).join(' · '))}</div><div style="white-space:pre-wrap">${esc(n.note)}</div></div>`).join('') : ''
   const why = kind === 'action' ? 'You get this because this lot is waiting for your decision.'
     : kind === 'alert' ? 'You get this because you are an Admin and this lot has waited more than 72 hours.'
+    : kind === 'told' ? 'You get this because you are on the Commercial list for escalated lots.'
     : kind === 'view' ? 'You get this because you are on the rejection notify list.' : 'You get this because you took part in this case or were told about it.'
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0ede6;padding:24px 10px"><tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #d0cbbe;border-radius:10px;overflow:hidden">
@@ -124,7 +137,7 @@ Deno.serve(async (req) => {
     if (ctx.already_sent) return json({ status: 'skipped', reason: 'already_sent' })
 
     const people: any[] = ctx.recipients ?? []
-    const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting))
+    const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting, ctx.event.to))
     const real = people.filter((p) => kinds.includes(p.kind) && p.email)
     const log = async (meta: Record<string, unknown>) => {
       const { error } = await db.rpc('rr_email_log', { p_event_id: body.event_id, p_meta: {
@@ -146,7 +159,7 @@ Deno.serve(async (req) => {
     const link = `${dummy ? STAGING_URL : PROD_URL}?insp=${encodeURIComponent(ctx.case.inspection_id)}&rr=${encodeURIComponent(ctx.case.id)}`
     const l = ctx.lot
     const mails = kinds.flatMap((kind) => {
-      const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting)!
+      const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
       const subject = `${dummy ? '[TEST v2] ' : ''}${m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
         .replace(/[\r\n]+/g, ' ')

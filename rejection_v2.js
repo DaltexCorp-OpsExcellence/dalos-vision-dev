@@ -1,5 +1,6 @@
 /* ══════════════════════════════════════════════════════════════════════════════════════
-   DalOS Vision — Rejection Review v2, Part 1 screens, 2026-12-22; cutover-ready 2026-12-23.
+   DalOS Vision — Rejection Review v2, Part 1 screens, 2026-12-22; cutover-ready 2026-12-23;
+   Product Manager step + Commercial told 2026-12-24: review → Product Manager (decides, or sends to the board) → board.
    Loaded by index.html AFTER rejection.js and BEFORE vision.js. Does nothing unless REJECT_V2_ENABLED=true.
    Staging always shows it. On prod every function below passes straight to today's page until the DB switch says so
    (rr_state → show); the same switch turns it off again. vision.js is not changed: this file wraps the window.VisionReject functions it calls:
@@ -9,7 +10,7 @@
      · DetailCard, AdminConfig          → a v2 block below today's
    Mode 'test': both flows run on the same Dummy lot and a v2 decision never changes the inspection.
    Modes 'rehearsal' (Dummy) and 'live': the server opens the case with the rejection, and the decision changes the lot (case.applies). The DB decides who may do what (rr_case → can); buttons only follow it.
-   DB: rr_queue, rr_case, rr_open_case, rr_review, rr_board_decide, rr_add_note, rr_mark_seen, rr_admin_config, rr_preview,
+   DB: rr_queue, rr_case, rr_open_case, rr_review, rr_decide, rr_board_decide, rr_add_note, rr_mark_seen, rr_admin_config, rr_preview,
    rr_config_save, rr_config_delete. Photos: edge function rr-evidence.
    ══════════════════════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -41,7 +42,6 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 .vr2-adm{margin-bottom:22px}
 .vr2-adm h3{font:400 22px var(--font-display),serif;margin:0;color:var(--text);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .vr2-adm h3 .vr-badge{font-family:var(--font-body)}
-.vr2-adm .vr-tab.later{cursor:default;opacity:.65}
 .vr2-adm .vr-card{padding:4px 14px}
 .vr2-adm .vr2-cfg:last-child{border-bottom:0}
 .vr2-cfg{display:grid;grid-template-columns:1.1fr 64px 1.3fr 1.6fr 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
@@ -55,11 +55,14 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 `;document.head.appendChild(st);})();
 
 /* ───────────────────────────── words ───────────────────────────── */
-var BADGE={review:['vr-b-aw','In initial review'],board:['vr-b-board','⬆ With the board'],approved:['vr-b-conf','Rejection approved'],exception:['vr-b-exc','★ Exception granted'],
+var BADGE={review:['vr-b-aw','In initial review'],decide:['vr-b-board','With the Product Manager'],board:['vr-b-board','⬆ With the board'],approved:['vr-b-conf','Rejection approved'],exception:['vr-b-exc','★ Exception granted'],
+  pm_exception:['vr-b-exc','★ Exception granted (Product Manager)'],pm_rejected:['vr-b-conf','✕ Rejected by the Product Manager'],
   board_exception:['vr-b-exc','★ Exception granted (board)'],board_rejected:['vr-b-conf','✕ Rejected by the board']};
 function Badge(step,outcome){var b=BADGE[step==='closed'?outcome:step]||['vr-b-leg',step];return h('span',{className:'vr-badge '+b[0]},b[1]);}
-var STEP={trigger:'Step 1',review:'Step 2',board:'Board'};
-var DONE={approved:'Approved',exception:'Granted exception',escalated:'Escalated',board_exception:'Granted exception',board_rejected:'Rejected'};
+var SECTION={review:'Step 2 · Reviewers',decide:'Product Manager',board:'Board'};
+var HEAD={review:['In initial review','var(--amber)'],decide:['With the Product Manager','#2a50c0'],board:['With the board','#2a50c0']};
+var STEP={trigger:'Step 1',review:'Step 2',decide:'Product Manager',board:'Board'};
+var DONE={approved:'Approved',exception:'Granted exception',escalated:'Escalated',pm_exception:'Granted exception',pm_rejected:'Rejected',sent_to_board:'Sent to the board',board_exception:'Granted exception',board_rejected:'Rejected'};
 function roleName(r){var o=U.ROLE_OPTS.find(function(x){return x[0]===r;});return o?o[1]:r==='inspector'?'Inspector':r==='client_qc'?'Client QC':(r||'').replace(/_/g,' ');}
 function pct(n){return n==null?'':Number(n)+'%';}
 function txt(s){return h('div',{className:'vr2-txt'},s);}
@@ -72,7 +75,7 @@ function rpc(name,args){return Promise.resolve(supabase.rpc(name,args||{})).then
 function viewingAs(){try{return !!sessionStorage.getItem('dalos_viewas_v1');}catch(e){return false;}}
 
 /* ───────────────────────────── store: the cases this person can open ───────────────────────────── */
-var TABS=['mine','review','board','closed'];
+var TABS=['mine','review','decide','board','closed'];
 var S={mode:'test',show:false,uid:null,user:null,tabs:null,byId:{},byInsp:{},had:false,err:null,loading:null,next:null,triedAt:0,target:{},subs:[]};
 function active(){return window.VISION_IS_DEV===true||VISION_IS_DEV===true||S.show;}
 function emit(){S.subs.slice().forEach(function(f){f();});}
@@ -145,6 +148,7 @@ VR.QueuePage=function(props){return h(QueueShell,props);};
 function savedView(){try{return sessionStorage.getItem('vr2_view');}catch(e){return null;}}
 function go(props,c){S.target[c.inspection_id]=c.case_id;if(props.onOpen)props.onOpen(c.inspection_id);}
 /* from today's lists: a lot whose new-review case counts opens there, any other opens as today */
+VR.stage=function(id){var c=counts(id);return c&&c.step==='decide'?{badge:BADGE.decide,wait:'Waiting for '+(c.waiting_on||[]).join(', ')+' (Product Manager).'}:null;};
 function counts(id){var c=active()&&S.byInsp[id];return c&&c.applies?c:null;}
 function goOld(props){return function(id){delete S.target[id];if(props.onOpen)props.onOpen(id);};}
 function QueueShell(props){
@@ -163,17 +167,21 @@ function wait(iso){var hrs=(Date.now()-new Date(iso).getTime())/3600000;return h
 function Queue(props){
   var cfg=props.config||{};var tab=uS('mine'),prod=uS('all');
   React.useEffect(function(){refresh();},[]);
-  var T=S.tabs||{mine:[],review:[],board:[],closed:[]},all=T[tab[0]];
+  /* told about a lot but nothing to decide (Commercial): open the list their lots are on */
+  var seen=React.useRef(false);
+  React.useEffect(function(){if(seen.current||!S.tabs)return;seen.current=true;if(S.tabs.mine.length)return;
+    var t=['decide','board'].filter(function(x){return S.tabs[x].some(function(c){return c.watching;});})[0];if(t)tab[1](t);});
+  var T=S.tabs||{mine:[],review:[],decide:[],board:[],closed:[]},all=T[tab[0]];
   function pName(id){var p=(cfg.products||[]).find(function(x){return x.id===id;});return p?p.name:id;}
   function hName(id){var p=(cfg.packhouses||[]).find(function(x){return x.id===id;});return p?p.name:id;}
   var prods=[];TABS.forEach(function(t){T[t].forEach(function(c){if(prods.indexOf(c.product_id)<0)prods.push(c.product_id);});});
   var list=all.filter(function(c){return prod[0]==='all'||c.product_id===prod[0];});
-  var EMPTY={mine:'You have no lots to decide.',review:'No lots in initial review.',board:'No lots with the board.',closed:'No closed cases yet.'};
+  var EMPTY={mine:'You have no lots to decide.',review:'No lots in initial review.',decide:'No lots with the Product Manager.',board:'No lots with the board.',closed:'No closed cases yet.'};
   return h('div',null,
     h('div',{style:{fontFamily:'var(--font-display)',fontSize:24}},'Rejection Review'),
     h('div',{className:'vr-sub',style:{marginBottom:10}},(S.mode==='live'?'':S.mode==='rehearsal'?'New review, rehearsal: Dummy season lots only. Decisions change the lot. ':'New review, test stage: Dummy season lots only. ')+'The first reviewer to act decides.'),
     prods.length>1?h('div',{className:'vr-pchips'},['all'].concat(prods).map(function(p){return h('button',{key:p,type:'button',className:'vr-pchip'+(prod[0]===p?' on':''),onClick:function(){prod[1](p);}},p==='all'?'All products':pName(p));})):null,
-    h('div',{className:'vr-tabs'},[['mine','My tasks'],['review','Under review'],['board','With the board'],['closed','Closed']].map(function(t){
+    h('div',{className:'vr-tabs'},[['mine','My tasks'],['review','Under review'],['decide','With the Product Manager'],['board','With the board'],['closed','Closed']].map(function(t){
       return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(tab[0]===t[0]?' on':''),onClick:function(){tab[1](t[0]);},onKeyDown:function(e){if(e.key==='Enter')tab[1](t[0]);}},t[1],h('span',{className:'n'},T[t[0]].length));})),
     S.err?h('div',{className:'vr-fail',style:{marginBottom:8,boxSizing:'border-box'}},(S.tabs?'Could not refresh the list. ':'Could not load the list. ')+S.err,h('span',{style:{flex:1}}),h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:refresh},'Retry')):null,
     !S.tabs?(S.err?null:h('div',{className:'vr-card vr-sub'},'Loading…')):
@@ -182,7 +190,7 @@ function Queue(props){
         h('div',{className:'m'},
           h('div',null,chip(c.inspection_id),' ',h('span',{className:'vr-sub'},[pName(c.product_id),hName(c.packhouse_id),c.lot_number?'LOT '+c.lot_number:null,c.container_number,c.round>1?'Round '+c.round:null].filter(Boolean).join(' · '))),
           h('div',{style:{fontSize:13,marginTop:3}},c.step==='closed'?'Decided by '+c.closed_by+' · '+U.fmtWhen(c.closed_at)+(c.final_claim_pct!=null?' · final claim '+pct(c.final_claim_pct):''):
-            'Waiting for '+(c.waiting_on||[]).join(', ')+(c.step==='board'&&c.expected_claim_pct!=null?' · expected claim '+pct(c.expected_claim_pct):''))),
+            'Waiting for '+(c.waiting_on||[]).join(', ')+(c.step!=='review'&&c.expected_claim_pct!=null?' · expected claim '+pct(c.expected_claim_pct):''))),
         h('div',{style:{textAlign:'right'}},
           c.new_notes?h('span',{className:'vr-badge vr-b-aw',style:{marginRight:6}},c.new_notes+(c.new_notes===1?' new note':' new notes')):null,Badge(c.step,c.outcome),
           c.step!=='closed'?h('div',{className:'vr-sub',style:{marginTop:3}},c.my_task&&tab[0]!=='mine'?h('b',{style:{color:'var(--accent)'}},'Your task · '):null,wait(c.step_since)):null));
@@ -247,8 +255,8 @@ function CasePage(props){
     var mine=data.tasks.some(function(t){return t.user_id===me.id&&!t.closed_at;});
     if(!prev){var n=(S.byId[cid]||{}).new_notes||0;if(n)others.slice(-n).forEach(function(e){R.fresh[e.seq]=1;});}
     else{others.forEach(function(e){if(e.seq>lastSeq(prev))R.fresh[e.seq]=1;});
-      if(prev.case.current_step!==data.case.current_step){var by=data.case.current_step==='board'?data.case.escalated_by:data.case.closed_by;
-        if(by!==me.id)VR.toast('This lot was just decided by '+(data.case.current_step==='board'?data.case.escalated_by_name:data.case.closed_by_name)+'.');refresh();}}
+      if(prev.case.current_step!==data.case.current_step){var x=data.case,by=x.current_step==='closed'?'closed_by':x.current_step==='board'&&x.board_sent_by?'board_sent_by':'escalated_by';
+        if(x[by]!==me.id)VR.toast('This lot was just '+(by==='closed_by'?'decided':by==='board_sent_by'?'sent to the board':'escalated')+' by '+x[by+'_name']+'.');refresh();}}
     st[1]({data:data});
     if(mine&&lastSeq(data)>R.marked&&!viewingAs()&&document.visibilityState!=='hidden'){R.marked=lastSeq(data);
       rpc('rr_mark_seen',{p_case_id:cid,p_seq:R.marked}).then(function(r){if(r.error){R.marked=0;return;}var c=S.byId[cid];if(c&&c.new_notes)refresh();});}
@@ -286,7 +294,8 @@ function CasePage(props){
 
   var c=d.case,lot=d.lot,rej=d.rejection,step=c.current_step,open=step!=='closed';
   var esc=d.events.filter(function(e){return e.event==='rr_escalated';}).slice(-1)[0];
-  var fin=d.events.filter(function(e){return ['rr_approved','rr_exception','rr_board_decided'].indexOf(e.event)>=0;}).slice(-1)[0];
+  var fin=d.events.filter(function(e){return ['rr_approved','rr_exception','rr_decided','rr_board_decided'].indexOf(e.event)>=0;}).slice(-1)[0];
+  var toBoard=d.events.filter(function(e){return e.event==='rr_sent_to_board';}).slice(-1)[0],told=d.watchers||[],since=step==='decide'?c.escalated_at:step==='board'?c.board_sent_at||c.escalated_at:c.opened_at;
   var openTasks=d.tasks.filter(function(t){return !t.closed_at;}),fallback=openTasks.some(function(t){return t.via==='admin_fallback';});
   function kv(rows){return h('div',{className:'vr-kv'},rows.filter(function(r){return r[1]!=null&&r[1]!=='';}).map(function(r){return h('div',{key:r[0]},h('div',{className:'k'},r[0]),h('div',null,r[1]));}));}
   var vessel=c.product_id==='potatoes'&&String(lot.container_number||'').indexOf(' / ')>0;
@@ -303,28 +312,32 @@ function CasePage(props){
       h(Photos,{caseId:cid,expected:rej.files,caption:rej.by+' · '+U.fmtWhen(rej.at)})),
     h('div',{className:'vr-card'},title('Who decides'),
       fallback?h('div',{className:'vr-warn',style:{marginTop:0,marginBottom:8}},'Nobody else is named for this step, so it went to the Admins.'):null,
-      ['board','review'].map(function(s){var L=d.tasks.filter(function(t){return t.step===s;});if(!L.length)return null;
-        return h('div',{key:s},h('div',{className:'vr-lbl',style:{marginTop:s==='review'&&d.tasks.some(function(t){return t.step==='board';})?12:0}},s==='board'?'Board':'Step 2 · Reviewers'),
+      ['board','decide','review'].map(function(s){var L=d.tasks.filter(function(t){return t.step===s;});if(!L.length)return null;
+        return h('div',{key:s},h('div',{className:'vr-lbl',style:{marginTop:d.tasks[d.tasks.length-1].step===s?0:12}},SECTION[s]),
           L.map(function(t){var other=t.action==='decided_by_other';
             return h('div',{key:t.user_id,className:'vr2-task'},h('b',null,t.name+(t.user_id===me.id?' (you)':'')),t.via!=='user'?h('span',{className:'vr-sub'},t.via==='role'?'by role':'Admin'):null,
-              h('span',{className:'vr-badge '+(!t.closed_at?'vr-b-aw':other?'vr-b-leg':'vr-b-exc')},!t.closed_at?'Open':other?'Decided by '+t.closed_by:DONE[t.action]||t.action));}));})));
+              h('span',{className:'vr-badge '+(!t.closed_at?'vr-b-aw':other?'vr-b-leg':'vr-b-exc')},!t.closed_at?'Open':other?'Decided by '+t.closed_by:DONE[t.action]||t.action));}));}),
+      told.length?h('div',null,h('div',{className:'vr-lbl',style:{marginTop:12}},'Commercial'),told.map(function(w){return h('div',{key:w.user_id,className:'vr2-task'},h('b',null,w.name+(w.user_id===me.id?' (you)':'')),h('span',{className:'vr-badge vr-b-leg'},'Told, can add notes'));})):null));
 
   var action;
   if(!open)action=h('div',{className:'vr-card'},title('Result'),h('div',{style:{marginBottom:8}},Badge(step,c.outcome)),
     kv([['Decided by',c.closed_by_name],['When',U.fmtWhen(c.closed_at)],['Exception reason',fin&&fin.exception_reason?U.EXC[fin.exception_reason]:null],['Expected claim',pct(c.expected_claim_pct)],['Final claim',pct(c.final_claim_pct)]]),
     fin&&fin.note?h('div',{className:'vr2-nt dec',style:{margin:'10px 0 0'}},txt(fin.note)):null);
-  else if(viewingAs())action=h('div',{className:'vr-card'},title(step==='board'?'With the board':'In initial review',step==='board'?'#2a50c0':'var(--amber)'),
+  else if(viewingAs())action=h('div',{className:'vr-card'},title(HEAD[step][0],HEAD[step][1]),
     h('div',{className:'vr-warn',style:{marginTop:0,marginBottom:8}},h('b',null,'You’re previewing as '+(me.name||'another user')+', so decisions are off here. '),
       openTasks.some(function(t){return t.user_id===me.id;})?'They can decide this lot from their own sign-in.':'This lot is not waiting for them.'),
     h('div',{style:{fontSize:13}},'Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
-    h('div',{className:'vr-sub',style:{marginTop:4}},wait(step==='board'?c.escalated_at:c.opened_at)));
-  else if(d.can.review||d.can.board)action=h(Decide,{key:step,board:step==='board',d:d,id:props.id,save:save,cid:cid});
-  else action=h('div',{className:'vr-card'},title(step==='board'?'With the board':'In initial review',step==='board'?'#2a50c0':'var(--amber)'),
-    h('div',{style:{fontSize:13}},step==='board'&&c.escalated_by===me.id?'You sent this lot to the board, so someone else must decide it. ':step==='review'&&c.opened_by===me.id?'You rejected this lot, so someone else must review it. ':'','Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
-    h('div',{className:'vr-sub',style:{marginTop:4}},wait(step==='board'?c.escalated_at:c.opened_at),' · You can still add a note below.'));
+    h('div',{className:'vr-sub',style:{marginTop:4}},wait(since)));
+  else if(d.can.review||d.can.decide||d.can.board)action=h(Decide,{key:step,step:step,d:d,id:props.id,save:save,cid:cid});
+  else action=h('div',{className:'vr-card'},title(HEAD[step][0],HEAD[step][1]),
+    told.some(function(w){return w.user_id===me.id;})&&!d.tasks.some(function(t){return t.user_id===me.id;})?h('div',{className:'vr-info',style:{marginBottom:8}},'You were told about this lot because a claim is possible. Add your opinion as a note below; '+(step==='board'?'the board decides.':'the Product Manager decides.')):null,
+    h('div',{style:{fontSize:13}},step!=='review'&&(c.escalated_by===me.id||c.board_sent_by===me.id)?'You escalated this lot, so someone else must decide it. ':step==='review'&&c.opened_by===me.id?'You rejected this lot, so someone else must review it. ':'','Waiting for '+openTasks.map(function(t){return t.name;}).join(', ')+'.'),
+    h('div',{className:'vr-sub',style:{marginTop:4}},wait(since),' · You can still add a note below.'));
 
   var right=h('div',null,
-    step==='board'&&esc?h('div',{className:'vr-card'},title('Why it reached the board','#2a50c0'),
+    step==='board'&&toBoard?h('div',{className:'vr-card'},title('Why it reached the board','#2a50c0'),
+      kv([['Sent by',toBoard.actor],['When',U.fmtWhen(toBoard.created_at)]]),h('div',{className:'vr2-nt',style:{margin:'10px 0 0'}},txt(toBoard.note))):null,
+    (step==='board'||step==='decide')&&esc?h('div',{className:'vr-card'},title(step==='board'&&!toBoard?'Why it reached the board':'Why it was escalated','#2a50c0'),
       kv([['Sent by',esc.actor],['When',U.fmtWhen(esc.created_at)],['Expected claim',h('b',{style:MONO},pct(c.expected_claim_pct))]]),h('div',{className:'vr2-nt',style:{margin:'10px 0 0'}},txt(esc.note))):null,
     action,
     h(Notes,{d:d,fresh:R.fresh,save:save,cid:cid,meId:me.id}),
@@ -338,54 +351,58 @@ function CasePage(props){
     h('div',{className:'vr-two'},left,right));
 }
 
-/* decision form, for reviewers and the board */
+/* decision form, for reviewers, the Product Manager and the board */
 var KINDS={
   approve:{t:'Approve rejection',s:'The lot stays rejected. The case closes.',cls:'c',color:'#b04010',yes:'Yes, approve rejection',ask:'The lot stays rejected and the case closes.',ev:'rr_approved'},
   exception:{t:'Grant exception',s:'Allow the lot, with a reason and a note. The case closes.',cls:'e',color:'var(--green)',yes:'Yes, grant exception',ask:'The lot is allowed and the case closes.',ev:'rr_exception'},
-  escalate:{t:'Escalate',s:'Send it to the board with an expected claim %.',cls:'b',color:'#2a50c0',yes:'Yes, send to the board',ask:'The lot goes to the board, who make the final decision. You can’t decide it there yourself.',ev:'rr_escalated'},
+  escalate:{t:'Escalate',s:'Send it to the Product Manager with an expected claim %.',cls:'b',color:'#2a50c0',yes:'Yes, escalate',ask:'The lot goes to the Product Manager, who decides, and Commercial is told. You can’t decide it there yourself.',ev:'rr_escalated'},
+  pm_exception:{t:'Grant exception',s:'Allow the lot. The case closes.',cls:'e',color:'var(--green)',yes:'Yes, grant exception',ask:'The lot is allowed and the case closes.',ev:'rr_decided',p:'exception'},
+  pm_rejected:{t:'Reject',s:'The lot stays rejected. The case closes.',cls:'c',color:'var(--red)',yes:'Yes, reject the lot',ask:'The lot stays rejected and the case closes.',ev:'rr_decided',p:'rejected'},
+  to_board:{t:'Escalate to the board',s:'Not sure? The board makes the final decision.',cls:'b',color:'#2a50c0',yes:'Yes, send to the board',ask:'The lot goes to the board, who make the final decision. You can’t decide it there yourself.',ev:'rr_sent_to_board',p:'escalate'},
   board_exception:{t:'Grant exception',s:'Ship the lot. The case closes.',cls:'e',color:'var(--green)',yes:'Yes, grant exception',ask:'The lot can ship. This decision is final.',ev:'rr_board_decided'},
   board_rejected:{t:'Rejected',s:'Do not ship. The case closes.',cls:'c',color:'var(--red)',yes:'Yes, reject the lot',ask:'The lot does not ship. This decision is final.',ev:'rr_board_decided'}};
 /* "12,5" and "12.5 %" are fine; anything else must be 0 to 100 with at most 2 decimals */
 function claim(s){var x=String(s||'').replace('%','').replace(',','.').trim();if(!x)return null;return /^\d{1,3}(\.\d{1,2})?$/.test(x)&&+x<=100?+x:NaN;}
 function Decide(props){
-  var board=props.board,d=props.d,c=d.case;
+  var board=props.step==='board',pm=props.step==='decide',d=props.d,c=d.case;
   var s=uS({k:null,exr:null,note:'',claim:'',tried:false}),F=s[0],ask=uS(false),busy=uS(false);
   function set(p){s[1](function(q){return Object.assign({},q,p);});}
-  var K=KINDS[F.k],needClaim=F.k==='escalate',needNote=F.k&&F.k!=='approve',cl=claim(F.claim);
+  var K=KINDS[F.k],up=F.k==='to_board',needClaim=F.k==='escalate',finalClaim=board||(pm&&!up),needNote=F.k&&F.k!=='approve',cl=claim(F.claim);
   var e=[];
   if(!F.k)e.push('Choose one option.');
   else{if(F.k==='exception'&&!F.exr)e.push('Pick an exception reason.');
     if(needClaim&&cl===null)e.push('Enter the expected claim value.');
-    if((needClaim||board)&&cl!==null&&isNaN(cl))e.push('The claim value must be a number from 0 to 100.');
-    if(needNote&&!F.note.trim())e.push(needClaim?'Write what the board should decide.':board?'Write the reason for the decision.':'Write why this lot is allowed.');}
+    if((needClaim||finalClaim)&&cl!==null&&isNaN(cl))e.push('The claim value must be a number from 0 to 100.');
+    if(needNote&&!F.note.trim())e.push(needClaim?'Write what the Product Manager should decide.':up?'Write why the board needs to decide.':board||pm?'Write the reason for the decision.':'Write why this lot is allowed.');}
   function send(){busy[1](true);
     var a=board?{p_case_id:props.cid,p_outcome:F.k==='board_exception'?'exception':'rejected',p_note:F.note.trim(),p_final_claim_pct:cl}:
+      pm?{p_case_id:props.cid,p_action:K.p,p_note:F.note.trim(),p_final_claim_pct:up?null:cl}:
       {p_case_id:props.cid,p_action:F.k,p_note:F.note.trim()||null,p_exception_reason:F.k==='exception'?F.exr:null,p_claim_pct:needClaim?cl:null};
-    props.save(board?'rr_board_decide':'rr_review',a,function(x){return x.event===K.ev;},needClaim?'Sent to the board ✓':'Decision saved ✓').then(function(){busy[1](false);ask[1](false);});}
-  var opts=board?['board_exception','board_rejected']:['approve','exception','escalate'];
+    props.save(board?'rr_board_decide':pm?'rr_decide':'rr_review',a,function(x){return x.event===K.ev;},needClaim?'Sent to the Product Manager ✓':up?'Sent to the board ✓':'Decision saved ✓').then(function(){busy[1](false);ask[1](false);});}
+  var opts=board?['board_exception','board_rejected']:pm?['pm_exception','pm_rejected','to_board']:['approve','exception','escalate'];
   return h('div',{className:'vr-card',style:{border:'2px solid '+(board?'#a0b4e8':'var(--amber-border)')}},
     title(board?'Board decision':'Your decision',board?'#2a50c0':'var(--amber)'),
-    h('div',{className:'vr-sub'},board?'The board’s decision is final.':'The first reviewer to act decides for the group.'),
+    h('div',{className:'vr-sub'},board?'The board’s decision is final.':pm?'Your decision closes the case. Not sure? Send it to the board.':'The first reviewer to act decides for the group.'),
     d.can.override?h('div',{className:'vr-warn'},'You have no task on this lot. If you decide, it is recorded as an Admin override.'):null,
     h('div',{className:'vr-opts',style:board?{gridTemplateColumns:'1fr 1fr'}:null},opts.map(function(k){var o=KINDS[k];
       return h('button',{key:k,type:'button','aria-pressed':F.k===k,className:'vr-opt '+o.cls+(F.k===k?' sel':''),onClick:function(){set({k:k,tried:false});}},h('b',null,o.t),h('span',null,o.s));})),
     F.k==='exception'?h('div',null,h('label',{className:'vr-lbl'},'Exception reason ',h('span',{className:'vr-req'},'*')),
       h('div',{className:'vr-chips'},Object.keys(U.EXC).map(function(x){return h('button',{key:x,type:'button','aria-pressed':F.exr===x,className:'vr-chip'+(F.exr===x?' selg':''),title:U.EXC_AR[x],onClick:function(){set({exr:x});}},U.EXC[x]);}))):null,
-    F.k&&(needClaim||board)?h('div',null,h('label',{className:'vr-lbl',htmlFor:'vr2-claim'},needClaim?'Expected claim value ':'Final claim value (optional)',needClaim?h('span',{className:'vr-req'},'*'):null),
+    F.k&&(needClaim||finalClaim)?h('div',null,h('label',{className:'vr-lbl',htmlFor:'vr2-claim'},needClaim?'Expected claim value ':'Final claim value (optional'+(pm&&c.expected_claim_pct!=null?'; expected '+pct(c.expected_claim_pct):'')+')',needClaim?h('span',{className:'vr-req'},'*'):null),
       h('div',{className:'vr2-pct'},h('input',{id:'vr2-claim',className:'vr-in',inputMode:'decimal',autoComplete:'off',value:F.claim,onChange:function(ev){set({claim:ev.target.value});}}),'% of invoice value')):null,
-    F.k?h('div',null,h('label',{className:'vr-lbl',htmlFor:'vr2-note'},needClaim?'Note for the board ':board?'Decision note ':F.k==='exception'?'Why is this lot allowed? ':'Note (optional)',needNote?h('span',{className:'vr-req'},'*'):null),
+    F.k?h('div',null,h('label',{className:'vr-lbl',htmlFor:'vr2-note'},needClaim?'Note for the Product Manager ':up?'Why does the board need to decide? ':board||pm?'Decision note ':F.k==='exception'?'Why is this lot allowed? ':'Note (optional)',needNote?h('span',{className:'vr-req'},'*'):null),
       h('textarea',{id:'vr2-note',className:'vr-in',rows:3,maxLength:4000,value:F.note,onChange:function(ev){set({note:ev.target.value});}})):null,
     F.tried&&e.length?h('div',{className:'vr-why',role:'alert'},e.map(function(x){return h('div',{key:x},'⚠ '+x);})):null,
-    h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-primary vr-tap',onClick:function(){set({tried:true});if(!e.length)ask[1](true);}},needClaim?'Escalate':board?'Decide and close':'Save decision')),
+    h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-primary vr-tap',onClick:function(){set({tried:true});if(!e.length)ask[1](true);}},needClaim?'Escalate':up?'Send to the board':board||pm?'Decide and close':'Save decision')),
     ask[0]&&K?h('div',{className:'vr-scrim'},h('div',{className:'vr-dlg',role:'dialog','aria-modal':true,'aria-label':K.t},h('h3',null,K.t),h('div',{className:'vr-sub'},K.ask+' It is saved in the history and can’t be edited.'),
       h('div',{className:'vr-sum'},U.sumRows([['Inspection',c.inspection_id,MONO],['Lot No',d.lot.lot_number,MONO],['Container',d.lot.container_number,MONO],['Client',d.lot.client],
-        ['Exception reason',F.k==='exception'?U.EXC[F.exr]:null],[needClaim?'Expected claim':'Final claim',(needClaim||board)&&cl!==null?pct(cl):null],['Note',F.note.trim()||'—',F.note.trim()?U.NOTE_STYLE:null]])),
+        ['Exception reason',F.k==='exception'?U.EXC[F.exr]:null],[needClaim?'Expected claim':'Final claim',(needClaim||finalClaim)&&cl!==null?pct(cl):null],['Note',F.note.trim()||'—',F.note.trim()?U.NOTE_STYLE:null]])),
       h('div',{className:'vr-acts'},h('button',{type:'button',className:'btn btn-secondary vr-tap',disabled:busy[0],onClick:function(){ask[1](false);}},'Go back'),
         h('button',{type:'button',className:'btn vr-tap',disabled:busy[0],style:{background:K.color,borderColor:K.color,color:'#fff'},onClick:send},busy[0]?'Saving…':K.yes)))):null);
 }
 
 /* shared thread: the rejection, every note, every decision */
-var THREAD={rr_opened:['vr-b-sr','Rejected'],note:null,rr_approved:['vr-b-conf','Rejection approved'],rr_exception:['vr-b-exc','Exception granted'],rr_escalated:['vr-b-board','Escalated'],rr_board_decided:null};
+var THREAD={rr_opened:['vr-b-sr','Rejected'],note:null,rr_approved:['vr-b-conf','Rejection approved'],rr_exception:['vr-b-exc','Exception granted'],rr_escalated:['vr-b-board','Escalated'],rr_decided:null,rr_sent_to_board:['vr-b-board','Sent to the board'],rr_board_decided:null};
 function Notes(props){
   var d=props.d,t=uS(''),busy=uS(false),open=d.case.current_step!=='closed';
   var L=d.events.filter(function(e){return e.event in THREAD;});
@@ -393,7 +410,7 @@ function Notes(props){
   function add(){var v=t[0].trim();if(!v||busy[0])return;busy[1](true);
     props.save('rr_add_note',{p_case_id:props.cid,p_note:v},function(e){return e.event==='note'&&e.note===v;},'Note added ✓').then(function(ok){busy[1](false);if(ok)t[1]('');});}
   return h('div',{className:'vr-card'},title('Notes and decisions · '+L.length+(nNew?' · '+nNew+' new':'')),
-    L.map(function(e){var m=e.meta||{},b=e.event==='rr_board_decided'?BADGE[m.outcome]:THREAD[e.event],isNew=props.fresh[e.seq],extra=[];
+    L.map(function(e){var m=e.meta||{},b=e.event==='rr_board_decided'||e.event==='rr_decided'?BADGE[m.outcome]:THREAD[e.event],isNew=props.fresh[e.seq],extra=[];
       if(e.exception_reason)extra.push('Reason: '+U.EXC[e.exception_reason]);
       if(m.expected_claim_pct!=null)extra.push('Expected claim '+pct(m.expected_claim_pct));if(m.final_claim_pct!=null)extra.push('Final claim '+pct(m.final_claim_pct));
       if(e.admin_override)extra.push('Admin override');
@@ -407,7 +424,7 @@ function Notes(props){
 }
 
 /* everything, with emails and reminders */
-var HIST={rr_opened:['red','Case opened'],rr_approved:['br','Rejection approved'],rr_exception:['green','Exception granted'],rr_escalated:['blue','Sent to the board'],rr_board_decided:['blue','Board decision'],note:['','Note added'],rr_emailed:['','Emailed'],rr_reminder:['','Reminder']};
+var HIST={rr_opened:['red','Case opened'],rr_approved:['br','Rejection approved'],rr_exception:['green','Exception granted'],rr_escalated:['blue','Escalated'],rr_decided:['blue','Product Manager’s decision'],rr_sent_to_board:['blue','Sent to the board'],rr_board_decided:['blue','Board decision'],note:['','Note added'],rr_emailed:['','Emailed'],rr_reminder:['','Reminder']};
 function History(props){
   var byId={};props.events.forEach(function(e){byId[e.id]=e;});
   function names(l){return (l||[]).map(function(x){return x.name;}).filter(Boolean).join(', ');}
@@ -418,16 +435,23 @@ function History(props){
           h('div',null,m.count?(m.delivered===false?'Not delivered to: ':m.would_send?'To (test only): ':'To: ')+names(m.recipients):'Nobody was emailed.'),
           m.would_send&&m.would_send.length?h('div',null,'For real it would go to: '+names(m.would_send)):null);}
       else if(e.event==='rr_reminder')sub='After '+m.hours+' hours'+(m.admin_alert?', Admins alerted too':'');
-      else if(e.event==='rr_board_decided')sub=(BADGE[m.outcome]||['',''])[1];
+      else if(e.event==='rr_escalated')sub=m.to==='decide'?'To the Product Manager'+(m.told?'. Commercial told: '+m.told+(m.told===1?' person':' people'):''):'To the board';
+      else if(e.event==='rr_board_decided'||e.event==='rr_decided')sub=(BADGE[m.outcome]||['',''])[1];
       return h('div',{key:e.id,className:'vr-le '+k[0]},h('b',null,k[1]),h('div',{className:'w'},(e.actor||'DalOS Vision')+' · '+U.fmtWhen(e.created_at)),sub?h('div',{className:'vr-sub'},sub):null);})),
     h('div',{className:'vr-sub'},'🔒 Nothing here can be edited.')));
 }
 
 /* ───────────────────────────── listing side panel ───────────────────────────── */
 var baseCard=VR.DetailCard;
-VR.DetailCard=function(props){return h('div',null,baseCard(Object.assign({},props,{onOpen:goOld(props)})),h(SideBlock,props));};
+VR.DetailCard=function(props){return h(CardShell,props);};
+function CardShell(props){useCases();return h('div',null,baseCard(Object.assign({},props,{onOpen:goOld(props)})),h(SideBlock,props));}
 var baseBanner=VR.DetailBanner;
-VR.DetailBanner=function(props){return baseBanner(Object.assign({},props,{onOpen:goOld(props)}));};
+VR.DetailBanner=function(props){return h(BannerShell,props);};
+function BannerShell(props){useCases();return baseBanner(Object.assign({},props,{onOpen:goOld(props)}));}
+/* the listing's status label follows this store too (With the Product Manager) */
+var baseStatus=VR.StatusLabel;
+VR.StatusLabel=function(props){return h(StatusShell,props);};
+function StatusShell(props){useCases();return baseStatus(props);}
 function SideBlock(props){
   useCases();var c=active()&&props.batch&&S.byInsp[props.batch.id];if(!c)return null;
   /* a lot that counts: the card above already shows its state and opens it, so add only who it waits for */
@@ -443,6 +467,7 @@ function SideBlock(props){
 var baseLock=VR.decisionLock;
 VR.decisionLock=function(batch){var l=baseLock(batch),c=batch&&counts(batch.id);
   if(c&&c.step==='board')return 'This lot is with the board. The decision is locked until they decide.';
+  if(c&&c.step==='decide')return 'This lot is with the Product Manager. The decision is locked until they decide.';
   return c&&c.step==='review'&&l?'This lot is in Rejection Review. The decision is locked until a reviewer decides.':l;};
 
 /* ───────────────────────────── Admin > System config ───────────────────────────── */
@@ -485,14 +510,15 @@ function Admin(props){
     function hits(r,ph,p){return (!r.packhouse_ids||r.packhouse_ids.indexOf(ph)>=0)&&(p==null||!r.product_ids||r.product_ids.indexOf(p)>=0);}
     var by={},order=[];D.gaps.filter(function(g){return g.step===step&&!(asIf&&L.some(function(r){return hits(r,g.packhouse_id,g.product_id);}));}).forEach(function(g){
       if(!by[g.packhouse_id]){by[g.packhouse_id]={n:phName(g.packhouse),p:[],part:L.some(function(r){return hits(r,g.packhouse_id);})};order.push(g.packhouse_id);}by[g.packhouse_id].p.push(g.product);});
-    var name=step==='board'?'The board':'Step 2',who=step==='board'?'board member':'reviewer';
-    var gap=!L.length?null:order.length?h('span',null,'Coverage: '+name+' has no one for ',h('b',null,join(order.map(function(k){var x=by[k];return x.n+(x.part?' ('+x.p.join(', ')+')':'');}))),'. Those lots will go to Admins.'):null;
+    var nt=step==='notify',name={review:'Step 2',decide:'Product Manager',notify:'Commercial',board:'The board'}[step],who={review:'reviewer',decide:'Product Manager',notify:'person',board:'board member'}[step];
+    var gap=!L.length?null:order.length?h('span',null,'Coverage: '+name+' has no one for ',h('b',null,join(order.map(function(k){var x=by[k];return x.n+(x.part?' ('+x.p.join(', ')+')':'');}))),nt?'. Nobody from Commercial is told about those lots.':'. Those lots will go to Admins.'):null;
     return h('div',null,
-      !L.length?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},'Coverage: nobody is on this list. Every new case goes to Admins.'):null,
-      asIf?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},h('b',null,L.length===1?'The '+who+' below is switched off.':'All '+L.length+' '+(step==='board'?'board members':'reviewers')+' below are switched off.'),' Until you turn '+(L.length===1?'the row':'them')+' on, every new case goes to Admins.'):null,
+      !L.length?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},nt?'Nobody is on this list, so nobody from Commercial is told when a lot is escalated.':step==='decide'?'Coverage: nobody is on this list. Every escalated lot goes to Admins.':'Coverage: nobody is on this list. Every new case goes to Admins.'):null,
+      asIf?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},h('b',null,L.length===1?'The '+who+' below is switched off.':'All '+L.length+' '+(nt?'people':who+'s')+' below are switched off.'),' Until you turn '+(L.length===1?'the row':'them')+' on, '+(nt?'nobody from Commercial is told.':'every '+(step==='review'?'new case':'lot at this step')+' goes to Admins.')):null,
       gap?h('div',{className:'vr-warn',style:{margin:'0 0 10px'}},gap):L.length&&!asIf?h('div',{className:'vr-info',style:{margin:'0 0 10px'}},'✓ Coverage: every active packhouse and product has someone.'):null);}
   function list(){var rows=D.rows.filter(function(r){return r.step===step;});
-    return h('div',null,coverage(rows),h('div',{className:'vr-card'},
+    return h('div',null,step==='decide'||step==='notify'?h('div',{className:'vr-info',style:{margin:'0 0 10px'}},step==='decide'?'They get the lots that reviewers escalate. They grant an exception, reject, or send the lot to the board.':'They are emailed when a lot is escalated. They can open it and add notes, but can’t decide.'):null,
+      coverage(rows),h('div',{className:'vr-card'},
       h('div',{className:'vr2-cfg h'},['Assignee','Kind','Products','Packhouses',''].map(function(t,i){return h('div',{key:i},t);})),
       rows.length?rows.map(function(r){var gone=r.kind==='user'&&r.user_active===false;
         return h('div',{key:r.id,className:'vr2-cfg'+(r.active?'':' off')+(editId[0]===r.id?' editing':'')},
@@ -514,16 +540,16 @@ function Admin(props){
         editId[0]?h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:done},'Cancel'):null),
       h('div',{className:'vr-sub',style:{marginTop:10}},'Changes apply to new cases. Cases already open keep the people they have.'));}
   function preview(){var P=pv[0];
-    return h('div',null,h('div',{className:'vr-sub',style:{marginBottom:8}},'Pick a product and a packhouse to see who would decide.'),
+    return h('div',null,h('div',{className:'vr-sub',style:{marginBottom:8}},'Pick a product and a packhouse to see who would decide and who would be told.'),
       h('div',{className:'vr-edit-bar',style:{marginTop:0}},
         h('select',{className:'vr-in',style:sel,'aria-label':'Product',value:P.p,onChange:function(e){look(e.target.value,P.h);}},h('option',{value:''},'Product…'),products.map(function(x){return h('option',{key:x.id,value:x.id},x.name);})),
         h('select',{className:'vr-in',style:sel,'aria-label':'Packhouse',value:P.h,onChange:function(e){look(P.p,e.target.value);}},h('option',{value:''},'Packhouse…'),phs.map(function(x){return h('option',{key:x.id,value:x.id},x.name);}))),
-      P.err?h('div',{className:'vr-fail',style:{marginTop:10,boxSizing:'border-box'}},P.err):P.data?[['review','Step 2 · Reviewers'],['board','Board']].map(function(s){var L=P.data[s[0]]||[],fb=L.some(function(x){return x.via==='admin_fallback';});
-        return h('div',{key:s[0]},h('div',{className:'vr-lbl'},s[1]),fb?h('div',{className:'vr-sub',style:{color:'var(--amber)',marginBottom:6}},'Nobody is named, so it goes to the Admins.'):null,
+      P.err?h('div',{className:'vr-fail',style:{marginTop:10,boxSizing:'border-box'}},P.err):P.data?[['review','Step 2 · Reviewers'],['decide','Product Manager'],['notify','Commercial (told, can’t decide)'],['board','Board']].map(function(s){var L=P.data[s[0]]||[],fb=L.some(function(x){return x.via==='admin_fallback';});
+        return h('div',{key:s[0]},h('div',{className:'vr-lbl'},s[1]),fb?h('div',{className:'vr-sub',style:{color:'var(--amber)',marginBottom:6}},'Nobody is named, so it goes to the Admins.'):!L.length?h('div',{className:'vr-sub'},'Nobody is told.'):null,
           L.map(function(x){return h('div',{key:x.user_id,className:'vr2-task'},h('b',null,x.name),h('span',{className:'vr-sub'},x.via==='user'?'named':x.via==='role'?'by role':'Admin'));}));}):P.p&&P.h?h('div',{className:'vr-sub',style:{marginTop:10}},'Loading…'):null);}
   return h('div',{className:'vr2-adm'},h('h3',null,'Rejection workflow',S.mode==='live'?null:h('span',{className:'vr-badge vr-b-board'},'New review · '+S.mode)),
-    h('div',{className:'vr-tabs',style:{marginTop:6}},[['review','Step 2 · Reviewers'],['board','Board'],['preview','Preview']].map(function(t){function pick(){done();tab[1](t[0]);}
-      return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(step===t[0]?' on':''),onClick:pick,onKeyDown:function(e){if(e.key==='Enter')pick();}},t[1]);}),h('div',{className:'vr-tab later'},'Part 2: Steps 3, 4 and 5')),
+    h('div',{className:'vr-tabs',style:{marginTop:6}},[['review','Step 2 · Reviewers'],['decide','Product Manager'],['notify','Commercial'],['board','Board'],['preview','Preview']].map(function(t){function pick(){done();tab[1](t[0]);}
+      return h('div',{key:t[0],role:'button',tabIndex:0,className:'vr-tab'+(step===t[0]?' on':''),onClick:pick,onKeyDown:function(e){if(e.key==='Enter')pick();}},t[1]);})),
     st[0].err?h('div',{className:'vr-fail',style:{marginBottom:8,boxSizing:'border-box'}},'Could not load the lists. '+st[0].err,h('span',{style:{flex:1}}),h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:load},'Retry')):null,
     step==='preview'?h('div',{className:'vr-card',style:{padding:'14px 16px'}},preview()):D?list():st[0].err?null:h('div',{className:'vr-sub'},'Loading…'));
 }

@@ -455,7 +455,9 @@ function useSignedUrls(paths){
 /* ───────────────────────────── badges / banner ───────────────────────────── */
 var KIND={aw:['vr-b-aw','Awaiting QC review'],miss:['vr-b-miss','⚠ Proof missing'],conf:['vr-b-conf','Rejected – confirmed'],exc:['vr-b-exc','★ Exception granted'],
   board:['vr-b-board','⬆ With the board'],sa:['vr-b-sa','★ Special Accept'],sr:['vr-b-sr','★ Special Reject'],leg:['vr-b-leg','Rejected (before new flow)']};
-VR.Pill=function(props){var k=KIND[props.kind];return k?h('span',{className:'vr-badge '+k[0]},k[1]):null;};
+/* rejection_v2.js answers here for a lot that is with the Product Manager: {badge,short,wait}. The lot itself is still 'awaiting' */
+VR.stage=function(){return null;};
+VR.Pill=function(props){var s=props.id&&VR.stage(props.id),k=s?s.badge:KIND[props.kind];return k?h('span',{className:'vr-badge '+k[0]},k[1]):null;};
 
 /* Listing status: review-state label (same words as the side panel) for lots in the flow; otherwise the caller's badge.
    compact=true → small tag style used by the Recent sessions list. Legacy lots keep the plain status. */
@@ -464,8 +466,9 @@ VR.StatusLabel=function(props){return h(StatusLabel,props);};
 function StatusLabel(props){
   var rows=VR.useStore();var b=props.batch;var k=b?kindOf(rows[b.id]):null;
   if(!k||k==='leg'||!KIND[k])return props.fallback||null;
-  if(props.compact){var c=KIND_TONE[k];return h('span',{style:{fontSize:10,fontWeight:600,color:c,border:'1px solid '+c,borderRadius:4,padding:'0 5px',flexShrink:0,whiteSpace:'nowrap'}},KIND[k][1]);}
-  return h(VR.Pill,{kind:k});
+  var sg=VR.stage(b.id);
+  if(props.compact){var c=sg?KIND_TONE.board:KIND_TONE[k];return h('span',{style:{fontSize:10,fontWeight:600,color:c,border:'1px solid '+c,borderRadius:4,padding:'0 5px',flexShrink:0,whiteSpace:'nowrap'}},sg?sg.badge[1]:KIND[k][1]);}
+  return h(VR.Pill,{kind:k,id:b.id});
 }
 
 /* FGView detail panel banner: one tap to the review page */
@@ -473,8 +476,8 @@ VR.DetailBanner=function(props){return h(DetailBanner,props);};
 function DetailBanner(props){
   var rows=VR.useStore();var b=props.batch;if(!b)return null;var k=kindOf(rows[b.id]);
   if(!k||k==='leg')return null;
-  return h('div',{className:'vr-dbanner'},h(VR.Pill,{kind:k}),h('span',{style:{flex:1}}),
-    h('button',{type:'button',className:'btn btn-sm',onClick:function(){props.onOpen&&props.onOpen(b.id);}},(k==='aw'&&VR.canReview(props.currentUser))?'Review now →':'Open rejection →'));
+  return h('div',{className:'vr-dbanner'},h(VR.Pill,{kind:k,id:b.id}),h('span',{style:{flex:1}}),
+    h('button',{type:'button',className:'btn btn-sm',onClick:function(){props.onOpen&&props.onOpen(b.id);}},(k==='aw'&&!VR.stage(b.id)&&VR.canReview(props.currentUser))?'Review now →':'Open rejection →'));
 }
 
 /* ───────────────────────────── review page ───────────────────────────── */
@@ -841,7 +844,7 @@ function QueuePage(props){
         h('div',{className:'m'},h('div',null,h('span',{className:'vr-lot'},r.id),' ',h('span',{className:'vr-sub'},[(p&&p.name)||r.product_id,r.packhouse_id,r.lot_number?'LOT '+r.lot_number:null,r.container_number,(r.sub_client_id&&(cfg.subClientsIdToName||{})[r.sub_client_id])||(cfg.clientsIdToName||{})[r.client_id],r.date].filter(Boolean).join(' · '))),
           h('div',{style:{fontSize:13,marginTop:3}},t==='miss'?h('span',{style:{color:'var(--amber)'}},'Saved as R, but the reason and proof never arrived.'):
             x.rej?h('span',null,reasonLabel(r.product_id,x.rej.reason_key,x.rej.meta),h('span',{className:'vr-sub'},' · '+nFiles(x.files||0))):!infoOk[0]?h('span',{className:'vr-sub',style:{display:'inline-block',width:140,height:12,borderRadius:4,background:'var(--bg2)'}},' '):h('span',{className:'vr-sub'},r.status))),
-        h('div',{style:{textAlign:'right'}},h(VR.Pill,{kind:t}),x.rej&&tab[0]!=='done'?h('div',{className:'vr-sub',style:{marginTop:3}},'waiting '+ago(x.rej.created_at)):null));
+        h('div',{style:{textAlign:'right'}},h(VR.Pill,{kind:t,id:r.id}),x.rej&&tab[0]!=='done'?h('div',{className:'vr-sub',style:{marginTop:3}},'waiting '+ago(x.rej.created_at)):null));
     }):h('div',{className:'vr-card vr-sub',style:{textAlign:'center',padding:30}},tab[0]==='aw'?'No rejected lots waiting for review.':'Nothing here.'));
 }
 
@@ -965,7 +968,7 @@ function DetailCard(props){
   var lbl={fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',margin:'8px 0 3px'};
   var noteBox={background:'var(--bg)',borderRadius:6,padding:'6px 8px',fontSize:12,color:'var(--text2)',whiteSpace:'pre-wrap'};
   return h('div',{style:{marginBottom:10,border:'1px solid var(--border)',borderRadius:10,padding:'10px 12px',background:'#fff'}},
-    h('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:4}},h('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',flex:1}},'Rejection — الرفض'),h(VR.Pill,{kind:k})),
+    h('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:4}},h('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',flex:1}},'Rejection — الرفض'),h(VR.Pill,{kind:k,id:b.id})),
     !d?h('div',{className:'vr-sub'},'Loading…'):null,
     lastRej?h('div',null,
       h('div',{className:'vr-sub'},'Rejected by '+nm(lastRej.actor_id)+' · '+fmtWhen(lastRej.created_at)),
@@ -983,8 +986,8 @@ function DetailCard(props){
         l.event==='qc_exception'&&l.exception_reason?h('div',{style:{fontSize:12,marginTop:3}},h('b',null,'Exception reason: '),EXC[l.exception_reason]||l.exception_reason):null,
         l.event==='decision_changed'?h('div',{className:'vr-sub'},(m.from_status||'?')+' → '+(m.to_status||'?')):null,
         l.note?h('div',{style:Object.assign({},noteBox,{marginTop:3})},l.note):null);}):
-      h('div',{className:'vr-sub'},k==='aw'?'Waiting for the QC manager’s decision.':(k==='miss'?'Needs the reason and proof before it can be reviewed.':'—')),
-    h('button',{type:'button',className:'btn btn-secondary btn-sm',style:{marginTop:8,width:'100%'},onClick:function(){props.onOpen&&props.onOpen(b.id);}},(k==='aw'&&VR.canReview(props.currentUser))?'Review now →':'Open rejection review →'),
+      h('div',{className:'vr-sub'},VR.stage(b.id)?VR.stage(b.id).wait:k==='aw'?'Waiting for the QC manager’s decision.':(k==='miss'?'Needs the reason and proof before it can be reviewed.':'—')),
+    h('button',{type:'button',className:'btn btn-secondary btn-sm',style:{marginTop:8,width:'100%'},onClick:function(){props.onOpen&&props.onOpen(b.id);}},(k==='aw'&&!VR.stage(b.id)&&VR.canReview(props.currentUser))?'Review now →':'Open rejection review →'),
     lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
 }
 
