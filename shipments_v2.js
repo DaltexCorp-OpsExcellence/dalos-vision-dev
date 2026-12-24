@@ -442,7 +442,7 @@ function newLinePT(){return {id:null,variety:'',pivot:'',farm:'',lot:'',size1:''
    - the 6 lists mc v0.4 links to masters for Potatoes: config_list_values('potatoes', key) (PT_MASTER_KEYS).
    Each list on its own keeps its PT_LISTS values when it is missing, has no active option, or its read fails.
    Saved value = the option's text, as before (no codes, no data change). */
-var PT_MASTER_KEYS={stations:'packing_station',clients:'client',countries:'country',ports:'port'};   /* 2026-12-07: farms + packs moved to Pivots-only ref_options lists (OC_PT_KEYS) */
+var PT_MASTER_KEYS={stations:'packing_station',clients:'client',countries:'country',ports:'port'};   /* 2026-12-24: clients + countries read from the shared Field crops lists instead (ptLoadManaged). */   /* 2026-12-07: farms + packs moved to Pivots-only ref_options lists (OC_PT_KEYS) */
 var PT_MASTER_EN={clients:1,countries:1};   /* English in the sheet: master name first, then name_ar */
 function ptListsEnabled(){return window.SV2_PT_LISTS_ENABLED===true;}   /* 2026-11-26 (Tarek): index.html decides (staging VISION_IS_DEV, prod explicit) */
 /* refRows = ref_options rows (null = read failed); refKeys = {PT_LISTS name: list_key}; masters = {PT_LISTS name: config_list_values
@@ -738,8 +738,8 @@ function createInstance(host,O){
      '<div class="sv2-derived">Auto · Month <b id="sv2-dmonth">—</b> · Week <b id="sv2-dweek">—</b></div>'+
      '<div class="sv2-st">Destination &amp; documents</div>'+
      '<div class="sv2-grid">'+
-      selO(ar('Client','العميل'),'client')+fld(ar('Destination Country','الدولة'),'country','text',{list:'sv2-dl-country'})+   /* 2026-12-22 Tarek: Client from the list only */
-      fld(ar('Country 2','الدوله 2'),'country2','text',{list:'sv2-dl-country'})+fld(ar('Shipping Port','ميناء الشحن'),'port','text',{list:'sv2-dl-port'})+
+      selO(ar('Client','العميل'),'client')+selO(ar('Destination Country','الدولة'),'country')+   /* 2026-12-22 Tarek: Client from the list only */
+      selO(ar('Country 2','الدوله 2'),'country2')+fld(ar('Shipping Port','ميناء الشحن'),'port','text',{list:'sv2-dl-port'})+
       fld(ar('Invoice No.','رقم الفاتوره'),'invoice','text',{mono:1})+fld(ar('Permit No.','رقم الاذن'),'permit','text',{mono:1})+
       fld(ar('Work Order','امر الشغل'),'workorder','text',{mono:1})+
      '</div>'+
@@ -761,8 +761,8 @@ function createInstance(host,O){
      '<div class="sv2-derived">Auto · Month <b id="sv2-dmonth">—</b> · Week <b id="sv2-dweek">—</b></div>'+
      '<div class="sv2-st">Destination &amp; documents</div>'+
      '<div class="sv2-grid sv2-ocg">'+
-      selO(ar('Client','العميل'),'client',{cls:'oc-full'})+fld(ar('Destination Country','الدولة'),'country','text',{list:'sv2-dl-country'})+
-      fld(ar('Country 2','الدوله 2'),'country2','text',{list:'sv2-dl-country'})+selO(ar('Shipping Port','ميناء الشحن'),'port',{cls:'oc-full'})+
+      selO(ar('Client','العميل'),'client',{cls:'oc-full'})+selO(ar('Destination Country','الدولة'),'country')+
+      selO(ar('Country 2','الدوله 2'),'country2')+selO(ar('Shipping Port','ميناء الشحن'),'port',{cls:'oc-full'})+
       fld(ar('Invoice No.','رقم الفاتوره'),'invoice','text',{mono:1})+fld(ar('Permit No.','رقم الاذن'),'permit','text',{mono:1})+
       fld(ar('Work Order','امر الشغل'),'workorder','text',{mono:1,cls:'oc-full'})+
      '</div>'+
@@ -794,7 +794,7 @@ function createInstance(host,O){
      '<div class="sv2-st">Destination &amp; documents</div>'+
      '<div class="sv2-grid'+(OC?' sv2-ocg':'')+'">'+
       (OC?selO(ar('Client','العميل'),'client',{cls:'oc-full'}):selO(ar('Client','العميل'),'client'))+   /* 2026-12-22 Tarek: Potatoes Client from the list only (no free text) */
-      fld(ar('Destination Country','الدولة'),'country','text',{list:'sv2-dl-country'})+fld(ar('Country 2','الدوله 2'),'country2','text',{list:'sv2-dl-country'})+
+      selO(ar('Destination Country','الدولة'),'country')+selO(ar('Country 2','الدوله 2'),'country2')+
       (OC?selO(ar('Shipping Port','ميناء الشحن'),'port',{cls:'oc-full'}):fld(ar('Shipping Port','ميناء الشحن'),'port','text',{list:'sv2-dl-port'}))+
       fld(ar('Destination Port','ميناء الوصول'),'dport','text',{list:'sv2-dl-dport'})+   /* 2026-12-03 Tarek: destination port (free text + suggestions) */
       fld(ar('Invoice No.','رقم الفاتوره'),'invoice','text',{mono:1,req:1})+fld(ar('Permit No.','رقم الاذن'),'permit','text',{mono:1})+
@@ -901,9 +901,15 @@ function createInstance(host,O){
      Saved value = the option's Arabic label (free text on the server, as before). A key with no active option (DB step not
      applied yet) keeps the potato list, so nothing changes until then. */
   var OC_PT_KEYS={sectors:'sector',cropSeasons:'crop_season',pivots:'pivot',grades:'grade',size2:'size',cropTypes:'crop_type',brands:'brand',colours:'bag_colour',ops:'operation',conditions:'condition',farms:'farm',packs:'packing_type'};   /* 2026-12-07 + farm, packing_type (Pivots-only lists; Other crops keeps codes in the form via ocSel) */
+  /* names (English first) of a shared Field crops list, active only, in list order: Client (Potatoes) and Country (all Field crops).
+     2026-12-24 Tarek: Country + Country 2 are pick-from-list only; the saved value stays the English name (text). */
+  function sharedNames(rows){return (Array.isArray(rows)?rows:[]).filter(function(o){return o&&o.active!==false&&(o.label_en||o.label_ar);})
+    .sort(function(x,y){return (+x.sort_order||0)-(+y.sort_order||0);}).map(function(o){return String(o.label_en||o.label_ar);});}
+  function fillCountries(list,cur){fillSelect('country',list,cur.country||'');fillSelect('country2',list,cur.country2||'');}   /* a saved name not in the list stays on its shipment */
   function ocLists(){var out={},k;for(k in PT_LISTS)out[k]=PT_LISTS[k];
     var bl=(REF.oc&&REF.oc.byList)||{};
     Object.keys(OC_PT_KEYS).forEach(function(pk){var arr=(bl[OC_PT_KEYS[pk]]||[]).filter(function(o){return o.active&&o.label_ar;}).map(function(o){return o.label_ar;});if(arr.length)out[pk]=arr;});
+    var cn=sharedNames(bl.country);if(cn.length)out.countries=cn;
     return out;}
   /* v0.2 P3 (Pixel): one pattern for every list, as on the Potatoes screen: the option's own (sheet) label, no mixed 'English · Arabic' */
   function ocText(o,list){if(!o)return '';return o.label_ar||o.code;}
@@ -967,13 +973,13 @@ function createInstance(host,O){
   function ptLoadManaged(){
     /* 2026-12-22 (Tarek): Client = the shared Field crops client list (ref_options other_crops/client, English name first),
        not the System config masters. Saved value is still the name (text). A failed read falls back as before. */
-    var keys=Object.keys(OC_PT_KEYS).map(function(n){return OC_PT_KEYS[n];}),names=Object.keys(PT_MASTER_KEYS).filter(function(n){return n!=='clients';});
+    var keys=Object.keys(OC_PT_KEYS).map(function(n){return OC_PT_KEYS[n];}),names=Object.keys(PT_MASTER_KEYS).filter(function(n){return n!=='clients'&&n!=='countries';});
     return Promise.all([ptSafe(sb.from('ref_options').select('code,list_key,label_ar,label_en,active,sort_order').eq('product_id','potatoes').in('list_key',keys).order('sort_order')),
-        ptSafe(sb.from('ref_options').select('label_ar,label_en,active,sort_order').eq('product_id','other_crops').eq('list_key','client').order('sort_order'))]
+        ptSafe(sb.from('ref_options').select('list_key,label_ar,label_en,active,sort_order').eq('product_id','other_crops').in('list_key',['client','country']).order('sort_order'))]
       .concat(names.map(function(n){return ptSafe(sb.rpc('config_list_values',{p_product:'potatoes',p_list:PT_MASTER_KEYS[n]}));})))
       .then(function(r){var ms={};names.forEach(function(n,i){ms[n]=r[i+2];});REF.pt=ptBuildLists(r[0],OC_PT_KEYS,ms);
-        var cl=Array.isArray(r[1])?r[1].filter(function(o){return o&&o.active!==false&&(o.label_en||o.label_ar);}).sort(function(x,y){return (+x.sort_order||0)-(+y.sort_order||0);}).map(function(o){return String(o.label_en||o.label_ar);}):[];
-        if(cl.length){REF.pt.lists.clients=cl;REF.pt.src.clients='ref';}},function(){REF.pt=null;});}
+        [['clients','client'],['countries','country']].forEach(function(x){var l=sharedNames((r[1]||[]).filter(function(o){return o.list_key===x[1];}));
+          if(l.length){REF.pt.lists[x[0]]=l;REF.pt.src[x[0]]='ref';}});},function(){REF.pt=null;});}
   /* Potatoes' counterpart of ocLists(): PT_LISTS itself unless the managed lists are on and loaded */
   function ptLists(){return ptListsFrom(PTM?REF.pt:null);}
   /* potato suggestions = the sheet's defaults + whatever is already in this product's list */
@@ -1008,9 +1014,9 @@ function createInstance(host,O){
     if(!('status' in cur))cur.status='';
     if(OC){fillOc('crop','crop',CROP||cur.crop);var ce_=el('crop');if(ce_&&CROP){ce_.value=CROP;ce_.disabled=true;ce_.title='Set by the crop you opened';}fillOc('station','packing_station',cur.station);fillOc('vessel','transport',cur.vessel);
       fillOc('client','client',cur.client);fillOc('port','port',cur.receiving_port);
-      var OL=ocLists();fillSelect('sector',OL.sectors,cur.sector||'');fillSelect('pseason',OL.cropSeasons,cur.season||'');return;}
+      var OL=ocLists();fillSelect('sector',OL.sectors,cur.sector||'');fillSelect('pseason',OL.cropSeasons,cur.season||'');fillCountries(OL.countries,cur);return;}
     if(PT){var PL=ptLists();fillSelect('station',PL.stations,cur.station||'');fillSelect('client',PL.clients,cur.client||'');   /* a saved name not in the list stays on its shipment */
-      fillSelect('sector',PL.sectors,cur.sector||'');fillSelect('pseason',PL.cropSeasons,cur.season||'');return;}
+      fillSelect('sector',PL.sectors,cur.sector||'');fillSelect('pseason',PL.cropSeasons,cur.season||'');fillCountries(PL.countries,cur);return;}
     fillSelect('status',STATUS_OPTS,cur.status||'');
     fillSelect('client',REF.clients,cur.client||'');
     fillSubclients(cur.subclient||'');
@@ -1852,7 +1858,7 @@ function createInstance(host,O){
         setv('client',h.client);setv('country',h.receiving_country);setv('country2',h.country2);setv('port',h.departure_port!=null?h.departure_port:h.receiving_port);setv('dport',h.dest_port);
         setv('invoice',h.invoice_no);setv('permit',h.permit_no);setv('workorder',h.work_order);
         if(PV2){setv('truck',h.truck_no);setv('ppascol',h.pascol_total!=null&&String(h.pascol_total).trim()!==''?tidyNum(h.pascol_total):'');setTmode(h.transport_mode==='vessel'?'vessel':'container');}
-        fillHeaderSelects({station:h.station,sector:h.sector,season:h.season,crop:h.crop,vessel:h.vessel,client:h.client,receiving_port:h.departure_port!=null?h.departure_port:h.receiving_port});deriveDate();
+        fillHeaderSelects({station:h.station,sector:h.sector,season:h.season,crop:h.crop,vessel:h.vessel,client:h.client,country:h.receiving_country,country2:h.country2,receiving_port:h.departure_port!=null?h.departure_port:h.receiving_port});deriveDate();
         LINES=lines.map(function(l){var d=blankLine();Object.keys(d).forEach(function(k){if(l[k]!=null)d[k]=NUMKEYS[k]?tidyNum(l[k]):String(l[k]);});d.id=l.id||null;if(OC)d.variety=ocVarShow(d.variety);
           if(PV2&&!String(d.sack_colour||'').trim()&&String(d.jumbo_colour||'').trim()){d.sack_colour=d.jumbo_colour;d.jumbo_colour='';}   /* one Packaging colour field */
           return d;});
@@ -2705,7 +2711,7 @@ function createInstance(host,O){
       if(r.bottom>br.top-4&&r.top<br.bottom&&t.scrollIntoView){try{t.scrollIntoView({block:'nearest'});}catch(_e){}}},60);
   }
   host.addEventListener('focusin',onFormFocus);
-  function headerNow(){return {crop:val('crop'),station:val('station'),vessel:val('vessel'),client:val('client'),receiving_port:val('port'),sector:val('sector'),
+  function headerNow(){return {crop:val('crop'),station:val('station'),vessel:val('vessel'),client:val('client'),country:val('country'),country2:val('country2'),receiving_port:val('port'),sector:val('sector'),
     season:val('pseason'),status:val('status'),subclient:val('subclient'),pack_house_departure:val('packdep')};}
   /* 2026-11-25 (test only, staging only): ?sv2failLists=1 makes the FIRST load of the form's lists fail, so the single
      'Couldn’t load list' line and one Retry can be checked without going offline. Ignored unless VISION_IS_DEV. */
