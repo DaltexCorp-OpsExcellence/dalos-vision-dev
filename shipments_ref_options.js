@@ -26,8 +26,9 @@ var LISTS=[
 var PRODUCT='other_crops';
 /* 2026-12-22 (Tarek): the same panel for Potatoes — its 12 Pivots lists in ref_options (product 'potatoes'). Stations, clients,
    countries and ports are shared master lists (Admin > System config), not here. Potatoes saves the option's TEXT, not its code. */
+/* 2026-12-24 (Tarek): superseded: Potatoes now shares every list below except Grade and Size 2 (see SHARED). */
 /* 2026-12-22 (Tarek): + Client = the SHARED Field crops client list (product other_crops; linked to the Admin 'Field crops clients' card) */
-var PT_LISTS_KEYS=['client','country','packing_station','farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
+var PT_LISTS_KEYS=['grade','size'];   /* 2026-12-24 (Tarek): the only lists Potatoes keeps on its own; every other list is shared (product other_crops) */
 function prodOf(p){return p==='potatoes'?'potatoes':PRODUCT;}
 /* v0.2 (Ash): no writes in this build. Add / rename / turn off only show PENDING (no RPC is called). A later commit turns
    this on, after the OC DB package is applied with Tarek's yes. Not a runtime switch. */
@@ -108,17 +109,19 @@ function loadDb(sb,p){
    product it was opened from. Writes are the same 3 RPCs; the server decides who may write. */
 var GROUPS=[['Clients & markets',['client','country']],['Packing',['packing_type','brand','bag_colour','size','grade']],
   ['Farming',['crop','farm','pivot','sector','crop_type','crop_season']],['Logistics',['packing_station','port','transport','operation','condition']]];
-var SHARED={client:1,country:1};      /* one list (product other_crops) for Potatoes and every other Field crop */
+/* one list (product other_crops) for Potatoes and every other Field crop */
+var SHARED={client:1,country:1,packing_station:1,port:1,farm:1,pivot:1,sector:1,crop_season:1,crop_type:1,packing_type:1,brand:1,bag_colour:1,operation:1,condition:1};
 var EN_FIRST={client:1,country:1};    /* the English name is the main one; every other list shows the Arabic (sheet) label first */
 var BY_CODE={crop:1,packing_station:1,client:1,port:1,farm:1,transport:1,packing_type:1};   /* Other Field crops shipments save the code; the rest save the name */
 var PILL={other_crops:'Other Field crops',potatoes:'Potatoes'};
 var NOTES={client:'One list for Potatoes and every other Field crop, linked to the Admin \u201cField crops clients\u201d card: a change here changes it there too.',
   country:'One list for Potatoes and every other Field crop. Shipments save the English name, so a rename only changes new shipments. Separate from System config \u203a Countries.',
-  packing_station:'Used by shipments only: turning a station on or off here doesn\u2019t change packhouses in System config or inspections.',port:'Potatoes takes its shipping ports from System config.'};
+  packing_station:'One list for Potatoes and every other Field crop. Used by shipments only: turning a station on or off here doesn\u2019t change packhouses in System config or inspections.'};
+var NOTE_SHARED='One list for Potatoes and every other Field crop: a value turned off here is off for all of them.';
 function inPT(k){return PT_LISTS_KEYS.indexOf(k)>=0;}
 function hasBoth(k){return !SHARED[k]&&inPT(k);}
 function renameText(k,p){
-  if(k==='client')return 'Renamed. Other Field crops shipments show the new name; saved Potatoes shipments keep the old one.';
+  if(SHARED[k]&&BY_CODE[k])return 'Renamed. Other Field crops shipments show the new name; saved Potatoes shipments keep the old one.';
   if(p!=='potatoes'&&BY_CODE[k])return 'Renamed. Saved shipments show the new name too.';
   return 'Renamed. New shipments get the new name; saved ones keep the old one.';}
 function mountEditor(root,opts){
@@ -155,7 +158,7 @@ function mountEditor(root,opts){
   function draw(){
     clear(card);var k=st.key,L=listLabel(k),both=hasBoth(k),h=mk('h3',null,L[1]+' \u00b7 ');
     h.appendChild(mk('bdi',null,L[2]));if(SHARED[k])h.appendChild(document.createTextNode(' \u00b7 all Field crops'));card.appendChild(h);
-    if(NOTES[k])card.appendChild(mk('div','sv2r-note',NOTES[k]));
+    if(NOTES[k]||SHARED[k])card.appendChild(mk('div','sv2r-note',NOTES[k]||NOTE_SHARED));
     card.appendChild(mk('div','sv2r-count','Used in: New shipment \u2192 '+L[1]+' (active values only)'));
     var bar=mk('div','sv2r-bar'),s=mk('input');s.type='search';s.placeholder='Search values\u2026';s.setAttribute('aria-label','Search values');s.value=st.q;
     s.addEventListener('input',function(){st.q=s.value;table();});bar.appendChild(s);

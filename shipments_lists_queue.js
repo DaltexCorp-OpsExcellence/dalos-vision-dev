@@ -73,7 +73,7 @@ function mount(body,ctx){
       return Promise.all(keys.map(function(k){var i=need[k];
         if(i.list_key==='receiving_port')return Promise.resolve(sb.from('shipment_list_values').select('value').eq('list_key','receiving_port').is('product_id',null).eq('active',true).order('value'))
           .then(function(x){st.lists[k]=(x&&!x.error&&x.data)?x.data.map(function(v){return v.value;}):[];});
-        if(REFP[i.product_id])return Promise.resolve(sb.from('ref_options').select('code,label_ar,label_en').eq('product_id',i.product_id).eq('list_key',i.list_key).eq('active',true).order('sort_order'))
+        if(REFP[i.product_id])return Promise.resolve(sb.from('ref_options').select('code,label_ar,label_en').eq('product_id',i.list_key==='grade'||i.list_key==='size'?i.product_id:'other_crops').eq('list_key',i.list_key).eq('active',true).order('sort_order'))   /* 2026-12-24: shared Field crops lists */
           .then(function(x){st.lists[k]=(x&&!x.error&&x.data)?x.data.map(function(v){return v.label_ar;}):[];});
         return Promise.resolve(sb.from('shipment_list_values').select('value').eq('list_key',i.list_key).eq('product_id',i.product_id).eq('active',true).order('value'))
           .then(function(x){st.lists[k]=(x&&!x.error&&x.data)?x.data.map(function(v){return v.value;}):[];});

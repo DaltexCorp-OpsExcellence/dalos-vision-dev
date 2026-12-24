@@ -971,13 +971,13 @@ function createInstance(host,O){
   /* Potatoes managed lists (PTM). Never rejects: a failed read just leaves that list on PT_LISTS. */
   function ptSafe(q){try{return Promise.resolve(q).then(function(r){return r&&!r.error?(r.data||[]):null;},function(){return null;});}catch(e){return Promise.resolve(null);}}
   function ptLoadManaged(){
-    /* 2026-12-22 (Tarek): Client = the shared Field crops client list (ref_options other_crops/client, English name first),
-       not the System config masters. Saved value is still the name (text). A failed read falls back as before. */
-    var keys=Object.keys(OC_PT_KEYS).map(function(n){return OC_PT_KEYS[n];}),names=Object.keys(PT_MASTER_KEYS).filter(function(n){return n!=='clients'&&n!=='countries';});
-    return Promise.all([ptSafe(sb.from('ref_options').select('code,list_key,label_ar,label_en,active,sort_order').eq('product_id','potatoes').in('list_key',keys).order('sort_order')),
-        ptSafe(sb.from('ref_options').select('list_key,label_ar,label_en,active,sort_order').eq('product_id','other_crops').in('list_key',['client','country']).order('sort_order'))]
-      .concat(names.map(function(n){return ptSafe(sb.rpc('config_list_values',{p_product:'potatoes',p_list:PT_MASTER_KEYS[n]}));})))
-      .then(function(r){var ms={};names.forEach(function(n,i){ms[n]=r[i+2];});REF.pt=ptBuildLists(r[0],OC_PT_KEYS,ms);
+    /* 2026-12-24 (Tarek): Potatoes and the other Field crops share one set of lists (ref_options 'other_crops'); only Grade and Size 2
+       are Potatoes' own. Saved value is still text: the Arabic label, or the English name for Client + Country.
+       A list that fails to load falls back to PT_LISTS as before. */
+    var own=['grade','size'],map={ports:'port'};Object.keys(OC_PT_KEYS).forEach(function(n){map[n]=OC_PT_KEYS[n];});
+    var shared=Object.keys(map).map(function(n){return map[n];}).filter(function(k){return own.indexOf(k)<0;}).concat(['client','country']);
+    function rd(p,ks){return ptSafe(sb.from('ref_options').select('code,list_key,label_ar,label_en,active,sort_order').eq('product_id',p).in('list_key',ks).order('sort_order'));}
+    return Promise.all([rd('potatoes',own),rd('other_crops',shared)]).then(function(r){REF.pt=ptBuildLists((r[0]||[]).concat(r[1]||[]),map,null);
         [['clients','client'],['countries','country']].forEach(function(x){var l=sharedNames((r[1]||[]).filter(function(o){return o.list_key===x[1];}));
           if(l.length){REF.pt.lists[x[0]]=l;REF.pt.src[x[0]]='ref';}});},function(){REF.pt=null;});}
   /* Potatoes' counterpart of ocLists(): PT_LISTS itself unless the managed lists are on and loaded */
