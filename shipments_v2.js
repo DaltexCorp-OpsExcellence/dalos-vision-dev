@@ -442,7 +442,7 @@ function newLinePT(){return {id:null,variety:'',pivot:'',farm:'',lot:'',size1:''
    - the 6 lists mc v0.4 links to masters for Potatoes: config_list_values('potatoes', key) (PT_MASTER_KEYS).
    Each list on its own keeps its PT_LISTS values when it is missing, has no active option, or its read fails.
    Saved value = the option's text, as before (no codes, no data change). */
-var PT_MASTER_KEYS={stations:'packing_station',clients:'client',countries:'country',ports:'port'};   /* 2026-12-24: clients + countries read from the shared Field crops lists instead (ptLoadManaged). */   /* 2026-12-07: farms + packs moved to Pivots-only ref_options lists (OC_PT_KEYS) */
+var PT_MASTER_KEYS={clients:'client',countries:'country',ports:'port'};   /* 2026-12-24: stations = Potatoes' own ref_options list (OC_PT_KEYS), edited in Shipments > Configurations. */   /* 2026-12-24: clients + countries read from the shared Field crops lists instead (ptLoadManaged). */   /* 2026-12-07: farms + packs moved to Pivots-only ref_options lists (OC_PT_KEYS) */
 var PT_MASTER_EN={clients:1,countries:1};   /* English in the sheet: master name first, then name_ar */
 function ptListsEnabled(){return window.SV2_PT_LISTS_ENABLED===true;}   /* 2026-11-26 (Tarek): index.html decides (staging VISION_IS_DEV, prod explicit) */
 /* refRows = ref_options rows (null = read failed); refKeys = {PT_LISTS name: list_key}; masters = {PT_LISTS name: config_list_values
@@ -900,7 +900,7 @@ function createInstance(host,O){
      ref_options key (masters, as on Potatoes) and keeps the potato list.
      Saved value = the option's Arabic label (free text on the server, as before). A key with no active option (DB step not
      applied yet) keeps the potato list, so nothing changes until then. */
-  var OC_PT_KEYS={sectors:'sector',cropSeasons:'crop_season',pivots:'pivot',grades:'grade',size2:'size',cropTypes:'crop_type',brands:'brand',colours:'bag_colour',ops:'operation',conditions:'condition',farms:'farm',packs:'packing_type'};   /* 2026-12-07 + farm, packing_type (Pivots-only lists; Other crops keeps codes in the form via ocSel) */
+  var OC_PT_KEYS={sectors:'sector',cropSeasons:'crop_season',pivots:'pivot',grades:'grade',size2:'size',cropTypes:'crop_type',brands:'brand',colours:'bag_colour',ops:'operation',conditions:'condition',farms:'farm',packs:'packing_type',stations:'packing_station'};   /* 2026-12-07 + farm, packing_type (Pivots-only lists; Other crops keeps codes in the form via ocSel) */
   /* names (English first) of a shared Field crops list, active only, in list order: Client (Potatoes) and Country (all Field crops).
      2026-12-24 Tarek: Country + Country 2 are pick-from-list only; the saved value stays the English name (text). */
   function sharedNames(rows){return (Array.isArray(rows)?rows:[]).filter(function(o){return o&&o.active!==false&&(o.label_en||o.label_ar);})

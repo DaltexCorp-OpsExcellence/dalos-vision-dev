@@ -27,7 +27,7 @@ var PRODUCT='other_crops';
 /* 2026-12-22 (Tarek): the same panel for Potatoes — its 12 Pivots lists in ref_options (product 'potatoes'). Stations, clients,
    countries and ports are shared master lists (Admin > System config), not here. Potatoes saves the option's TEXT, not its code. */
 /* 2026-12-22 (Tarek): + Client = the SHARED Field crops client list (product other_crops; linked to the Admin 'Field crops clients' card) */
-var PT_LISTS_KEYS=['client','country','farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
+var PT_LISTS_KEYS=['client','country','packing_station','farm','pivot','sector','crop_season','grade','size','crop_type','packing_type','brand','bag_colour','operation','condition'];
 function prodOf(p){return p==='potatoes'?'potatoes':PRODUCT;}
 /* v0.2 (Ash): no writes in this build. Add / rename / turn off only show PENDING (no RPC is called). A later commit turns
    this on, after the OC DB package is applied with Tarek's yes. Not a runtime switch. */
@@ -114,7 +114,7 @@ var BY_CODE={crop:1,packing_station:1,client:1,port:1,farm:1,transport:1,packing
 var PILL={other_crops:'Other Field crops',potatoes:'Potatoes'};
 var NOTES={client:'One list for Potatoes and every other Field crop, linked to the Admin \u201cField crops clients\u201d card: a change here changes it there too.',
   country:'One list for Potatoes and every other Field crop. Shipments save the English name, so a rename only changes new shipments. Separate from System config \u203a Countries.',
-  packing_station:'Potatoes takes its stations from System config.',port:'Potatoes takes its shipping ports from System config.'};
+  packing_station:'Used by shipments only: turning a station on or off here doesn\u2019t change packhouses in System config or inspections.',port:'Potatoes takes its shipping ports from System config.'};
 function inPT(k){return PT_LISTS_KEYS.indexOf(k)>=0;}
 function hasBoth(k){return !SHARED[k]&&inPT(k);}
 function renameText(k,p){
