@@ -1,5 +1,5 @@
 // rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23;
-// Product Manager step + Commercial 2026-12-24 (works before and after script 8).
+// Product Manager step + Commercial 2026-12-24 (works before and after script 8). New-note emails 2026-12-27 (script 15).
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
 // Dummy season lots: only TEST_RECIPIENT_IDS get mail, and the real people are saved as would_send.
@@ -35,6 +35,8 @@ function message(event: string, kind: string, outcome?: string, wait?: any, to?:
       : { title: `Reminder: waiting ${t} for a decision`, ar: 'تذكير: فحص مستني قرارك', tone: '#b07010', button: 'Open and decide',
           line: `Nobody has decided on this lot yet. It has been waiting for ${t}.${wait.step === 'review' ? ' The first person to act decides.' : ''}` }
   }
+  if (event === 'note') return { title: 'New note on a rejected lot', ar: 'ملاحظة جديدة على فحص مرفوض', tone: '#2a50c0',
+    button: kind === 'action' ? 'Open and decide' : 'Open the lot', line: '' }
   if (event === 'rr_opened') return kind === 'action'
     ? { title: 'Action needed: rejection', ar: 'محتاج قرارك: فحص مرفوض', tone: '#b03030', button: 'Open and decide',
         line: 'A lot was rejected and needs your review. The first reviewer to act decides for the group.' }
@@ -68,6 +70,33 @@ const box = (t?: string) => t && String(t).trim()
   : '<span style="color:#7a7668">—</span>'
 const mono = (t: unknown) => `<span style="font-family:monospace">${esc(t)}</span>`
 
+const ROLE: Record<string, string> = { qc_manager: 'QC Manager', qc_supervisor: 'QC Supervisor', ph_manager: 'Packhouse Manager', admin: 'Admin',
+  power_user: 'Power User', commercial: 'Commercial / Export', executive: 'Executive', board: 'Senior Board', inspector: 'Inspector', client_qc: 'Client QC' }
+const role = (r?: string) => ROLE[r ?? ''] ?? String(r ?? '').replace(/_/g, ' ')
+const WAIT: Record<string, string> = { review: 'the reviewers', decide: 'the Product Manager', board: 'the board' }
+const LABEL: Record<string, string> = { rr_escalated: 'Escalated', rr_sent_to_board: 'Sent to the board' }
+
+// a plain note: the note first, then whose turn it is, the earlier notes and the lot
+function noteBody(ctx: any, m: Msg, kind: string, link: string) {
+  const l = ctx.lot, ev = ctx.event, c = ctx.case, old = (ctx.thread ?? []) as any[]
+  const rows: [string, string][] = [['Inspection', mono(c.inspection_id)]]
+  if (l.lot_number) rows.push(['Lot No', mono(l.lot_number)])
+  if (l.container_number) rows.push(['Container', mono(l.container_number)])
+  if (l.client) rows.push(['Client', esc(l.client)])
+  rows.push(['Product', esc([l.product, l.variety].filter(Boolean).join(' · '))], ['Packhouse', esc(l.packhouse)],
+    ['Reason', `<b>${esc(ctx.rejection.reason_en || ctx.rejection.reason_key || '—')}</b>`])
+  if (c.expected_claim_pct !== null && c.expected_claim_pct !== undefined) rows.push(['Expected claim', `<b>${pct(c.expected_claim_pct)}</b>`])
+  const turn = ctx.now === 'closed' ? 'This case has been closed since the note was written.'
+    : kind === 'action' ? '<b>This lot is waiting for your decision.</b>' : `This lot is waiting for ${WAIT[ctx.now] ?? 'a decision'}. You can reply by adding a note.`
+  return `<div style="background:#fdf3e0;border-left:4px solid #e8c87a;border-radius:6px;padding:12px 14px"><div style="font-size:13px;color:#6b5a30;margin-bottom:5px"><b style="color:#1a1a17">${esc(ev.actor)}</b> · ${esc([ev.part || role(ev.actor_role), fmt(ev.at)].filter(Boolean).join(' · '))}</div><div dir="auto" style="white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.5;color:#1a1a17">${esc(ev.note)}</div></div>
+<p style="margin:14px 0 0">${turn}</p>
+<p style="text-align:center;margin:16px 0"><a href="${esc(link)}" style="display:inline-block;background:#2b5c3f;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold">${esc(m.button)}</a></p>
+${old.length ? `<p style="margin:16px 0 6px;font-weight:bold">Earlier notes (${old.length})</p>` + old.map((n) =>
+    `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 9px"><div style="font-size:12px;color:#6b675a">${esc([n.by, n.part || role(n.role), fmt(n.at)].filter(Boolean).join(' · '))}${LABEL[n.event] ? ` · <b>${LABEL[n.event]}</b>` : ''}</div><div dir="auto" style="white-space:pre-wrap;word-break:break-word">${esc(n.note)}</div></div>`).join('') : ''}
+<p style="margin:16px 0 4px;font-weight:bold">The lot</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#6b675a;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}</table>`
+}
+
 function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
   const l = ctx.lot, r = ctx.rejection, ev = ctx.event, c = ctx.case
   const rows: [string, string][] = [['Inspection', mono(c.inspection_id)]]
@@ -97,7 +126,9 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
   const notes = (ctx.notes ?? []) as any[]
   const thread = notes.length ? `<p style="margin:16px 0 6px;font-weight:bold">Notes on this lot (${notes.length})</p>` + notes.map((n) =>
     `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 8px"><div style="font-size:12px;color:#7a7668">${esc([n.by, fmt(n.at)].filter(Boolean).join(' · '))}</div><div style="white-space:pre-wrap">${esc(n.note)}</div></div>`).join('') : ''
-  const why = kind === 'action' ? 'You get this because this lot is waiting for your decision.'
+  const isNote = ev.event === 'note'
+  const why = isNote ? `You get this because ${kind === 'action' && ctx.now !== 'closed' ? 'this lot is waiting for your decision' : 'you are involved in this case'}. Please don’t reply to this email: add a note in Vision instead.`
+    : kind === 'action' ? 'You get this because this lot is waiting for your decision.'
     : kind === 'alert' ? 'You get this because you are an Admin and this lot has waited more than 72 hours.'
     : kind === 'told' ? 'You get this because you are on the Commercial list for escalated lots.'
     : kind === 'view' ? 'You get this because you are on the rejection notify list.' : 'You get this because you took part in this case or were told about it.'
@@ -108,12 +139,12 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
 <div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
 ${wouldGo ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>` : ''}
-<p style="margin:0 0 10px">${esc(m.line)}</p>
+${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
 </table>${thread}
 <p style="text-align:center;margin:20px 0 8px"><a href="${esc(link)}" style="display:inline-block;background:#2b5c3f;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:bold">${esc(m.button)}</a></p>
-<div style="background:#fdf3e0;border:1px solid #e8c87a;color:#7a4a10;border-radius:6px;padding:8px 10px;font-size:12px">For security, this email has no photos. Sign in to see the evidence.<br><span dir="rtl">للأمان، الإيميل ده مفيهوش صور. سجّل دخول عشان تشوف الإثبات.</span></div>
+<div style="background:#fdf3e0;border:1px solid #e8c87a;color:#7a4a10;border-radius:6px;padding:8px 10px;font-size:12px">For security, this email has no photos. Sign in to see the evidence.<br><span dir="rtl">للأمان، الإيميل ده مفيهوش صور. سجّل دخول عشان تشوف الإثبات.</span></div>`}
 </td></tr>
 <tr><td style="background:#f0ede6;padding:10px 22px;font:11px Arial,sans-serif;color:#7a7668">${why}</td></tr>
 </table></td></tr></table>`
@@ -161,7 +192,7 @@ Deno.serve(async (req) => {
     const mails = kinds.flatMap((kind) => {
       const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
-      const subject = `${dummy ? '[TEST v2] ' : ''}${m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
+      const subject = `${dummy ? '[TEST v2] ' : ''}${ctx.event.event === 'note' ? 'New note from ' + ctx.event.actor : m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
         .replace(/[\r\n]+/g, ' ')
       const page = html(ctx, m, kind, link, dummy ? names : '')
       return to.filter((t: any) => dummy || t.kind === kind).map((t: any) => ({ from: FROM, to: [t.email], subject, html: page }))

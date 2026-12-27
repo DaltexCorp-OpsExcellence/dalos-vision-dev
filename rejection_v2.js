@@ -29,6 +29,8 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 .vr2-test>span{flex:1;min-width:220px}
 .vr2-nt{background:var(--bg);border-radius:6px;padding:8px 10px;font-size:13px;color:var(--text2);margin-bottom:6px}
 .vr2-nt.dec{border-left:3px solid var(--accent)}
+.vr2-nt.pl{border-left:3px solid #2a50c0}
+.vr2-to{font-size:13px;color:var(--text2);margin-top:8px;padding:7px 10px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:6px;overflow-wrap:anywhere}
 .vr2-nt.new{background:var(--amber-bg);box-shadow:inset 0 0 0 1px var(--amber-border)}
 .vr2-nh{display:flex;gap:4px 8px;align-items:baseline;font-size:12px;margin-bottom:3px;flex-wrap:wrap;color:var(--text3)}
 .vr2-nh b{color:var(--text)}
@@ -414,11 +416,12 @@ function Notes(props){
       if(e.exception_reason)extra.push('Reason: '+U.EXC[e.exception_reason]);
       if(m.expected_claim_pct!=null)extra.push('Expected claim '+pct(m.expected_claim_pct));if(m.final_claim_pct!=null)extra.push('Final claim '+pct(m.final_claim_pct));
       if(e.admin_override)extra.push('Admin override');
-      return h('div',{key:e.id,className:'vr2-nt'+(b&&e.event!=='rr_opened'?' dec':'')+(isNew?' new':'')},
+      return h('div',{key:e.id,className:'vr2-nt'+(e.event==='note'?' pl':b&&e.event!=='rr_opened'?' dec':'')+(isNew?' new':'')},
         h('div',{className:'vr2-nh'},h('b',null,e.actor_id===props.meId?'You':e.actor||'—'),h('span',null,[roleName(e.actor_role),STEP[e.step]].filter(Boolean).join(' · ')+(b?'':' · note')+(isNew?' · new':'')),b?h('span',{className:'vr-badge '+b[0]},b[1]):null,h('time',null,U.fmtWhen(e.created_at))),
         extra.length?h('div',{className:'vr-sub'},extra.join(' · ')):null,e.note?txt(e.note):!extra.length?h('i',{className:'vr-sub'},'No note'):null);}),
     open&&viewingAs()?h('div',{className:'vr-sub',style:{marginTop:8}},'Notes are off while previewing.'):
     open?h('div',{style:{marginTop:8}},h('textarea',{className:'vr-in','aria-label':'Add a note',rows:2,maxLength:4000,disabled:busy[0],placeholder:'Add a note (this is not a decision)…',value:t[0],onChange:function(e){t[1](e.target.value);}}),
+        d.note_to?h('div',{className:'vr2-to'},'✉ ',d.note_to.length?h(React.Fragment,null,'Will be emailed: ',h('b',null,d.note_to.join(', '))):'Nobody else to email yet.'):null,
         h('div',{className:'vr-acts',style:{marginTop:8}},h('button',{type:'button',className:'btn btn-secondary vr-tap',disabled:!t[0].trim()||busy[0],onClick:add},busy[0]?'Adding…':'Add note'))):
       h('div',{className:'vr-sub'},'🔒 The case is closed, so notes are locked.'));
 }
