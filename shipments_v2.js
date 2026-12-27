@@ -392,7 +392,7 @@ var CSS=[
 '.sv2-pta .sv2-f label{letter-spacing:.05em}.sv2-pta .sv2-f label .sv2-lab2,.sv2-pta .sv2-dlab .sv2-lab2{width:100%;flex-wrap:wrap;gap:0 8px}.sv2-pta .sv2-lab2>span{white-space:nowrap}.sv2-pta .sv2-lab2>.sv2-ar{white-space:nowrap}',
 '.sv2-pta #sv2-vform .sv2-in:not(textarea),.sv2-pta .sv2-dur,.sv2-pta .sv2-seg{height:36px;min-height:36px;box-sizing:border-box}.sv2-pta input[type=date],.sv2-pta input[type=time]{font-family:var(--font-mono);font-size:12.5px;-webkit-appearance:none;appearance:none}.sv2-pta input::-webkit-date-and-time-value{text-align:left}',
 '.sv2-pta .sv2-dgrid{gap:12px;padding:6px 0}.sv2-pta .sv2-dgrid .cin,.sv2-pta .sv2-dgrid .csel,.sv2-pta .sv2-yn{height:34px;box-sizing:border-box;width:100%}',
-'.sv2-pta .sv2-seg .sv2-lab2{width:auto;justify-content:center;flex-wrap:nowrap;gap:6px}.sv2-pta .sv2-seg button.on .sv2-ar{color:#fff}',
+'.sv2-pta .sv2-seg .sv2-lab2{width:auto;justify-content:center;flex-wrap:nowrap;gap:6px}.sv2-seg button.on .sv2-ar{color:#fff}',
 '.sv2-pta .sv2-f>.sv2-echo{position:absolute;top:100%;right:0;margin:0;min-height:0;font-size:10.5px;line-height:15px}',
 '.sv2-dur{display:flex;align-items:center;gap:8px;padding:0 10px;border:1px dashed var(--border2);border-radius:6px;background:var(--bg);color:var(--text);min-width:0;overflow:hidden;white-space:nowrap}.sv2-dur b{font:500 14px var(--font-mono)}.sv2-dur small{font-size:11.5px;color:var(--text3)}.sv2-dur.bad{border-color:var(--red);background:var(--red-bg);color:var(--red);font-size:12.5px;font-weight:500}',
 '.sv2-dt{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);height:36px;box-sizing:border-box;border:1px solid var(--border2);border-radius:6px;background:var(--card);overflow:hidden}.sv2-dt:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px rgba(30,107,58,.15)}.sv2-dt:has(.invalid){border-color:var(--red)}',
@@ -464,6 +464,8 @@ var PT_LISTS={
   clients:['Burgess Farms','DANKERS'],countries:['UK','Germany','Italy','Russia','Kuwait','Qatar'],
   ports:['شرق التفريعة','دمياط'],pivots:['التيسير','31','4','70','58','65','57'],farms:['التيسير','الاوقاف']
 };
+/* 2026-12-27 Tarek: Container count is off the Field crops forms (it was always 1). New shipments save 1, a saved value is kept on edit; trucks save none */
+var CCOUNT='<input type="hidden" id="sv2-ccount">';
 function newLinePT(){return {id:null,variety:'',pivot:'',farm:'',lot:'',size1:'',size2:'',crop_type:'',grade:'',packaging:'',package_weight:'',pack_size:'',pallets:'',brand:'',jumbo_colour:'',jumbo_count:'',sack_colour:'',sack_count:'',standard_weight:'',pascol_weight:'',op_type:'',condition:''};}
 /* Potatoes managed lists (Vera 2026-11-25, branch vera/potato-dropdowns). ON on the staging host only (index.html
    SV2_PT_LISTS_ENABLED=VISION_IS_DEV, checked again here); the prod address always resolves OFF and keeps PT_LISTS exactly.
@@ -764,16 +766,16 @@ function createInstance(host,O){
      '<div class="sv2-grid">'+
       fld(ar('Loading Date','التاريخ'),'ldate','date',{req:1,chg:'ldate'})+sel(ar('Packing Station','محطة التعبئة'),'station')+
       sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason')+
-      fld(ar('Container No.','رقم الحاوية'),'container','text',{req:1,mono:1,ph:'e.g. MNBU 9188741'})+fld(ar('Carta','كارته شحن'),'carta','text',{mono:1})+
-      fld(ar('Vessel','اسم المركب'),'vessel')+fld(ar('Container Count','عدد الحاويات'),'ccount','text',{mono:1,inputmode:'numeric'})+
+      fld(ar('Container No.','رقم الحاوية'),'container','text',{req:1,mono:1,ph:'e.g. MNBU 9188741'})+fld(ar('Carta','كارتة الشحن'),'carta','text',{mono:1})+
+      fld(ar('Vessel','اسم المركب'),'vessel')+CCOUNT+
      '</div>'+
      '<div class="sv2-derived">Auto · Month <b id="sv2-dmonth">—</b> · Week <b id="sv2-dweek">—</b></div>'+
      '<div class="sv2-st">Destination &amp; documents</div>'+
      '<div class="sv2-grid">'+
       selO(ar('Client','العميل'),'client')+selO(ar('Destination Country','الدولة'),'country')+   /* 2026-12-22 Tarek: Client from the list only */
-      selO(ar('Country 2','الدوله 2'),'country2')+fld(ar('Shipping Port','ميناء الشحن'),'port','text',{list:'sv2-dl-port'})+
-      fld(ar('Invoice No.','رقم الفاتورة'),'invoice','text',{mono:1})+fld(ar('Permit No.','رقم الاذن'),'permit','text',{mono:1})+
-      fld(ar('Work Order','امر الشغل'),'workorder','text',{mono:1})+
+      selO(ar('Country 2','الدولة 2'),'country2')+fld(ar('Shipping Port','ميناء الشحن'),'port','text',{list:'sv2-dl-port'})+
+      fld(ar('Invoice No.','رقم الفاتورة'),'invoice','text',{mono:1})+fld(ar('Permit No.','رقم الإذن'),'permit','text',{mono:1})+
+      fld(ar('Work Order','أمر الشغل'),'workorder','text',{mono:1})+
      '</div>'+
      '<datalist id="sv2-dl-client"></datalist><datalist id="sv2-dl-country"></datalist><datalist id="sv2-dl-port"></datalist><datalist id="sv2-dl-dport"></datalist>'+
      '<datalist id="sv2-dl-pivot"></datalist><datalist id="sv2-dl-farm"></datalist>';
@@ -787,16 +789,16 @@ function createInstance(host,O){
       selO(ar('Crop','المحصول'),'crop',{req:1,cls:'oc-full oc-o1'})+
       fld(ar('Loading Date','التاريخ'),'ldate','date',{req:1,chg:'ldate',cls:'oc-o2'})+selO(ar('Packing Station','محطة التعبئة'),'station',{cls:'oc-full oc-o4'})+
       selO(ar('Sector','القطاع'),'sector',{cls:'oc-o5'})+selO(ar('Crop season','الموسم'),'pseason',{cls:'oc-o3'})+
-      fld(ar('Container No.','رقم الحاوية'),'container','text',{req:1,mono:1,ph:'e.g. MNBU 9188741',cls:'oc-full oc-o7'})+fld(ar('Carta','كارته شحن'),'carta','text',{mono:1,cls:'oc-o8'})+
-      selO(ar('Vessel','اسم المركب'),'vessel',{cls:'oc-o9'})+fld(ar('Container Count','عدد الحاويات'),'ccount','text',{mono:1,inputmode:'numeric',cls:'oc-o6'})+
+      fld(ar('Container No.','رقم الحاوية'),'container','text',{req:1,mono:1,ph:'e.g. MNBU 9188741',cls:'oc-full oc-o7'})+fld(ar('Carta','كارتة الشحن'),'carta','text',{mono:1,cls:'oc-o8'})+
+      selO(ar('Vessel','اسم المركب'),'vessel',{cls:'oc-o9'})+CCOUNT+
      '</div>'+
      '<div class="sv2-derived">Auto · Month <b id="sv2-dmonth">—</b> · Week <b id="sv2-dweek">—</b></div>'+
      '<div class="sv2-st">Destination &amp; documents</div>'+
      '<div class="sv2-grid sv2-ocg">'+
       selO(ar('Client','العميل'),'client',{cls:'oc-full'})+selO(ar('Destination Country','الدولة'),'country')+
-      selO(ar('Country 2','الدوله 2'),'country2')+selO(ar('Shipping Port','ميناء الشحن'),'port',{cls:'oc-full'})+
-      fld(ar('Invoice No.','رقم الفاتورة'),'invoice','text',{mono:1})+fld(ar('Permit No.','رقم الاذن'),'permit','text',{mono:1})+
-      fld(ar('Work Order','امر الشغل'),'workorder','text',{mono:1,cls:'oc-full'})+
+      selO(ar('Country 2','الدولة 2'),'country2')+selO(ar('Shipping Port','ميناء الشحن'),'port',{cls:'oc-full'})+
+      fld(ar('Invoice No.','رقم الفاتورة'),'invoice','text',{mono:1})+fld(ar('Permit No.','رقم الإذن'),'permit','text',{mono:1})+
+      fld(ar('Work Order','أمر الشغل'),'workorder','text',{mono:1,cls:'oc-full'})+
      '</div>'+
      '<datalist id="sv2-dl-country"></datalist><datalist id="sv2-dl-pivot"></datalist><datalist id="sv2-dl-variety"></datalist>';
   }
@@ -820,17 +822,17 @@ function createInstance(host,O){
       '<div id="sv2-vwrap" hidden>'+V+'</div>'+
       fld(ar('Truck No.','رقم العربية')+' <span class="req" id="sv2-truckreq" hidden>*</span>','truck','text',{mono:1,ph:'truck number'})+
       fld(ar('Pascol Wt t','وزن الباسكول'),'ppascol','text',{mono:1,num:1,inputmode:'decimal',ph:'whole shipment, t',after:'<div class="sv2-echo" id="sv2-ppecho"></div>'})+
-      fld(ar('Carta','كارته شحن'),'carta','text',{mono:1})+fld(ar('Container Count','عدد الحاويات'),'ccount','text',{mono:1,inputmode:'numeric'})+
+      fld(ar('Carta','كارتة الشحن'),'carta','text',{mono:1})+CCOUNT+
      '</div>'+
      '<div class="sv2-derived">Auto · Month <b id="sv2-dmonth">—</b> · Week <b id="sv2-dweek">—</b></div>'+
      '<div class="sv2-st">Destination &amp; documents</div>'+
      '<div class="sv2-grid'+(OC?' sv2-ocg':'')+'">'+
       (OC?selO(ar('Client','العميل'),'client',{cls:'oc-full'}):selO(ar('Client','العميل'),'client'))+   /* 2026-12-22 Tarek: Potatoes Client from the list only (no free text) */
-      selO(ar('Destination Country','الدولة'),'country')+selO(ar('Country 2','الدوله 2'),'country2')+
+      selO(ar('Destination Country','الدولة'),'country')+selO(ar('Country 2','الدولة 2'),'country2')+
       (OC?selO(ar('Shipping Port','ميناء الشحن'),'port',{cls:'oc-full'}):fld(ar('Shipping Port','ميناء الشحن'),'port','text',{list:'sv2-dl-port'}))+
       fld(ar('Destination Port','ميناء الوصول'),'dport','text',{list:'sv2-dl-dport'})+   /* 2026-12-03 Tarek: destination port (free text + suggestions) */
-      fld(ar('Invoice No.','رقم الفاتورة'),'invoice','text',{mono:1,req:1})+fld(ar('Permit No.','رقم الاذن'),'permit','text',{mono:1})+
-      fld(ar('Work Order','امر الشغل'),'workorder','text',{mono:1})+
+      fld(ar('Invoice No.','رقم الفاتورة'),'invoice','text',{mono:1,req:1})+fld(ar('Permit No.','رقم الإذن'),'permit','text',{mono:1})+
+      fld(ar('Work Order','أمر الشغل'),'workorder','text',{mono:1})+
      '</div>'+
      '<datalist id="sv2-dl-client"></datalist><datalist id="sv2-dl-country"></datalist><datalist id="sv2-dl-port"></datalist><datalist id="sv2-dl-dport"></datalist>'+
      '<datalist id="sv2-dl-pivot"></datalist><datalist id="sv2-dl-farm"></datalist><datalist id="sv2-dl-variety"></datalist><datalist id="sv2-dl-colour"></datalist>';
@@ -847,11 +849,11 @@ function createInstance(host,O){
       '<div id="sv2-cwrap" class="sv2-fw">'+fld(ar('Container No. <span class="req">*</span>','رقم الحاوية'),'container','text',{mono:1,ph:'e.g. MNBU 9188741'}).replace('<input ','<input data-req="1" ')+'</div>'+
       '<div id="sv2-vwrap" class="sv2-fw" hidden>'+fld(ar('Vessel name <span class="req">*</span>','اسم المركب'),'vessel')+'</div>'+
       fld(ar('Truck No. <span class="req" id="sv2-truckreq" hidden>*</span>','رقم العربية'),'truck','text',{mono:1,ph:'e.g. 7546/8786'})+
-      '<div id="sv2-ccwrap" class="sv2-fw">'+fld(ar('Container count','عدد الحاويات'),'ccount','text',{mono:1,inputmode:'numeric'})+'</div>'+
+      CCOUNT+sel(ar('Packing station','محطة التعبئة'),'station')+
       dt(ar('<span id="sv2-rlab">Container received empty</span>','<span id="sv2-rlaba">استلام الحاوية فارغة</span>'),'rdate','rtime','Received empty, date','Received empty, time')+
       dt(ar('Loading <span class="req">*</span>','التحميل'),'ldate','ltime','Loading date','Loading time',1,'<div class="sv2-echo"><span id="sv2-dmonth">—</span> · Week <span id="sv2-dweek">—</span></div>')+
       '<div class="sv2-f sv2-duf"><label>'+ar('Receiving to loading','من الاستلام إلى التحميل')+'</label><div class="sv2-dur" id="sv2-dur" role="status" aria-live="polite"></div></div>'+
-      sel(ar('Packing station','محطة التعبئة'),'station')+sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason')+
+      sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason')+
      '</div>'+
      '<div class="sv2-st">Weighing</div>'+
      '<div class="sv2-grid">'+
@@ -932,7 +934,8 @@ function createInstance(host,O){
   function setTmode(m){if(!PV2)return;m=m==='vessel'?'vessel':PTA&&m==='truck'?'truck':'container';var e=el('tmode');if(e)e.value=m;
     qa('[data-act="tmode"]').forEach(function(b){var on=b.getAttribute('data-v')===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
     var cw=el('cwrap'),vw=el('vwrap'),tr=el('truckreq');if(cw)cw.hidden=m!=='container';if(vw)vw.hidden=m!=='vessel';if(tr)tr.hidden=m==='container';
-    if(PTA){var cc=el('ccwrap');if(cc)cc.hidden=m==='truck';var t=m!=='container';el('rlab').textContent=t?'Truck received empty':'Container received empty';el('rlaba').textContent=t?'استلام العربية فارغة':'استلام الحاوية فارغة';}}
+    if(PTA){var fo=function(id){return el(id).closest('.sv2-f');};fo('sector').parentNode.insertBefore(fo('sector'),fo(m==='truck'?'rdate':'pseason'));   /* a truck has one field less: keeps received, loading and duration on one row */
+      var t=m!=='container';el('rlab').textContent=t?'Truck received empty':'Container received empty';el('rlaba').textContent=t?'استلام العربية فارغة':'استلام الحاوية فارغة';}}
   /* vessel shipments: the stored reference (container_number) is 'Vessel / Truck No.' */
   function vesselRef(){var v=el('vessel'),t=val('truck').trim(),n='';
     if(v)n=v.tagName==='SELECT'?(v.selectedIndex>0?String(v.options[v.selectedIndex].text||'').trim():''):String(v.value||'').trim();
@@ -1677,10 +1680,10 @@ function createInstance(host,O){
     return h;}
   function readHeader(){
     if(OC)return pv2Hdr({container_number:asciiDigits(val('container')),carta:asciiDigits(val('carta')),loading_date:val('ldate'),crop:val('crop'),station:val('station'),sector:val('sector'),
-      season:val('pseason'),container_count:val('ccount'),client:val('client'),receiving_country:val('country'),country2:val('country2'),
+      season:val('pseason'),container_count:val('ccount')||(MODE==='create'?'1':''),client:val('client'),receiving_country:val('country'),country2:val('country2'),
       receiving_port:val('port'),vessel:val('vessel'),invoice_no:val('invoice'),permit_no:val('permit'),work_order:val('workorder')});
     if(PT)return pv2Hdr({container_number:val('container'),carta:val('carta'),loading_date:val('ldate'),station:val('station'),sector:val('sector'),
-      season:val('pseason'),container_count:val('ccount'),client:val('client'),receiving_country:val('country'),country2:val('country2'),
+      season:val('pseason'),container_count:val('ccount')||(MODE==='create'?'1':''),client:val('client'),receiving_country:val('country'),country2:val('country2'),
       receiving_port:val('port'),vessel:val('vessel'),invoice_no:val('invoice'),permit_no:val('permit'),work_order:val('workorder')});
     var h={product_id:PRODUCT,container_number:val('container'),carta:val('carta'),loading_date:val('ldate'),
       shipping_status:val('status'),vessel:val('vessel'),shipping_line:val('line'),booking_no:val('booking'),
