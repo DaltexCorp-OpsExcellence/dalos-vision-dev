@@ -14922,7 +14922,7 @@ function loadShipV2(){
   if(window.ShipV2)return Promise.resolve(window.ShipV2);
   if(_shipV2Load)return _shipV2Load;
   _shipV2Load=new Promise(function(res,rej){var s=document.createElement('script');
-    s.src='shipments_v2.js?v=57a1536dfd';   /* ?v= = content hash, stamped by tools/stamp-assets.py */
+    s.src='shipments_v2.js?v=d56ab91f5c';   /* ?v= = content hash, stamped by tools/stamp-assets.py */
     s.onload=function(){if(window.ShipV2)res(window.ShipV2);else{_shipV2Load=null;rej(new Error('The Manage tool did not start.'));}};
     s.onerror=function(){_shipV2Load=null;rej(new Error('Could not load the Manage tool. Check the connection.'));};
     document.head.appendChild(s);});
@@ -15112,6 +15112,7 @@ function sv2lEnsureCss(){
 '.sv2l-live::before{content:"";width:8px;height:8px;border-radius:50%;background:#2fae6d;box-shadow:0 0 0 4px rgba(47,174,109,.2)}',
 '.sv2l-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0 10px}',
 '.sv2l-kpi{background:color-mix(in srgb,var(--c) 9%,#fff);border-radius:12px;padding:10px 12px;min-width:0}',
+'@supports not (color:color-mix(in srgb,red,blue)){.sv2l-kpi{background:var(--c9)}.sv2l-in{background:radial-gradient(circle at 35% 30%,#fff,var(--c22))}}',
 '.sv2l-kpi span{display:block;font-size:11.5px;color:var(--text2);font-weight:600;letter-spacing:.3px;text-transform:uppercase}',
 '.sv2l-kpi b{display:block;font-family:var(--font-display);font-weight:400;font-size:28px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}',
 '.sv2l-kpi small{display:block;font-size:12px;color:var(--text2)}',
@@ -15235,7 +15236,10 @@ function ShipLanding(props){
     var b=stripRef.current&&stripRef.current.querySelector('#sv2l-tab-'+ids[n]);if(b){b.focus();if(b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'});}
   }
   var tabStop=ids.indexOf(focusId)>=0?focusId:(cur||ids[0]);
-  function colors(p){var c=(p&&p.color)||'#2b5c3f';return {'--c':c,'--d':'color-mix(in srgb,'+c+' 62%,#000)'};}
+  /* Shades worked out here, not with CSS color-mix(): Chrome 109 / Firefox 86 (Windows 7) lack it and the Open button turned white on white.
+     --d = 62% colour on black; --c9 / --c22 = tints on white, read only by the @supports-not rules */
+  function mix(h,pc,to){return '#'+[1,3,5].map(function(i){return ('0'+Math.round(parseInt(h.substr(i,2),16)*pc+to*(1-pc)).toString(16)).slice(-2);}).join('');}
+  function colors(p){var c=(p&&p.color)||'#2b5c3f',h=/^#[0-9a-f]{6}$/i.test(c)?c:'#2b5c3f';return {'--c':c,'--d':mix(h,.62,0),'--c9':mix(h,.09,255),'--c22':mix(h,.22,255)};}
 
   /* 2026-11-27 (Tarek): two rows, Orchards then Pivots (Potatoes + one bubble per Other crops crop); nothing scrolls sideways on desktop */
   function isPivot(id){return id==='potatoes'||id==='other_crops'||isOcCrop(id);}

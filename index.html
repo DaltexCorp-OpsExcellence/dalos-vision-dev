@@ -131,11 +131,13 @@ button.lg-panel:focus-visible,.lg-stp button:focus-visible,.lg-back:focus-visibl
 .lg-ph{display:flex;flex-direction:column;gap:7px;padding:12px 14px}
 .lg-top{display:flex;align-items:center;gap:10px}
 .lg-ini{width:34px;height:34px;flex-shrink:0;border-radius:11px;background:color-mix(in srgb,var(--pc) 16%,rgba(255,255,255,.5));color:var(--pc);display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:12px;font-weight:600}
+  @supports not (color:color-mix(in srgb,red,blue)){.lg-ini{background:rgba(255,255,255,.5)}}
 .lg-phn{font-weight:600;font-size:14px;line-height:1.2;flex:1;min-width:0}
 .lg-cnt{font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--pc)}
 .lg-ph.idle{opacity:.6}.lg-ph.idle .lg-cnt{color:var(--text3)}
 .lg-chips{display:flex;flex-wrap:wrap;gap:4px}
 .lg-cp{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:500;color:var(--cc);background:color-mix(in srgb,var(--cc) 12%,rgba(255,255,255,.55));border:1px solid rgba(255,255,255,.7)}
+  @supports not (color:color-mix(in srgb,red,blue)){.lg-cp{background:rgba(255,255,255,.55)}}
 .lg-hint{font-size:11px;color:var(--text3)}
 .lg-crop{display:flex;flex-direction:column;gap:2px;padding:14px 16px}
 .lg-ctop{display:flex;align-items:center;gap:8px}
@@ -511,6 +513,7 @@ button.lg-panel:focus-visible,.lg-stp button:focus-visible,.lg-back:focus-visibl
 /* Sidebar Workspace switch — same style as DalOS Land Cloud (.lc-ws) */
 .side-ws{display:flex;align-items:center;gap:9px;width:100%;padding:9px 11px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,.15);color:var(--sidebar-text);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:.15s;text-align:left}
 .side-ws:hover{background:var(--sidebar2);border-color:color-mix(in srgb,var(--accent2) 60%,rgba(255,255,255,.15))}
+  @supports not (color:color-mix(in srgb,red,blue)){.side-ws:hover{border-color:var(--accent2)}}
 .side-ws svg{width:15px;height:15px;opacity:.8;flex-shrink:0}
 .side-look{display:inline-flex;align-items:center;gap:4px;padding:0;background:none;border:0;color:var(--sidebar-text);opacity:.8;font:500 10px var(--font-body);cursor:pointer;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}
 .side-look:hover{opacity:1;text-decoration-style:solid}.side-look:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
@@ -1005,7 +1008,7 @@ var REJECT_V2_ENABLED=VISION_IS_DEV;</script>
 <script src="rejection.js?v=59d37fd2a0"></script>
 <script src="rejection_v2.js?v=3d3effbfe2"></script>
 <script src="viewas.js?v=8566d2e80a"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
-<script src="vision.js?v=65cda4fcc0"></script>
+<script src="vision.js?v=7d0f5b4ca3"></script>
 <script>
 /* Fade the entry splash once the app shell first paints (React commits to #root),
    with a hard fallback so it can never stick. */
