@@ -1,5 +1,6 @@
 // rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23;
 // Product Manager step + Commercial 2026-12-24 (works before and after script 8). New-note emails 2026-12-27 (script 15).
+// Copies of every email for the 'copy' list 2026-12-27 (script 17).
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
 // Dummy season lots: only TEST_RECIPIENT_IDS get mail, and the real people are saved as would_send.
@@ -23,10 +24,18 @@ const pct = (n: unknown) => n === null || n === undefined ? '' : `${Number(n)}%`
 const EXC: Record<string, string> = {
   client: 'Client agreed', resorted: 'Re-sorted and re-checked', minor: 'Minor defect within tolerance', other: 'Other',
 }
-// kind: action = has a task to do; view = for information; told = Commercial, may add notes; outcome = the case is closed; alert = Admin, step is late
+// kind: action = has a task to do; view = for information; told = Commercial, may add notes; outcome = the case is closed; copy = copied on everything; alert = Admin, step is late
 type Msg = { title: string; ar: string; tone: string; line: string; button: string }
 const ago = (h: number) => h < 48 ? '1 day' : `${Math.floor(h / 24)} days`
 function message(event: string, kind: string, outcome?: string, wait?: any, to?: string): Msg | null {
+  if (kind === 'copy' && ['rr_opened', 'rr_escalated', 'rr_sent_to_board', 'rr_reminder'].includes(event)) {
+    const blue = '#2a50c0', button = 'View lot'
+    if (event === 'rr_opened') return { title: 'Inspection rejected', ar: 'فحص مرفوض', tone: '#b03030', button, line: 'A lot was rejected and is waiting for the reviewers.' }
+    if (event === 'rr_escalated') return { title: 'Escalated', ar: 'تم تصعيد فحص مرفوض', tone: blue, button, line: `A reviewer escalated this lot. ${to === 'decide' ? 'The Product Manager' : 'The board'} will decide.` }
+    if (event === 'rr_sent_to_board') return { title: 'Now with the board', ar: 'الفحص لدى مجلس الإدارة', tone: blue, button, line: 'The Product Manager sent this lot to the board, who will make the final decision.' }
+    return wait ? { title: `Reminder sent: no decision for ${ago(Number(wait.hours))}`, ar: 'تذكير: لم يصدر قرار بعد', tone: '#b07010', button,
+      line: `This lot is still waiting for ${WAIT[wait.step] ?? 'a decision'}, so a reminder was sent.` } : null
+  }
   if (event === 'rr_reminder' && wait) {
     const t = ago(Number(wait.hours)), who = wait.step === 'board' ? 'the board' : wait.step === 'decide' ? 'the Product Manager' : 'the reviewers'
     return kind === 'alert'
@@ -97,7 +106,7 @@ ${old.length ? `<p style="margin:16px 0 6px;font-weight:bold">Earlier notes (${o
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#6b675a;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}</table>`
 }
 
-function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
+function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sentTo = '') {
   const l = ctx.lot, r = ctx.rejection, ev = ctx.event, c = ctx.case
   const rows: [string, string][] = [['Inspection', mono(c.inspection_id)]]
   if (l.lot_number) rows.push(['Lot No', mono(l.lot_number)])
@@ -127,7 +136,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
   const thread = notes.length ? `<p style="margin:16px 0 6px;font-weight:bold">Notes on this lot (${notes.length})</p>` + notes.map((n) =>
     `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 8px"><div style="font-size:12px;color:#7a7668">${esc([n.by, fmt(n.at)].filter(Boolean).join(' · '))}</div><div style="white-space:pre-wrap">${esc(n.note)}</div></div>`).join('') : ''
   const isNote = ev.event === 'note'
-  const why = isNote ? `You get this because ${kind === 'action' && ctx.now !== 'closed' ? 'this lot is waiting for your decision' : 'you are involved in this case'}. Please don’t reply to this email: add a note in Vision instead.`
+  const why = kind === 'copy' ? 'You get this because you are copied on every Rejection Review email. You have nothing to decide here.' : isNote ? `You get this because ${kind === 'action' && ctx.now !== 'closed' ? 'this lot is waiting for your decision' : 'you are involved in this case'}. Please don’t reply to this email: add a note in Vision instead.`
     : kind === 'action' ? 'You get this because this lot is waiting for your decision.'
     : kind === 'alert' ? 'You get this because you are an Admin and this lot has waited more than 72 hours.'
     : kind === 'told' ? 'You get this because you are on the Commercial list for escalated lots.'
@@ -139,7 +148,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string) {
 <div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
 ${wouldGo ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>` : ''}
-${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>
+${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
 </table>${thread}
@@ -181,7 +190,12 @@ Deno.serve(async (req) => {
       if (tErr) return json({ error: tErr.message }, 500)
       to = (testers ?? []).filter((t: any) => t.email).map((t: any) => ({ id: t.id, name: t.full_name, email: t.email, via: 'test' }))
     }
-    if (!kinds.length || !to.length) {
+    // people copied on everything: one separate email each, unless they already get this one. Never for dummy lots
+    const { data: cp, error: cpErr } = dummy ? { data: [], error: null } : await db.rpc('rr_email_copy', { p_event_id: body.event_id })
+    if (cpErr) console.log('copy list failed', cpErr.message)   // the normal emails still go out
+    const cm = message(ctx.event.event, 'copy', ctx.case.outcome, ctx.waiting, ctx.event.to)
+    const copies: any[] = cm ? (cp ?? []).filter((x: any) => !to.some((t) => t.id === x.user_id)).map((x: any) => ({ id: x.user_id, name: x.name, email: x.email, via: 'copy', kind: 'copy' })) : []
+    if (!copies.length && (!kinds.length || !to.length)) {
       await log({ count: 0, delivered: false, recipients: [] })
       return json({ status: 'no_recipients' })
     }
@@ -189,14 +203,20 @@ Deno.serve(async (req) => {
     // one email per person for real; in testing, one per kind so each version can be checked
     const link = `${dummy ? STAGING_URL : PROD_URL}?insp=${encodeURIComponent(ctx.case.inspection_id)}&rr=${encodeURIComponent(ctx.case.id)}`
     const l = ctx.lot
+    const subj = (m: Msg) => `${dummy ? '[TEST v2] ' : ''}${ctx.event.event === 'note' ? 'New note from ' + ctx.event.actor : m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
+      .replace(/[\r\n]+/g, ' ')
     const mails = kinds.flatMap((kind) => {
       const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
-      const subject = `${dummy ? '[TEST v2] ' : ''}${ctx.event.event === 'note' ? 'New note from ' + ctx.event.actor : m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
-        .replace(/[\r\n]+/g, ' ')
+      const subject = subj(m)
       const page = html(ctx, m, kind, link, dummy ? names : '')
       return to.filter((t: any) => dummy || t.kind === kind).map((t: any) => ({ from: FROM, to: [t.email], subject, html: page }))
     })
+    if (copies.length) {
+      const page = html(ctx, cm!, 'copy', link, '', to.map((t) => t.name).join(', '))
+      mails.push(...copies.map((t) => ({ from: FROM, to: [t.email], subject: '[Copy] ' + subj(cm!), html: page })))
+    }
+    const all = [...to, ...copies]
     const r = await fetch('https://api.resend.com/emails/batch', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + (Deno.env.get('RESEND_API_KEY') ?? ''), 'Content-Type': 'application/json',
@@ -206,7 +226,7 @@ Deno.serve(async (req) => {
     const rb = await r.json().catch(() => ({}))
     const ok = r.status >= 200 && r.status < 300
     console.log('rr-notify', ctx.event.event, ctx.case.inspection_id, 'sent', mails.length, dummy ? 'would go to' : 'people', people.length, 'resend', r.status)
-    await log({ count: to.length, delivered: ok, recipients: to.map((t: any) => ({ user_id: t.id, name: t.name, via: t.via, ...(t.kind ? { kind: t.kind } : {}) })),
+    await log({ count: all.length, delivered: ok, recipients: all.map((t: any) => ({ user_id: t.id, name: t.name, via: t.via, ...(t.kind ? { kind: t.kind } : {}) })),
       ...(ok ? {} : { error: JSON.stringify(rb).slice(0, 300) }) })
     return json({ status: ok ? 'sent' : 'send_failed', mails: mails.length, people: people.length }, ok ? 200 : 502)
   } catch (e) {
