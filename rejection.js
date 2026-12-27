@@ -419,6 +419,9 @@ VR.decisionLock=function(batch){if(!on()||!batch)return null;var k=kindOf(store.
   return null;};
 
 /* ───────────────────────────── photo viewer ───────────────────────────── */
+/* saved HEIC photos are converted for the viewer by heic.js; a thumbnail stays a background picture for everything else */
+var Img=window.DalosHeic?window.DalosHeic.Img:'img';
+function heicThumb(url,f){return url&&window.DalosHeic&&window.DalosHeic.isHeic({mime:f.mime,name:f.name})?h(Img,{src:url,name:f.name,mime:f.mime,'data-small':1,alt:f.name||'Photo',style:{width:'100%',height:'100%',objectFit:'contain'}}):null;}
 VR.Lightbox=function(props){return h(Lightbox,props);};
 function Lightbox(props){
   var items=props.items||[];var s=uS(props.index||0),i=s[0],setI=s[1];var z=uS(1),zoom=z[0],setZoom=z[1];
@@ -438,8 +441,8 @@ function Lightbox(props){
       h('button',{type:'button','aria-label':'Zoom in',onClick:function(){setZoom(function(x){return Math.min(4,x+0.5);});}},'+'),
       h('button',{type:'button','aria-label':'Close',onClick:props.onClose},'✕')),
     h('div',{className:'vr-lb-stage',onWheel:function(e){if(!e.ctrlKey&&!e.metaKey&&Math.abs(e.deltaY)<4)return;setZoom(function(x){return Math.min(4,Math.max(1,x-(e.deltaY>0?0.25:-0.25)));});}},
-      it.url?h('img',{src:it.url,alt:it.name||'Evidence',draggable:false,style:{transform:'scale('+zoom+')',cursor:zoom>1?'zoom-out':'zoom-in'},
-        onClick:function(){setZoom(function(x){return x>1?1:2;});}}):null,
+      it.url?h(Img,Object.assign(window.DalosHeic?{name:it.name,mime:it.mime}:{},{src:it.url,alt:it.name||'Evidence',draggable:false,style:{transform:'scale('+zoom+')',cursor:zoom>1?'zoom-out':'zoom-in'},
+        onClick:function(){setZoom(function(x){return x>1?1:2;});}})):null,
       items.length>1?h('button',{type:'button',className:'vr-lb-nav l','aria-label':'Previous',onClick:function(){go(-1);}},'‹'):null,
       items.length>1?h('button',{type:'button',className:'vr-lb-nav r','aria-label':'Next',onClick:function(){go(1);}},'›'):null));
 }
@@ -557,10 +560,10 @@ function ReviewPage(props){
   var left=h('div',null,
     h('div',{className:'vr-ban'+BAN[0]},h('div',{className:'i'},BAN[1]),h('div',null,h('b',null,BAN[2]),h('span',null,banSub))),
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb',style:{background:'var(--red)'}}),'Photos and files'),
-      files.length?h('div',{className:'vr-thumbs',style:{marginTop:0}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||'');
-        return h('div',{key:f.path,className:'vr-th'+(!u?' ld':''),style:u&&!pdf?{backgroundImage:'url('+u+')'}:null,title:f.name,
-          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lbS[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name,caption:lastEv?nm(lastEv.actor_id)+' · '+fmtWhen(lastEv.created_at):''};}),index:ix<0?0:ix});}},
-          pdf?'PDF':null);})):h('div',{className:'vr-sub'},'No evidence on file.')),
+      files.length?h('div',{className:'vr-thumbs',style:{marginTop:0}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||''),hp=pdf?null:heicThumb(u,f);
+        return h('div',{key:f.path,className:'vr-th'+(!u?' ld':''),style:u&&!pdf&&!hp?{backgroundImage:'url('+u+')'}:null,title:f.name,
+          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lbS[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name,mime:x.mime,caption:lastEv?nm(lastEv.actor_id)+' · '+fmtWhen(lastEv.created_at):''};}),index:ix<0?0:ix});}},
+          pdf?'PDF':hp);})):h('div',{className:'vr-sub'},'No evidence on file.')),
     h('div',{className:'vr-card'},h('div',{className:'vr-st'},h('div',{className:'vr-stb'}),'Lot details'),
       h('div',{className:'vr-kv'},[['Inspection',h('span',{className:'vr-lot'},i.id)],['Lot No',i.lot_number?h('span',{className:'vr-lot'},i.lot_number):'—'],['Product',(product&&product.name)||i.product_id],['Variety',vName||'—'],['Packhouse',(ph&&ph.name)||i.packhouse_id],['Client',client||'—'],['Farm',farm||'—'],['Date',i.date||'—'],[isPt&&isVessel(i.container_number)?'Vessel / truck':'Container',i.container_number||'—']]
         .map(function(x,ix){return h('div',{key:ix},h('div',{className:'k'},x[0]),h('div',null,x[1]));})),
@@ -975,9 +978,9 @@ function DetailCard(props){
       h('div',{style:lbl},'Reason'),h('div',{style:{fontSize:13,fontWeight:600,color:'var(--red)'}},reasonLabel(b.crop||(r&&r.product_id),lastRej.reason_key,lastRej.meta)),
       h('div',{style:lbl},'Inspector’s note'),h('div',{style:noteBox},lastRej.note||'—'),
       h('div',{style:lbl},'Evidence · '+nFiles(files.length)),
-      files.length?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||'');
-        return h('div',{key:f.path,className:'vr-th'+(!u?' ld':''),style:Object.assign({width:56,height:56},u&&!pdf?{backgroundImage:'url('+u+')'}:{}),title:f.name,
-          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lb[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name};}),index:ix<0?0:ix});}},pdf?'PDF':null);})):h('div',{className:'vr-sub'},'No evidence on file.')
+      files.length?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},files.map(function(f){var u=urls[f.path],pdf=/pdf/.test(f.mime||''),hp=pdf?null:heicThumb(u,f);
+        return h('div',{key:f.path,className:'vr-th'+(!u?' ld':''),style:Object.assign({width:56,height:56},u&&!pdf&&!hp?{backgroundImage:'url('+u+')'}:{}),title:f.name,
+          onClick:function(){if(!u)return;if(pdf){window.open(u,'_blank','noopener');return;}var ix=imgs.indexOf(f);lb[1]({items:imgs.map(function(x){return {url:urls[x.path],name:x.name,mime:x.mime};}),index:ix<0?0:ix});}},pdf?'PDF':hp);})):h('div',{className:'vr-sub'},'No evidence on file.')
     ):(k==='miss'?h('div',{className:'vr-sub',style:{color:'var(--amber)'}},'Saved as R, but no reason or evidence was recorded.'):null),
     h('div',{style:Object.assign({},lbl,{marginTop:10})},'Review result'),
     after.length?after.map(function(l){var o=OUTCOME[l.event]||['vr-b-leg',l.event,''];var m=l.meta||{};
@@ -998,5 +1001,5 @@ VR.clearDeepLink=function(){try{var u=new URL(location.href);if(u.searchParams.h
 
 /* shared with rejection_v2.js (new review, test stage); nothing else uses this */
 VR.ui={h:h,uS:uS,ago:ago,fmtWhen:fmtWhen,nFiles:nFiles,sumRows:sumRows,scopeNames:scopeNames,NOTE_STYLE:NOTE_STYLE,EXC:EXC,EXC_AR:EXC_AR,ROLE_OPTS:ROLE_OPTS,DUMMY_SEASON:DUMMY_SEASON,
-  Lightbox:Lightbox,MultiPick:MultiPick,FullInspection:FullInspection};
+  Lightbox:Lightbox,heicThumb:heicThumb,MultiPick:MultiPick,FullInspection:FullInspection};
 })();

@@ -1865,7 +1865,7 @@ function PivotsInspectionForm(props){
         ptPics.map(function(p,i){var bad=p.status==='failed';return ce('div',{key:p.key,style:{border:'1px solid '+(bad?'var(--red-border)':'var(--border)'),borderRadius:8,overflow:'hidden',background:'var(--card)'}},
           ce('div',{style:{position:'relative',height:110,background:'var(--bg2)'}},
             p.url?ce('button',{type:'button','aria-label':'View picture '+(i+1),title:'Click to view',onClick:function(){setPtBox({items:shown,i:shown.indexOf(p)});},style:{border:0,padding:0,width:'100%',height:'100%',cursor:'zoom-in',background:'none',display:'block'}},
-                ce('img',{src:p.url,alt:p.caption||('Picture '+(i+1)),style:{width:'100%',height:110,objectFit:'cover',display:'block',opacity:p.status==='done'?1:.45}}))
+                ce(PtImg,{'data-small':1,src:p.url,alt:p.caption||('Picture '+(i+1)),style:{width:'100%',height:110,objectFit:'cover',display:'block',opacity:p.status==='done'?1:.45}}))
               :ce('div',{style:{height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,color:'var(--text3)'}},'Loading…'),
             p.status==='uploading'&&ce('span',{style:{position:'absolute',left:6,bottom:6,fontSize:11,background:'#fff',borderRadius:10,padding:'2px 8px',color:'var(--text2)'}},'Uploading…'),
             bad&&ce('button',{type:'button',onClick:function(){if(p.file){ptPicPatch(p.key,{status:'uploading'});ptPicUpload(p.key,p.file);}},style:{position:'absolute',left:6,bottom:6,fontSize:11,fontWeight:600,background:'var(--red)',color:'#fff',border:0,borderRadius:10,padding:'4px 10px',cursor:'pointer'}},'Not uploaded — retry')),
@@ -3308,6 +3308,8 @@ function PtPackHarvest(props){
 /* the app preloads the Orchards checklist keys: potatoes have Size instead of Class */
 function ptStickerKeys(sc){var o=Object.assign({size:false},sc);delete o.cls;return o;}
 var PT_PIC_BUCKET='inspection-pictures',PT_PIC_MAX=20;
+/* heic.js: saved HEIC pictures are converted for the viewer (2026-12-27) */
+var PtImg=window.DalosHeic?window.DalosHeic.Img:'img';
 function ptRid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2));}
 /* null = not available (column missing or read failed) → the form hides the card and never sends pictures */
 function ptFetchPics(id){return supabase.from('inspections').select('pictures').eq('id',id).maybeSingle().then(function(r){return r.error?null:(((r.data||{}).pictures)||[]);},function(){return null;});}
@@ -3332,7 +3334,7 @@ function PtLightbox(props){
   var b={border:0,borderRadius:22,width:44,height:44,background:'rgba(255,255,255,.16)',color:'#fff',fontSize:22,lineHeight:1,cursor:'pointer',flexShrink:0};
   var box=ce('div',{role:'dialog','aria-modal':'true','aria-label':'Picture viewer',onClick:function(e){if(e.target===e.currentTarget)props.onClose();},style:{position:'fixed',inset:0,zIndex:400,background:'rgba(12,18,14,.88)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:12,padding:16}},
     ce('button',{type:'button',autoFocus:true,'aria-label':'Close',onClick:props.onClose,style:Object.assign({},b,{position:'absolute',top:14,right:14})},'×'),
-    ce('img',{src:it.url,alt:it.caption||'Picture',style:{maxWidth:'100%',maxHeight:'calc(100vh - 150px)',objectFit:'contain',borderRadius:8,background:'#fff'}}),
+    ce(PtImg,{src:it.url,alt:it.caption||'Picture',style:{maxWidth:'100%',maxHeight:'calc(100vh - 150px)',objectFit:'contain',borderRadius:8,background:'#fff'}}),
     ce('div',{style:{display:'flex',alignItems:'center',gap:14,color:'#fff',fontSize:13,maxWidth:'100%'}},
       L.length>1&&ce('button',{type:'button','aria-label':'Previous picture',onClick:function(){go(-1);},style:b},'‹'),
       ce('div',{style:{textAlign:'center',minWidth:0}},it.caption||'',L.length>1&&ce('div',{style:{fontSize:11,opacity:.7}},(i+1)+' / '+L.length)),
@@ -3348,7 +3350,7 @@ function PtPhotos(props){
   if(!all.length&&!links.length)return null;
   return ce('div',{className:'pt-photos',style:{margin:'0 0 10px'}},
     ce('div',{style:{fontSize:10,fontWeight:600,color:'var(--text3)',textTransform:'uppercase',letterSpacing:'.06em',marginBottom:5}},'Pictures — صور'),
-    ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},all.map(function(p,i){return ce('button',{key:i,type:'button',title:p.caption||'Click to view','aria-label':'View '+(p.caption||('picture '+(i+1))),onClick:function(){setOpen(i);},style:{border:'1px solid var(--border)',borderRadius:6,padding:0,overflow:'hidden',cursor:'zoom-in',background:'var(--bg2)',width:72,height:72}},ce('img',{src:p.url,alt:p.caption||'',style:{width:'100%',height:'100%',objectFit:'cover',display:'block'}}));}),
+    ce('div',{style:{display:'flex',flexWrap:'wrap',gap:6}},all.map(function(p,i){return ce('button',{key:i,type:'button',title:p.caption||'Click to view','aria-label':'View '+(p.caption||('picture '+(i+1))),onClick:function(){setOpen(i);},style:{border:'1px solid var(--border)',borderRadius:6,padding:0,overflow:'hidden',cursor:'zoom-in',background:'var(--bg2)',width:72,height:72}},ce(PtImg,{'data-small':1,src:p.url,alt:p.caption||'',style:{width:'100%',height:'100%',objectFit:'cover',display:'block'}}));}),
       links.map(function(x,i){return ce('a',{key:'l'+i,href:x[0],target:'_blank',rel:'noopener noreferrer',style:{fontSize:12,color:'var(--accent)',alignSelf:'center'}},x[1]+' link ↗');})),
     open!==null&&ce(PtLightbox,{items:all,index:open,onClose:function(){setOpen(null);}}));
 }

@@ -234,10 +234,10 @@ function Photos(props){
   if(!props.expected.length)return h('div',{className:'vr-sub'},'No evidence on file.');
   var files=d.files||props.expected,imgs=files.filter(function(f){return f.url&&!/pdf/.test(f.mime||'');});
   return h('div',null,
-    h('div',{className:'vr-thumbs',style:{marginTop:0}},files.map(function(f,ix){var pdf=/pdf/.test(f.mime||''),gone=d.files&&!f.url;
-      function open(){if(!f.url)return;if(pdf){window.open(f.url,'_blank','noopener');return;}lb[1]({items:imgs.map(function(x){return {url:x.url,name:x.name,caption:props.caption};}),index:Math.max(0,imgs.indexOf(f))});}
-      return h('div',{key:f.path||ix,role:'button',tabIndex:0,'aria-label':(pdf?'Open file ':'Open photo ')+(ix+1),className:'vr-th'+(!d.files&&!d.err?' ld':''),style:f.url&&!pdf?{backgroundImage:'url("'+f.url+'")'}:null,title:f.name,
-        onClick:open,onKeyDown:function(e){if(e.key==='Enter')open();}},gone?'File missing':pdf?'PDF':null);})),
+    h('div',{className:'vr-thumbs',style:{marginTop:0}},files.map(function(f,ix){var pdf=/pdf/.test(f.mime||''),gone=d.files&&!f.url,hp=pdf?null:U.heicThumb(f.url,f);
+      function open(){if(!f.url)return;if(pdf){window.open(f.url,'_blank','noopener');return;}lb[1]({items:imgs.map(function(x){return {url:x.url,name:x.name,mime:x.mime,caption:props.caption};}),index:Math.max(0,imgs.indexOf(f))});}
+      return h('div',{key:f.path||ix,role:'button',tabIndex:0,'aria-label':(pdf?'Open file ':'Open photo ')+(ix+1),className:'vr-th'+(!d.files&&!d.err?' ld':''),style:f.url&&!pdf&&!hp?{backgroundImage:'url("'+f.url+'")'}:null,title:f.name,
+        onClick:open,onKeyDown:function(e){if(e.key==='Enter')open();}},gone?'File missing':pdf?'PDF':hp);})),
     d.err&&!d.files?h('div',{className:'vr-fail',style:{marginTop:8,boxSizing:'border-box'}},'Could not open the photos.',h('span',{style:{flex:1}}),h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:function(){s[1]({files:null,err:null});n[1](function(x){return x+1;});}},'Retry')):null,
     lb[0]?h(U.Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
 }
