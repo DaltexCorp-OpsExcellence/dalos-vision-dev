@@ -3,7 +3,7 @@
    Any other photo renders as a plain <img>. The converter (vendor/, ~0.8 MB zipped, runs in a worker) loads only when a photo needs it. */
 (function(){
 'use strict';
-var h=React.createElement,LIB='vendor/heic-to-1.6.7.js',KEEP=40,TIMEOUT=60000;
+var h=React.createElement,LIB='vendor/heic-to-1.6.7.js',KEEP=40,TIMEOUT=120000;   /* a 12-megapixel photo takes about 6 s on a laptop, longer on a phone */
 var jobs={},queue=[],busy=false,lib=null;
 function isHeic(x){return /hei[cf]/i.test(x.mime||'')||/\.hei[cf]$/i.test(x.name||'')||/\.hei[cf](\?|$)/i.test(x.src||'');}
 function keyOf(u){return String(u||'').split('?')[0];}   /* signed links change every few minutes, the photo does not */
