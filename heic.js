@@ -20,11 +20,16 @@ function loadLib(){
 function limit(p){var t;return Promise.race([p,new Promise(function(_,no){t=setTimeout(function(){no(new Error('timed out'));},TIMEOUT);})]).finally(function(){clearTimeout(t);});}
 /* Safari draws it as it is; so does a photo that is named .heic but was already saved as JPG */
 function draws(url){return new Promise(function(ok){var i=new Image();i.onload=function(){ok(true);};i.onerror=function(){ok(false);};i.src=url;});}
-function convert(url){
-  return draws(url).then(function(yes){
-    if(yes)return {native:true};
-    return Promise.all([fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}),loadLib()]).then(function(a){
-      return a[1]({blob:a[0],type:'image/jpeg',quality:0.85});}).then(function(b){return {url:URL.createObjectURL(b)};});
+/* each photo is downloaded once; the next one in line downloads while this one is converted */
+function load(j){if(!j.blob){j.blob=fetch(j.src).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();});j.blob.catch(function(){});}return j.blob;}
+function convert(j){
+  return load(j).then(function(b){
+    var u=URL.createObjectURL(b);
+    return draws(u).then(function(yes){
+      if(yes)return {url:u};
+      URL.revokeObjectURL(u);
+      return loadLib().then(function(lib){return lib({blob:b,type:'image/jpeg',quality:0.85});}).then(function(out){return {url:URL.createObjectURL(out)};});
+    });
   });
 }
 function tell(j){j.subs.slice().forEach(function(f){f();});}
@@ -37,9 +42,9 @@ function next(){
   if(busy)return;
   var j=queue.shift();if(!j)return;
   if(!j.subs.length){delete jobs[j.key];next();return;}   /* the page was closed meanwhile */
-  busy=true;
-  limit(convert(j.src)).then(function(r){j.state='ok';j.url=r.url||null;j.native=!!r.native;},
-    function(e){j.state='bad';console.warn('[HEIC] could not show the photo:',e&&e.message||e);}).then(function(){busy=false;tell(j);trim();next();});
+  busy=true;if(queue[0])load(queue[0]);
+  limit(convert(j)).then(function(r){j.state='ok';j.url=r.url;},
+    function(e){j.state='bad';console.warn('[HEIC] could not show the photo:',e&&e.message||e);}).then(function(){busy=false;j.blob=null;tell(j);trim();next();});
 }
 function want(src){
   var k=keyOf(src),j=jobs[k];
@@ -59,7 +64,7 @@ function Img(props){
   var p=Object.assign({},props);delete p.mime;delete p.name;var small=!!props['data-small'];   /* thumbnail: short text. Large ones always sit on the dark viewer */
   if(!heic)return h('img',p);
   var j=jobs[key];
-  if(j&&j.state==='ok'){p.src=j.native?props.src:j.url;return h('img',p);}
+  if(j&&j.state==='ok'){p.src=j.url;return h('img',p);}
   var box={display:'flex',flexDirection:'column',gap:8,alignItems:'center',justifyContent:'center',textAlign:'center',width:'100%',height:'100%',lineHeight:1.3,
     color:small?'inherit':'#fff',fontSize:small?10.5:14,padding:small?3:20,boxSizing:'border-box'};
   if(j&&j.state==='bad')return h('span',{style:box,role:'img','aria-label':'Photo can’t be shown'},small?'Can’t show photo':'This photo can’t be shown in this browser.',
