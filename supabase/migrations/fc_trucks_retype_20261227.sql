@@ -1,6 +1,6 @@
 -- 2026-12-27 (Tarek: "Yes, all 14"): 14 Field crops shipments of 2026/27 that travelled by truck (براد) were saved as Container
 -- (4 Potatoes) or Vessel "براد" (10 Sweet potato). Same shape a new Truck shipment gets: reference = truck no., no vessel, no container count.
--- RUN WITH THE PRODUCTION PROMOTION: the older Sweet potato form turns a truck back into a container when it is edited.
+-- APPLIED 2026-12-27 14:58 Cairo, right after prod df67d3e (the older Sweet potato form turned a truck back into a container on edit).
 do $$
 declare v_season constant uuid := '3681f50e-8feb-4039-82b0-e1ee10cc4b81'; v_ids uuid[]; v_ships int; v_n int; v_bad text;
 begin
