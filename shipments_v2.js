@@ -398,7 +398,8 @@ var CSS=[
 '.sv2-dt{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);height:36px;box-sizing:border-box;border:1px solid var(--border2);border-radius:6px;background:var(--card);overflow:hidden}.sv2-dt:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px rgba(30,107,58,.15)}.sv2-dt:has(.invalid){border-color:var(--red)}',
 '.sv2-pta #sv2-vform .sv2-dt .sv2-in{height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;outline:none;min-width:0;width:100%;margin:0;padding:0 4px 0 8px;font-family:var(--font-body);font-variant-numeric:tabular-nums;letter-spacing:0}.sv2-dt input::-webkit-datetime-edit{padding:0}.sv2-dt input::-webkit-datetime-edit-fields-wrapper{padding:0}.sv2-pta #sv2-vform .sv2-dt .sv2-in+.sv2-in{border-left:1px solid var(--border2)}.sv2-dt input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:13px;height:13px}.sv2-pta #sv2-vform .sv2-dt .sv2-in:focus{background:var(--bg)}',
 '@media (min-width:701px) and (max-width:900px){.sv2-pta #sv2-vform .sv2-dt .sv2-in{padding:0 3px 0 5px;letter-spacing:-.6px}.sv2-dt input::-webkit-calendar-picker-indicator{width:11px;height:11px}}',
-'.sv2-pta .sv2-tyf .sv2-seg button{padding:0 2px;min-width:0}.sv2-pta .sv2-tyf .sv2-seg .sv2-lab2{display:grid;gap:0;justify-items:center;line-height:1.15;font-size:12px}.sv2-pta .sv2-tyf .sv2-seg .sv2-lab2>.sv2-ar{font-size:10.5px;text-align:center}',
+'.sv2-oc.sv2-pv2 .sv2-tyf .sv2-seg,.sv2-oc.sv2-pv2 #sv2-ldate{height:32px;min-height:32px;box-sizing:border-box}@media (max-width:768px){.sv2-oc.sv2-pv2 .sv2-tyf .sv2-seg,.sv2-oc.sv2-pv2 #sv2-ldate{height:44px;min-height:44px}.sv2-oc.sv2-pv2 .sv2-tyf .sv2-seg .sv2-lab2{font-size:13px}}',
+'.sv2-tyf .sv2-seg button{padding:0 2px;min-width:0}.sv2 .sv2-tyf .sv2-seg .sv2-lab2{display:grid;justify-content:center;gap:0;justify-items:center;line-height:1.15;font-size:12px}.sv2 .sv2-tyf .sv2-seg .sv2-lab2>.sv2-ar{font-size:10.5px;text-align:center}',
 '.sv2-yn{display:flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}.sv2-yn button{flex:1;min-width:0;border:0;background:var(--card);color:var(--text);font:500 12.5px var(--font-body);cursor:pointer;padding:0 4px;white-space:nowrap}.sv2-yn button+button{border-left:1px solid var(--border2)}.sv2-yn button.on{background:var(--accent);color:#fff}.sv2-yn button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.sv2-yn button:disabled{cursor:default;opacity:.75}',
 '.sv2-np{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.sv2-pta .sv2-np .sv2-f{justify-content:flex-start}.sv2-np textarea.sv2-in{flex:1 1 auto;min-height:132px;resize:vertical;line-height:1.5}.sv2-np label small{text-transform:none;letter-spacing:0;font-weight:400}',
 '.sv2-phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}.sv2-ph{min-width:0;display:grid;gap:4px;align-content:start}.sv2-ph .im{position:relative;height:96px;border:1px solid var(--border,#d0cbbe);border-radius:8px;overflow:hidden;background:var(--bg2,#e8e4da)}.sv2-ph.bad .im{border-color:var(--red)}',
@@ -814,8 +815,9 @@ function createInstance(host,O){
       fld(ar('Loading Date','التاريخ'),'ldate','date',{req:1,chg:'ldate'})+
       (OC?selO(ar('Packing Station','محطة التعبئة'),'station',{cls:'oc-full'})+selO(ar('Sector','القطاع'),'sector')+selO(ar('Crop season','الموسم'),'pseason')
          :sel(ar('Packing Station','محطة التعبئة'),'station')+sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason'))+
-      '<div class="sv2-f"><label>'+ar('Shipment type','نوع الشحن')+' <span class="req">*</span></label><div class="sv2-seg" role="group" aria-label="Shipment type">'+
+      '<div class="sv2-f sv2-tyf"><label>'+ar('Shipment type','نوع الشحن')+' <span class="req">*</span></label><div class="sv2-seg" role="group" aria-label="Shipment type">'+
         '<button type="button" class="on" data-act="tmode" data-v="container" aria-pressed="true">'+ar('Container','حاوية')+'</button>'+
+        '<button type="button" data-act="tmode" data-v="truck" aria-pressed="false">'+ar('Truck','براد')+'</button>'+   /* 2026-12-27 Tarek: Truck on every Field crop */
         '<button type="button" data-act="tmode" data-v="vessel" aria-pressed="false">'+ar('Vessel','مركب')+'</button></div>'+
         '<input type="hidden" id="sv2-tmode" value="container"></div>'+
       '<div id="sv2-cwrap">'+fld(ar('Container No.','رقم الحاوية'),'container','text',{req:1,mono:1,ph:'e.g. MNBU 9188741'})+'</div>'+
@@ -873,10 +875,10 @@ function createInstance(host,O){
   function ptaFootHTML(){return '<div class="sv2-box" id="sv2-npbox"><div class="sv2-st">Shipment notes &amp; photos <small>· for the whole shipment</small></div><div class="sv2-np">'+
       '<div class="sv2-f"><label for="sv2-notes">'+ar('Notes','ملاحظات الشحنة')+'</label><textarea class="sv2-in" id="sv2-notes" dir="auto" maxlength="2000" rows="5"></textarea></div>'+
       '<div class="sv2-f"><label>'+ar('Photos <small id="sv2-phn"></small>','صور الشحنة')+'</label><div class="sv2-phs" id="sv2-phs"></div></div></div></div>';}
-  function pv2Mode(){var e=el('tmode');return e&&e.value==='vessel'?'vessel':PTA&&e&&e.value==='truck'?'truck':'container';}
+  function pv2Mode(){var e=el('tmode');return e&&e.value==='vessel'?'vessel':e&&e.value==='truck'?'truck':'container';}
   function tmodeLbl(m){return m==='vessel'?'Vessel':m==='truck'?'Truck':'Container';}
   /* a truck shipment's reference is its truck no. */
-  function refNow(){return PTA&&MODE==='create'&&pv2Mode()==='truck'?asciiDigits(val('truck')):val('container');}
+  function refNow(){return PV2&&MODE==='create'&&pv2Mode()==='truck'?asciiDigits(val('truck')):val('container');}
   /* ---- receiving → loading, HH:MM (hours can pass 24). null = not complete */
   function durMin(rd,rt,ld,lt){if(!rd||!rt||!ld||!lt)return null;var m=(Date.parse(ld+'T'+lt+':00Z')-Date.parse(rd+'T'+rt+':00Z'))/60000;return isFinite(m)?Math.round(m):null;}
   function durTxt(m){return m==null||m<0?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
@@ -931,7 +933,7 @@ function createInstance(host,O){
       else e.stopPropagation();}
     v.addEventListener('click',function(e){var b=e.target.closest('[data-v]');if(b){var a=b.getAttribute('data-v');if(a==='x')shut();else go(+a);}else if(e.target===v||e.target.classList.contains('pic'))shut();});
     window.addEventListener('keydown',key,true);document.body.appendChild(v);show();v.querySelector('.x').focus();}
-  function setTmode(m){if(!PV2)return;m=m==='vessel'?'vessel':PTA&&m==='truck'?'truck':'container';var e=el('tmode');if(e)e.value=m;
+  function setTmode(m){if(!PV2)return;m=m==='vessel'||m==='truck'?m:'container';var e=el('tmode');if(e)e.value=m;
     qa('[data-act="tmode"]').forEach(function(b){var on=b.getAttribute('data-v')===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
     var cw=el('cwrap'),vw=el('vwrap'),tr=el('truckreq');if(cw)cw.hidden=m!=='container';if(vw)vw.hidden=m!=='vessel';if(tr)tr.hidden=m==='container';
     if(PTA){var fo=function(id){return el(id).closest('.sv2-f');};fo('sector').parentNode.insertBefore(fo('sector'),fo(m==='truck'?'rdate':'pseason'));   /* a truck has one field less: keeps received, loading and duration on one row */
@@ -1674,7 +1676,8 @@ function createInstance(host,O){
   function pv2Hdr(h){if(!PV2)return h;var m=pv2Mode();h.form_v='2';
     /* 2026-12-03: Shipping Port → departure_port, Destination Port → receiving_port (needs DB pivot_dest_port_20261203) */
     h.departure_port=h.receiving_port;h.receiving_port=String(val('dport')||'').trim()||null;h.transport_mode=m;h.truck_no=asciiDigits(val('truck'));h.pascol_total=asciiDigits(val('ppascol'));if(m!=='vessel')h.vessel=null;
-    if(PTA){h.pt_add='1';h.container_number=refNow();if(m==='truck'){h.truck_no=h.container_number;h.container_count=null;}phCaps();
+    if(m==='truck'){h.pt_add='1';h.container_number=refNow();h.truck_no=h.container_number;h.container_count=null;}   /* pt_add: the server takes Truck only from a page that knows it */
+    if(PTA){h.pt_add='1';phCaps();
       h.received_date=val('rdate')||null;h.received_time=val('rtime')||null;h.loading_time=val('ltime')||null;h.pascol_carta=asciiDigits(val('pcarta'));h.notes=val('notes');
       h.photos=PHOTOS.filter(function(p){return p.path;}).map(function(p){return {path:p.path,caption:p.caption||''};});}
     return h;}
@@ -1805,7 +1808,7 @@ function createInstance(host,O){
     if(SAVING)return;
     clearFormError();TRIED=true;
     var pvV=PV2&&pv2Mode()==='vessel';if(pvV&&MODE==='create'){var cr=el('container');if(cr)cr.value=vesselRef();}   /* vessel: reference = 'Vessel / Truck No.' */
-    var okR=!OC||validateField('crop'),okV=!pvV||(validateField('vessel')&validateField('truck'))===1,pvT=PTA&&pv2Mode()==='truck',okC=pvV?okV:validateField(pvT?'truck':'container'),okL=validateField('ldate'),okS=PT||validateField('status'),okI=!PV2||validateField('invoice');
+    var okR=!OC||validateField('crop'),okV=!pvV||(validateField('vessel')&validateField('truck'))===1,pvT=PV2&&pv2Mode()==='truck',okC=pvV?okV:validateField(pvT?'truck':'container'),okL=validateField('ldate'),okS=PT||validateField('status'),okI=!PV2||validateField('invoice');
     var missH=[];if(!okR)missH.push('Crop');if(!okC)missH.push(pvV?'Vessel Name and Truck No.':pvT?'Truck No.':'Container No.');if(!okI)missH.push('Invoice No.');if(!okL)missH.push(INTAKE?'Actual loading date':'Loading Date');if(!okS)missH.push('Shipping Status');
     if(missH.length){SAVE_NEW=false;showFormError(missH.join(', ')+(missH.length>1?' are':' is')+' required.');el(!okR?'crop':!okC?(pvV?(String(val('vessel')).trim()?'truck':'vessel'):pvT?'truck':'container'):!okL?'ldate':!okI?'invoice':'status').focus();return;}
     if(PV2){var pp=el('ppascol'),ppr=pp&&String(pp.value).trim()?(numProblem(pp.value,0)||(isNegNum(pp.value)?'can\u2019t be negative':null)||((intakeNum(pp.value)||0)>60?'over 60 t for one shipment (looks like kg)':null)):null;
@@ -1999,7 +2002,8 @@ function createInstance(host,O){
         setv('client',h.client);setv('country',h.receiving_country);setv('country2',h.country2);setv('port',h.departure_port!=null?h.departure_port:h.receiving_port);setv('dport',h.dest_port);
         setv('invoice',h.invoice_no);setv('permit',h.permit_no);setv('workorder',h.work_order);
         if(PV2){setv('truck',h.truck_no);setv('ppascol',h.pascol_total!=null&&String(h.pascol_total).trim()!==''?tidyNum(h.pascol_total):'');setTmode(h.transport_mode);}
-        if(PTA){if(h.transport_mode==='truck')setv('truck',h.container_number);setv('rdate',h.received_date);setv('rtime',h.received_time);setv('ltime',h.loading_time);setv('pcarta',h.pascol_carta);setv('notes',h.notes);phReset(h.photos);paintDur();}
+        if(PV2&&h.transport_mode==='truck')setv('truck',h.container_number);
+        if(PTA){setv('rdate',h.received_date);setv('rtime',h.received_time);setv('ltime',h.loading_time);setv('pcarta',h.pascol_carta);setv('notes',h.notes);phReset(h.photos);paintDur();}
         fillHeaderSelects({station:h.station,sector:h.sector,season:h.season,crop:h.crop,vessel:h.vessel,client:h.client,country:h.receiving_country,country2:h.country2,receiving_port:h.departure_port!=null?h.departure_port:h.receiving_port});deriveDate();
         LINES=lines.map(function(l){var d=blankLine();Object.keys(d).forEach(function(k){if(l[k]!=null)d[k]=NUMKEYS[k]?tidyNum(l[k]):String(l[k]);});d.id=l.id||null;if(OC)d.variety=ocVarShow(d.variety);
           if(PV2&&!String(d.sack_colour||'').trim()&&String(d.jumbo_colour||'').trim()){d.sack_colour=d.jumbo_colour;d.jumbo_colour='';}   /* one Packaging colour field */
@@ -2182,7 +2186,7 @@ function createInstance(host,O){
       c.hdr.portL=ocLabel(c.hdr.port,'port');c.hdr.vesselL=ocLabel(c.hdr.vessel,'transport');
       c.lines.forEach(function(l){l.farmL=ocLabel(l.farm,'farm');l.ptL=ocLabel(l.pt,'packing_type');});}
     if(OC){c._grade=uniq(c.lines.map(function(l){return l.grade;}));
-      var op=[c.ref,c.hdr.truck,c.hdr.crop,c.hdr.cropL,c.hdr.vesselL,c.hdr.carta,c.hdr.invoice,c.hdr.clientL,c.hdr.region,c.hdr.portL,c.hdr.dest,c.hdr.stationL,c.hdr.sector,c.hdr.season];
+      var op=[c.ref,PV2?tmodeLbl(c.hdr.tmode):'',c.hdr.truck,c.hdr.crop,c.hdr.cropL,c.hdr.vesselL,c.hdr.carta,c.hdr.invoice,c.hdr.clientL,c.hdr.region,c.hdr.portL,c.hdr.dest,c.hdr.stationL,c.hdr.sector,c.hdr.season];
       c.lines.forEach(function(l){op.push(l.v,l.pivot,l.farmL,l.grade,l.ptL,l.size2,l.crop,l.brand,l.op,l.lot);});
       c._search=op.join('  ').toLowerCase();return;}
     if(PT){c._grade=uniq(c.lines.map(function(l){return l.grade;}));
@@ -2400,7 +2404,7 @@ function createInstance(host,O){
       '<td>'+fmtDate(c.hdr.loaded)+'<span class="sv2-sub">'+ptaWhen(c)+'</span></td><td class="num">'+c.lines.length+'</td><td class="num">'+c._ctn.toLocaleString()+'</td><td class="num">'+fmtT(c._net)+'</td>'+
       '<td class="num">'+(c._pas==null?'—':fmtT(c._pas))+'</td><td>'+pv2VarChip(c)+'</td>'+
       '<td><div class="sv2-tags">'+c._grade.map(function(g){return '<span class="sv2-tg">'+hl(g)+'</span>';}).join('')+'</div></td></tr>';}
-    if(PV2){var vs=c.hdr.tmode==='vessel',sub=vs?'Vessel shipment':[(OC?c.hdr.vesselL:c.hdr.vessel)||'',c.hdr.carta||'',c.hdr.truck?'Truck '+c.hdr.truck:''].filter(Boolean).join(' · ');
+    if(PV2){var vs=c.hdr.tmode==='vessel',sub=vs?'Vessel shipment':c.hdr.tmode==='truck'?['Truck shipment',c.hdr.carta?'Carta '+c.hdr.carta:''].filter(Boolean).join(' · '):[(OC?c.hdr.vesselL:c.hdr.vessel)||'',c.hdr.carta||'',c.hdr.truck?'Truck '+c.hdr.truck:''].filter(Boolean).join(' · ');
       return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
       '<td><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(sub)+'</span></td>'+
       (OC&&!CROP?'<td>'+hl(c.hdr.cropL||'—')+'</td>':'')+
@@ -2607,7 +2611,7 @@ function createInstance(host,O){
     var dd=function(lbl,v,m){return '<dt>'+lbl+'</dt><dd'+(m?' class="m"':'')+'>'+(v!=null&&String(v).trim()!==''?esc(v):'—')+'</dd>';};
     var vname=function(l){return OC?ocVarShow(l.v):l.v;};
     var vars=uniq(c.lines.map(vname)),farms=uniq(c.lines.map(function(l){return OC?l.farmL:l.farm;})),grades=c._grade||[];
-    var vessel=L(h.vessel,h.vesselL),xx=PTA?c._x||{}:{},meta=PTA?[h.carta?'Shipping carta '+h.carta:'',xx.pc?'Pascol carta '+xx.pc:'']:PV2?(vs?['Vessel shipment',vessel]:['Container',h.truck?'Truck '+h.truck:'']):[vessel,h.carta?'Carta '+h.carta:''];
+    var vessel=L(h.vessel,h.vesselL),xx=PTA?c._x||{}:{},meta=PTA?[h.carta?'Shipping carta '+h.carta:'',xx.pc?'Pascol carta '+xx.pc:'']:PV2?(vs?['Vessel shipment',vessel]:h.tmode==='truck'?['Truck shipment',h.carta?'Carta '+h.carta:'']:['Container',h.truck?'Truck '+h.truck:'']):[vessel,h.carta?'Carta '+h.carta:''];
     var station=L(h.station,h.stationL),client=L(h.client,h.clientL),port=L(h.port,h.portL);
     var nf=function(v){return v==null||v===''||v==='—'?'—':isFinite(+v)?fmtT(v):esc(v);};
     var x='<div class="sv2pv-h"><div class="t"><h2 id="sv2pv-t">'+esc(c.ref||'—')+'<button type="button" class="sv2pv-cp" data-pv="copy" title="Copy shipment number" aria-label="Copy shipment number">⧉</button>'+
@@ -2630,7 +2634,7 @@ function createInstance(host,O){
       (PTA&&(xx.rd||xx.lt)?'<div class="sv2pv-sec"><h3>Receiving &amp; loading</h3><div class="sv2pv-rl"><div class="s"><span>'+(h.tmode==='container'||!h.tmode?'Container':'Truck')+' received empty</span><b>'+(xx.rd?fmtDate(xx.rd)+(xx.rt?' · '+esc(xx.rt):''):'—')+'</b></div>'+
         '<div class="d"><b>'+(ptaDur(c)||'—')+'</b><small>hours : minutes</small></div><div class="s"><span>Loaded</span><b>'+fmtDate(h.loaded)+(xx.lt?' · '+esc(xx.lt):'')+'</b></div></div></div>':'')+
       '<div class="sv2pv-c"><div class="sv2pv-sec"><h3>Commercial</h3><dl>'+dd('Client',client)+dd('Destination Country',h.region)+dd('Invoice',h.invoice,1)+dd(PTA?'Shipping carta':'Carta',h.carta,1)+(PTA?dd('Pascol carta',xx.pc,1):'')+'</dl></div>'+
-        '<div class="sv2pv-sec"><h3>Shipment</h3><dl>'+(PV2?dd('Type',PTA?tmodeLbl(h.tmode):vs?'Vessel':'Container'):'')+(PTA&&!vs?'':dd(vs||!PV2?'Vessel':'Transport',vessel))+(PV2&&!vs?dd('Truck',h.truck,1):'')+
+        '<div class="sv2pv-sec"><h3>Shipment</h3><dl>'+(PV2?dd('Type',tmodeLbl(h.tmode)):'')+((PTA&&!vs)||h.tmode==='truck'?'':dd(vs||!PV2?'Vessel':'Transport',vessel))+(PV2&&!vs?dd('Truck',h.truck,1):'')+
           dd('Shipping port',port)+(h.dest||PV2?dd('Destination port',h.dest):'')+dd('Loaded',h.loaded?fmtDate(h.loaded).replace(/&[^;]+;/g,''):'')+'</dl></div>'+
         '<div class="sv2pv-sec"><h3>Station</h3><dl>'+dd('Packing station',station)+dd('Sector',h.sector)+dd('Season',h.season)+(h.permit?dd('Permit',h.permit,1):'')+(h.workOrder?dd('Work order',h.workOrder,1):'')+
           dd('Varieties',vars.join(', '))+dd('Farms',farms.join(', '))+dd('Grades',grades.join(', '))+'</dl></div></div>';
@@ -2693,7 +2697,7 @@ function createInstance(host,O){
   function ocCsvRows(){
     if(PV2){var r2=[['Shipment','Shipment type','Truck No.','Loading date','Crop','Packing station','Sector','Client','Destination Country','Shipping port','Destination port','Vessel','Carta','Invoice No.','Pascol Wt t (shipment)',
         'Variety','Farm type','Farm','Pivot','Grade','Packaging type','No. of packages','Package wt t','Std wt t','Pascol share t']];
-      sortRows(filtered()).forEach(function(c){c.lines.forEach(function(l){r2.push([c.ref,c.hdr.tmode==='vessel'?'Vessel':'Container',c.hdr.truck,c.hdr.loaded,c.hdr.cropL,c.hdr.stationL,c.hdr.sector,c.hdr.clientL,c.hdr.region,c.hdr.portL,c.hdr.dest||'',
+      sortRows(filtered()).forEach(function(c){c.lines.forEach(function(l){r2.push([c.ref,tmodeLbl(c.hdr.tmode),c.hdr.truck,c.hdr.loaded,c.hdr.cropL,c.hdr.stationL,c.hdr.sector,c.hdr.clientL,c.hdr.region,c.hdr.portL,c.hdr.dest||'',
         c.hdr.tmode==='vessel'?c.hdr.vesselL:'',c.hdr.carta,c.hdr.invoice,c._pas,
         l.v,l.ft,l.farmL,l.pivot,l.grade,l.ptL,l.ctn||'',l.pw,l.net,l.pas==='—'?'':l.pas]);});});
       return r2;}
@@ -2807,7 +2811,7 @@ function createInstance(host,O){
   function onBlur(e){var t=e.target;if(!t.getAttribute)return;
     if(OC&&t.id==='sv2-container'&&/[\u0660-\u0669\u06f0-\u06f9]/.test(t.value)){t.value=t.value.replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-0x0660);}).replace(/[\u06f0-\u06f9]/g,function(c){return String(c.charCodeAt(0)-0x06f0);});}   /* v0.2 P3 (Pixel): Arabic-Indic digits -> 0-9 */
     if(t.getAttribute('data-req')&&(!OC||TRIED||t.getAttribute('data-touched')==='1'))validateField(t.id.replace('sv2-',''));
-    if(t.id==='sv2-container'||t.id==='sv2-ldate'||(PTA&&t.id==='sv2-truck'&&pv2Mode()==='truck'))checkExisting();
+    if(t.id==='sv2-container'||t.id==='sv2-ldate'||(PV2&&t.id==='sv2-truck'&&pv2Mode()==='truck'))checkExisting();
     var k=t.getAttribute('data-k');
     if(k&&NUMKEYS[k]){var pr=lineNumProblem(k,t.value,lineCt(t));t.classList.toggle('invalid',!!pr);t.setAttribute('aria-invalid',pr?'true':'false');t.title=pr?lineLabel(k)+' '+pr:'';}
     else if(k&&t.classList.contains('invalid')&&String(t.value||'').trim()){t.classList.remove('invalid');t.setAttribute('aria-invalid','false');}
