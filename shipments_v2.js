@@ -388,14 +388,17 @@ var CSS=[
 '@media (max-width:420px){.sv2-oc .sv2-ocg{grid-template-columns:minmax(0,1fr)}.sv2-oc .sv2-ocg>.sv2-f{grid-column:1/-1}.sv2-oc .sv2-lcard .lb{grid-template-columns:minmax(0,1fr)}}',
 /* 2026-12-27 Potatoes form additions. Every label is one line per language and every input sits on the bottom edge of its cell, so rows line up at any width */
 '.sv2-pta .sv2-grid{gap:16px 12px;align-items:stretch}.sv2-pta .sv2-f,.sv2-pta .sv2-dgrid>div,.sv2-pta .sv2-lcard .lb>div:not(.full){display:flex;flex-direction:column;justify-content:flex-end;min-width:0;position:relative}',
-'.sv2-pta .sv2-fw{display:grid;min-width:0}.sv2-pta .sv2-fw[hidden]{display:none}.sv2-pta .sv2-w2{grid-column:span 2}.sv2-pta .sv2-grid+.sv2-st{margin-top:16px}',
+'.sv2-pta .sv2-fw{display:grid;min-width:0}.sv2-pta .sv2-fw[hidden]{display:none}.sv2-pta .sv2-grid+.sv2-st{margin-top:16px}',
 '.sv2-pta .sv2-f label{letter-spacing:.05em}.sv2-pta .sv2-f label .sv2-lab2,.sv2-pta .sv2-dlab .sv2-lab2{width:100%;flex-wrap:wrap;gap:0 8px}.sv2-pta .sv2-lab2>span{white-space:nowrap}.sv2-pta .sv2-lab2>.sv2-ar{white-space:nowrap}',
 '.sv2-pta #sv2-vform .sv2-in:not(textarea),.sv2-pta .sv2-dur,.sv2-pta .sv2-seg{height:36px;min-height:36px;box-sizing:border-box}.sv2-pta input[type=date],.sv2-pta input[type=time]{font-family:var(--font-mono);font-size:12.5px;-webkit-appearance:none;appearance:none}.sv2-pta input::-webkit-date-and-time-value{text-align:left}',
 '.sv2-pta .sv2-dgrid{gap:12px;padding:6px 0}.sv2-pta .sv2-dgrid .cin,.sv2-pta .sv2-dgrid .csel,.sv2-pta .sv2-yn{height:34px;box-sizing:border-box;width:100%}',
 '.sv2-pta .sv2-seg .sv2-lab2{width:auto;justify-content:center;flex-wrap:nowrap;gap:6px}.sv2-pta .sv2-seg button.on .sv2-ar{color:#fff}',
 '.sv2-pta .sv2-f>.sv2-echo{position:absolute;top:100%;right:0;margin:0;min-height:0;font-size:10.5px;line-height:15px}',
 '.sv2-dur{display:flex;align-items:center;gap:8px;padding:0 10px;border:1px dashed var(--border2);border-radius:6px;background:var(--bg);color:var(--text);min-width:0;overflow:hidden;white-space:nowrap}.sv2-dur b{font:500 14px var(--font-mono)}.sv2-dur small{font-size:11.5px;color:var(--text3)}.sv2-dur.bad{border-color:var(--red);background:var(--red-bg);color:var(--red);font-size:12.5px;font-weight:500}',
-'.sv2-pta .sv2-derw .sv2-derived{height:36px}',
+'.sv2-dt{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);height:36px;box-sizing:border-box;border:1px solid var(--border2);border-radius:6px;background:var(--card);overflow:hidden}.sv2-dt:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px rgba(30,107,58,.15)}.sv2-dt:has(.invalid){border-color:var(--red)}',
+'.sv2-pta #sv2-vform .sv2-dt .sv2-in{height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;outline:none;min-width:0;width:100%;margin:0;padding:0 4px 0 8px;font-family:var(--font-body);font-variant-numeric:tabular-nums;letter-spacing:0}.sv2-dt input::-webkit-datetime-edit{padding:0}.sv2-dt input::-webkit-datetime-edit-fields-wrapper{padding:0}.sv2-pta #sv2-vform .sv2-dt .sv2-in+.sv2-in{border-left:1px solid var(--border2)}.sv2-dt input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:13px;height:13px}.sv2-pta #sv2-vform .sv2-dt .sv2-in:focus{background:var(--bg)}',
+'@media (min-width:701px) and (max-width:900px){.sv2-pta #sv2-vform .sv2-dt .sv2-in{padding:0 3px 0 5px;letter-spacing:-.6px}.sv2-dt input::-webkit-calendar-picker-indicator{width:11px;height:11px}}',
+'.sv2-pta .sv2-tyf .sv2-seg button{padding:0 2px;min-width:0}.sv2-pta .sv2-tyf .sv2-seg .sv2-lab2{display:grid;gap:0;justify-items:center;line-height:1.15;font-size:12px}.sv2-pta .sv2-tyf .sv2-seg .sv2-lab2>.sv2-ar{font-size:10.5px;text-align:center}',
 '.sv2-yn{display:flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}.sv2-yn button{flex:1;min-width:0;border:0;background:var(--card);color:var(--text);font:500 12.5px var(--font-body);cursor:pointer;padding:0 4px;white-space:nowrap}.sv2-yn button+button{border-left:1px solid var(--border2)}.sv2-yn button.on{background:var(--accent);color:#fff}.sv2-yn button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.sv2-yn button:disabled{cursor:default;opacity:.75}',
 '.sv2-np{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.sv2-pta .sv2-np .sv2-f{justify-content:flex-start}.sv2-np textarea.sv2-in{flex:1 1 auto;min-height:132px;resize:vertical;line-height:1.5}.sv2-np label small{text-transform:none;letter-spacing:0;font-weight:400}',
 '.sv2-phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}.sv2-ph{min-width:0;display:grid;gap:4px;align-content:start}.sv2-ph .im{position:relative;height:96px;border:1px solid var(--border,#d0cbbe);border-radius:8px;overflow:hidden;background:var(--bg2,#e8e4da)}.sv2-ph.bad .im{border-color:var(--red)}',
@@ -407,13 +410,13 @@ var CSS=[
 '.sv2-phbox button{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:20px;line-height:1;cursor:pointer;flex:none}.sv2-phbox .x{position:absolute;top:14px;right:14px}.sv2-phbox .br{display:flex;align-items:center;gap:14px;max-width:100%}.sv2-phbox .cp{text-align:center;min-width:60px;overflow-wrap:anywhere}.sv2-phbox .cp small{display:block;opacity:.7;font-size:11px}',
 '.sv2-ty{display:inline-block;font-size:10.5px;font-weight:500;line-height:16px;padding:0 7px;border-radius:20px;background:var(--green-bg,#e8f5ec);color:var(--green,#1e6b3a);margin-right:6px}.sv2-cx{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.sv2-cx .sv2-ty{margin:0}',
 '.sv2 .nw{white-space:nowrap}.sv2-tbl .sv2-cx{margin:4px 0 3px;flex-wrap:nowrap}.sv2-tbl .sv2-cx .sv2-tg{white-space:nowrap}.sv2-tbl .sv2-crt{display:flex;flex-wrap:wrap;gap:0 8px}.sv2-pta .sv2-tbl .sv2-w{display:inline-block}',
-'@media (max-width:360px){.sv2-pta #sv2-vform input[type=date],.sv2-pta #sv2-vform input[type=time]{letter-spacing:-1px!important;padding-left:6px!important;padding-right:2px!important}.sv2-pta .sv2-seg .sv2-lab2{gap:4px;font-size:12px}}.sv2pv .sv2-w{white-space:nowrap;letter-spacing:-.3px;padding-left:4px;padding-right:4px}',
+'@media (max-width:360px){}.sv2pv .sv2-w{white-space:nowrap;letter-spacing:-.3px;padding-left:4px;padding-right:4px}',
 '.sv2pv-chip.ty{background:var(--green-bg,#e8f5ec);color:var(--green,#1e6b3a)}.sv2pv-note{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg,#faf9f5);border:1px solid var(--border,#ddd);border-radius:10px;padding:10px 12px}',
 '.sv2pv-rl{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,.8fr) minmax(0,1fr);gap:12px;align-items:center}.sv2pv-rl .s{border:1px solid var(--border,#ddd);border-radius:10px;padding:8px 12px;background:var(--bg,#faf9f5);min-width:0}.sv2pv-rl .s span{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)}.sv2pv-rl b{font:500 13px var(--font-mono,monospace)}.sv2pv-rl .d{text-align:center;border-bottom:2px solid var(--accent);padding-bottom:4px;color:var(--accent)}.sv2pv-rl .d b{font-size:16px}.sv2pv-rl .d small{display:block;font-size:11px;color:var(--text3)}',
-'@media (max-width:1400px){.sv2-pta .sv2-f label .sv2-lab2,.sv2-pta .sv2-dlab .sv2-lab2{display:grid;grid-template-columns:minmax(0,1fr);gap:0;line-height:1.35}.sv2-pta .sv2-seg .sv2-lab2{display:inline-flex}.sv2-pta .sv2-lab2>span,.sv2-pta .sv2-lab2>.sv2-ar{overflow:hidden;text-overflow:ellipsis}.sv2-pta .sv2-lab2>.sv2-ar{text-align:left}}',
-'@media (max-width:1100px){.sv2-pta .sv2-derw .sv2-derived{height:auto}}@media (max-width:700px){.sv2-pta .sv2-f label,.sv2-pta .sv2-dlab{text-transform:none;letter-spacing:0;font-size:11.5px}.sv2-pta .sv2-lab2>.sv2-ar{font-size:11.5px}.sv2-pta .sv2-seg .sv2-ar{font-size:12px}}',
+'@media (max-width:1400px){.sv2-pta .sv2-f label .sv2-lab2,.sv2-pta .sv2-dlab .sv2-lab2{display:grid;grid-template-columns:minmax(0,1fr);gap:0;line-height:1.35}.sv2-pta .sv2-lab2>span,.sv2-pta .sv2-lab2>.sv2-ar{overflow:hidden;text-overflow:ellipsis}.sv2-pta .sv2-lab2>.sv2-ar{text-align:left}}',
+'@media (max-width:700px){.sv2-pta .sv2-f label,.sv2-pta .sv2-dlab{text-transform:none;letter-spacing:0;font-size:11.5px}.sv2-pta .sv2-lab2>.sv2-ar{font-size:11.5px}.sv2-pta .sv2-seg .sv2-ar{font-size:12px}}',
 '.sv2-pta .sv2-lcard .cin,.sv2-pta .sv2-lcard .csel,.sv2-pta .sv2-lcard .sv2-yn{height:44px;min-height:44px;box-sizing:border-box;width:100%}.sv2-pta .sv2-lcard .lb{gap:20px 10px;padding-bottom:14px}.sv2-pta .sv2-lcard .lb .sv2-echo{position:absolute;top:100%;right:0;margin:0;min-height:0;font-size:10.5px;line-height:16px}',
-'@media (max-width:700px){.sv2-pta #sv2-vform .sv2-in:not(textarea),.sv2-pta .sv2-dur,.sv2-pta .sv2-seg{height:44px;min-height:44px;box-sizing:border-box;width:100%}.sv2-pta #sv2-vform input[type=date],.sv2-pta #sv2-vform input[type=time]{font-size:15px;padding-left:8px;padding-right:6px}.sv2-pta .sv2-grid{gap:20px 12px}.sv2-np{grid-template-columns:minmax(0,1fr)}.sv2-pta .sv2-ph .cin{height:40px;min-height:40px;font-size:16px}.sv2 .sv2-f label.sv2-phadd{height:140px}.sv2-ph .rm{width:32px;height:32px}.sv2pv-rl{grid-template-columns:minmax(0,1fr)}.sv2pv-b{grid-template-columns:minmax(0,1fr)}.sv2pv-sec{min-width:0}}'
+'@media (max-width:700px){.sv2-pta #sv2-vform .sv2-in:not(textarea),.sv2-pta .sv2-dur,.sv2-pta .sv2-seg{height:44px;min-height:44px;box-sizing:border-box;width:100%}.sv2-pta .sv2-dt{height:44px}.sv2-pta .sv2-tyf,.sv2-pta .sv2-duf,.sv2-pta .sv2-f:has(>.sv2-dt){grid-column:1/-1}.sv2-pta .sv2-grid{grid-auto-flow:dense}.sv2-pta #sv2-vform .sv2-dt .sv2-in{height:100%;min-height:0;padding:0 8px 0 10px}.sv2-pta .sv2-tyf .sv2-seg .sv2-lab2{font-size:13px}.sv2-pta .sv2-tyf .sv2-seg .sv2-lab2>.sv2-ar{font-size:11.5px}.sv2-pta .sv2-grid{gap:20px 12px}.sv2-np{grid-template-columns:minmax(0,1fr)}.sv2-pta .sv2-ph .cin{height:40px;min-height:40px;font-size:16px}.sv2 .sv2-f label.sv2-phadd{height:140px}.sv2-ph .rm{width:32px;height:32px}.sv2pv-rl{grid-template-columns:minmax(0,1fr)}.sv2pv-b{grid-template-columns:minmax(0,1fr)}.sv2pv-sec{min-width:0}}'
 ].join('\n');
 function injectCss(){
   if(document.getElementById('sv2-css'))return;
@@ -834,26 +837,21 @@ function createInstance(host,O){
   }
   function ptaHeaderHTML(){
     var seg=function(v,en,arb,on){return '<button type="button"'+(on?' class="on"':'')+' data-act="tmode" data-v="'+v+'" aria-pressed="'+(on?'true':'false')+'">'+ar(en,arb)+'</button>';};
-    var pair=function(lab,id,arb,o){return fld(ar(lab,arb),id,o.t,o);};
+    /* one moment = one pill: date | time */
+    var dt=function(lab,d,t,dn,tn,req,after){return '<div class="sv2-f"><label for="sv2-'+d+'">'+lab+'</label><div class="sv2-dt"><input class="sv2-in" id="sv2-'+d+'" type="date" autocomplete="off" aria-label="'+dn+'"'+(req?' data-req="1" data-chg="'+d+'"':'')+'><input class="sv2-in" id="sv2-'+t+'" type="time" autocomplete="off" aria-label="'+tn+'"></div>'+(after||'')+'</div>';};
     return ''+
      '<div class="sv2-st">Voyage <small id="sv2-lockhint" hidden>· shipment reference + date locked while editing <button type="button" class="sv2-lkchg" data-act="renameVoy" id="sv2-lkchg">Change…</button></small></div>'+
      '<div class="sv2-grid">'+
-      '<div class="sv2-f sv2-w2"><label>'+ar('Shipment type <span class="req">*</span>','نوع الشحن')+'</label><div class="sv2-seg" role="group" aria-label="Shipment type">'+
+      '<div class="sv2-f sv2-tyf"><label>'+ar('Shipment type <span class="req">*</span>','نوع الشحن')+'</label><div class="sv2-seg" role="group" aria-label="Shipment type">'+
         seg('container','Container','حاوية',1)+seg('truck','Truck','براد')+seg('vessel','Vessel','مركب')+'</div><input type="hidden" id="sv2-tmode" value="container"></div>'+
       '<div id="sv2-cwrap" class="sv2-fw">'+fld(ar('Container No. <span class="req">*</span>','رقم الحاوية'),'container','text',{mono:1,ph:'e.g. MNBU 9188741'}).replace('<input ','<input data-req="1" ')+'</div>'+
       '<div id="sv2-vwrap" class="sv2-fw" hidden>'+fld(ar('Vessel name <span class="req">*</span>','اسم المركب'),'vessel')+'</div>'+
       fld(ar('Truck No. <span class="req" id="sv2-truckreq" hidden>*</span>','رقم العربية'),'truck','text',{mono:1,ph:'e.g. 7546/8786'})+
-      sel(ar('Packing station','محطة التعبئة'),'station')+sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason')+
       '<div id="sv2-ccwrap" class="sv2-fw">'+fld(ar('Container count','عدد الحاويات'),'ccount','text',{mono:1,inputmode:'numeric'})+'</div>'+
-     '</div>'+
-     '<div class="sv2-st">Receiving &amp; loading</div>'+
-     '<div class="sv2-grid">'+
-      '<div class="sv2-f"><label for="sv2-rdate">'+ar('<span id="sv2-rlab">Container received empty</span>','<span id="sv2-rlaba">استلام الحاوية فارغة</span>')+'</label><input class="sv2-in" id="sv2-rdate" type="date" autocomplete="off"></div>'+
-      pair('Received time','rtime','وقت الاستلام',{t:'time'})+
-      fld(ar('Loading date <span class="req">*</span>','تاريخ التحميل'),'ldate','date',{chg:'ldate'}).replace('<input ','<input data-req="1" ')+
-      pair('Loading time','ltime','وقت التحميل',{t:'time'})+
-      '<div class="sv2-f sv2-w2"><label>'+ar('Receiving to loading','المدة من الاستلام إلى التحميل')+'</label><div class="sv2-dur" id="sv2-dur" role="status" aria-live="polite"></div></div>'+
-      '<div class="sv2-f sv2-w2 sv2-derw"><div class="sv2-derived">Auto · Month <b id="sv2-dmonth">—</b> · Week <b id="sv2-dweek">—</b></div></div>'+
+      dt(ar('<span id="sv2-rlab">Container received empty</span>','<span id="sv2-rlaba">استلام الحاوية فارغة</span>'),'rdate','rtime','Received empty, date','Received empty, time')+
+      dt(ar('Loading <span class="req">*</span>','التحميل'),'ldate','ltime','Loading date','Loading time',1,'<div class="sv2-echo"><span id="sv2-dmonth">—</span> · Week <span id="sv2-dweek">—</span></div>')+
+      '<div class="sv2-f sv2-duf"><label>'+ar('Receiving to loading','من الاستلام إلى التحميل')+'</label><div class="sv2-dur" id="sv2-dur" role="status" aria-live="polite"></div></div>'+
+      sel(ar('Packing station','محطة التعبئة'),'station')+sel(ar('Sector','القطاع'),'sector')+sel(ar('Crop season','الموسم'),'pseason')+
      '</div>'+
      '<div class="sv2-st">Weighing</div>'+
      '<div class="sv2-grid">'+
@@ -883,7 +881,7 @@ function createInstance(host,O){
   function durProblem(){var rd=val('rdate'),rt=val('rtime'),ld=val('ldate'),lt=val('ltime');
     if(rt&&!rd)return 'Pick the received date too';var m=durMin(rd,rt,ld,lt);return (rd&&ld&&rd>ld)||(m!=null&&m<0)?'Loading is before receiving':'';}
   function paintDur(){var d=el('dur');if(!d)return;var bad=durProblem(),m=durMin(val('rdate'),val('rtime'),val('ldate'),val('ltime'));
-    d.classList.toggle('bad',!!bad);d.innerHTML=bad?esc(bad):m==null?'<small>Fills in from the dates and times</small>':'<b>'+durTxt(m)+'</b><small>hours : minutes</small>';}
+    d.classList.toggle('bad',!!bad);d.innerHTML=bad?esc(bad):m==null?'<small>Fills in automatically</small>':'<b>'+durTxt(m)+'</b><small>hours : minutes</small>';}
   /* ---- shipment photos: private bucket shipment-photos; the shipment stores [{path,caption}] */
   var PH_BUCKET='shipment-photos',PH_MAX=20,PHOTOS=[],PH_URL={},PH_ROOTS=[];
   function phRid(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
