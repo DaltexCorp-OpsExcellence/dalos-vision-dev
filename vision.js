@@ -8653,7 +8653,7 @@ var ROLES = {
                 perms:{viewFG:true, createFG:true, editFG:true, approveFG:true,viewClientQC:true,createClientQC:false,viewExport:false,viewAnalytics:true,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:true, allPackhouses:false, viewShipments:false}},
   /* 2026-12-29 (Tarek): opens Shipments only, for the departments ticked per person; edits only the fields ticked for the role (Users > Set fields for this role) */
   shipments_doc:{label:'Shipments Doc',       color:'#1f5a66',badge:'#2a6f7a',
-                perms:{viewFG:false,createFG:false,editFG:false,approveFG:false,viewClientQC:false,createClientQC:false,viewExport:false,viewAnalytics:false,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:false,allPackhouses:false, viewShipments:true}},
+                perms:{viewFG:false,createFG:false,editFG:false,approveFG:false,viewClientQC:false,createClientQC:false,viewExport:false,viewAnalytics:false,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:false,allPackhouses:false, viewShipments:true, editShipmentFields:true}},
   inspector:   {label:'Inspector',            color:'#3a6a3a',badge:'#5a9a5a',
                 perms:{viewFG:true, createFG:true, editFG:true ,approveFG:false,viewClientQC:false,createClientQC:false,viewExport:false,viewAnalytics:false,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:false,allPackhouses:false, viewShipments:false}},
   commercial:  {label:'Commercial / Export',  color:'#7a5010',badge:'#b87820',
@@ -8676,7 +8676,7 @@ var PERM_LABELS = {
   viewFG:'View inspections',createFG:'Create inspections',editFG:'Edit inspections',
   approveFG:'Approve / reject',viewClientQC:'View client reports',createClientQC:'Submit client reports',
   viewExport:'Export data',viewAnalytics:'Analytics dashboard',viewAdmin:'User management',viewConfig:'System configuration',
-  viewEscalation:'Board review / escalation queue',escalate:'Escalate batches',allPackhouses:'All packhouses',viewShipments:'View shipments',editShipments:'Shipments — enter & edit (Manage)',viewCRM:'CRM — claims & regions (view)',
+  viewEscalation:'Board review / escalation queue',escalate:'Escalate batches',allPackhouses:'All packhouses',viewShipments:'View shipments',editShipments:'Shipments — enter & edit (Manage)',editShipmentFields:'Shipments — change selected fields',/* display-only: the fields themselves are ticked in Users > Set fields for this role */viewCRM:'CRM — claims & regions (view)',
   editCRM:'CRM — raise/edit claims, grade, redirect',viewLeads:'Leads — view',editLeadStatus:'Leads — change status & add notes',manageLeads:'Leads — full management (create, import, assign, campaigns)'
 };
 var INITIAL_USERS = []; /* Demo users removed — users load from Supabase */
