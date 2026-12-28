@@ -653,7 +653,9 @@ function createInstance(host,O){
   var SEASON_NAME=O.seasonName||'';
   var dead=false;
   /* 2026-11-26 step 2 (Tarek): people without edit rights get Manage read-only (list + open a shipment to view; no New/Save/Delete) */
-  var RO=!!O.readOnly;
+  /* 2026-12-29 (Tarek): Shipments Doc role. O.docFields = the ticked fields; shipments_doc.js opens those and locks the rest (DOC below). */
+  var DOCK=Array.isArray(O.docFields)&&window.SV2Doc?O.docFields:null,DOC=null;
+  var RO=!!O.readOnly&&!DOCK;
   function isCitrus(){return PRODUCT==='citrus';}
   function regionOn(){return isCitrus()&&salesRegionFlag();}
   function regionLive(){return regionOn()&&REF.sregions.length>0;}   /* the DB step is applied: the list has values */
@@ -678,6 +680,7 @@ function createInstance(host,O){
   function bannerInner(){
     if(OC&&!OC_WRITES)return '<span aria-hidden="true">✎</span><span>'+OC_PENDING+'.</span>';
     /* 2026-11-26: Manage is the main page now (no longer a test sandbox) */
+    if(DOC)return '<span aria-hidden="true">✎</span><span><b>Shipments Doc.</b> You can open every shipment. '+esc(DOC.names())+'</span>';
     if(RO)return '<span aria-hidden="true">👁</span><span><b>View only.</b> You can open and read shipments here. Ask an admin for edit rights to add or change them.</span>';
     return '<span aria-hidden="true">✎</span><span><b>Shipments are entered here.</b> Reports and Analytics still read the old shipment records until they are switched over.</span>';}
   function q(sel){return host.querySelector(sel);}
@@ -718,11 +721,11 @@ function createInstance(host,O){
 
   /* ---------------------------------------------------------- markup */
   host.innerHTML=
-  '<div class="sv2'+(OC?' sv2-oc':'')+(PV2?' sv2-pv2':'')+(PTA?' sv2-pta':'')+(RO?' sv2-ro':'')+'">'+
+  '<div class="sv2'+(OC?' sv2-oc':'')+(PV2?' sv2-pv2':'')+(PTA?' sv2-pta':'')+(RO?' sv2-ro':'')+(DOCK?' sv2-doc':'')+'">'+
    '<div class="sv2-view on" id="sv2-vlist">'+
     '<div class="sv2-banner" id="sv2-banner">'+bannerInner()+'</div>'+
     '<div class="sv2-toolbar">'+
-     '<div class="sv2-search" id="sv2-searchwrap"><input id="sv2-q" type="search" placeholder="'+(OC?'Search container, crop, client, station, variety, farm, grade…':PT?'Search container, client, station, variety, pivot, farm, lot, grade…':'Search container, client, vessel…')+'" title="'+(OC?'Search container, crop, client, station, variety, farm, grade':PT?'Search container, client, station, variety, pivot, farm, lot, grade':'Search container, client, vessel, booking, invoice, lot, port')+'" autocomplete="off" aria-label="Search shipments"><button type="button" class="sv2-clr" data-act="clearQ" aria-label="Clear search">✕</button></div>'+
+     '<div class="sv2-search" id="sv2-searchwrap"><input id="sv2-q" type="search" placeholder="'+(PT?'Search container, invoice, permit, lot, client…':'Search container, invoice, lot, client…')+'" title="'+(OC?'Search container, invoice, permit, lot, client, station, variety, farm, grade':PT?'Search container, invoice, permit, lot, quarantine code, client, station, variety, pivot, farm, grade':'Search container, invoice, lot, client, vessel, booking, port')+'" autocomplete="off" aria-label="Search shipments"><button type="button" class="sv2-clr" data-act="clearQ" aria-label="Clear search">✕</button></div>'+
      '<span class="sv2-fsels" id="sv2-facets"></span>'+
      '<button type="button" class="sv2-reset" id="sv2-resetbtn" data-act="resetAll">Reset filters</button>'+
      '<span class="sv2-sp"></span>'+
@@ -730,6 +733,7 @@ function createInstance(host,O){
      ((OC||PTM)&&window.SV2Ref?'<button type="button" class="sv2-btn sec" data-act="ocConfig" id="sv2-occfg"'+(O.canConfigure?'':' hidden')+'>Configurations</button>':'')+   /* 2026-12-22: + Potatoes (its own lists) */   /* 2026-12-14: + the product's list editor (shown after the rights check) */
      '<span class="sv2-vsw" role="group" aria-label="List view"><button type="button" data-act="view" data-v="container" id="sv2-vcont">By container</button>'+
      '<button type="button" data-act="view" data-v="rows" id="sv2-vrows">All rows</button></span>'+
+     (window.SV2Doc?'<button type="button" class="sv2-btn sec" data-act="recent">Recent changes</button>':'')+
      '<button type="button" class="sv2-btn" data-act="openCreate">+ New shipment</button>'+
     '</div>'+
     '<div class="sv2-kpi" id="sv2-kpi" role="group" aria-label="Totals for the shipments shown"></div>'+
@@ -966,7 +970,8 @@ function createInstance(host,O){
     var H=window.DalosHeic;if(H&&window.ReactDOM&&ReactDOM.createRoot&&H.isHeic({src:url,name:name})){var rt=ReactDOM.createRoot(box);PH_ROOTS.push({box:box,rt:rt});rt.render(React.createElement(H.Img,{src:url,name:name,alt:alt,'data-small':small?1:undefined}));return;}
     var im=document.createElement('img');im.src=url;im.alt=alt;im.onerror=function(){box.innerHTML='<span class="sv2-phw">Can’t show photo</span>';};box.innerHTML='';box.appendChild(im);}
   function phSweep(){PH_ROOTS=PH_ROOTS.filter(function(x){if(document.contains(x.box))return true;setTimeout(function(){x.rt.unmount();},0);return false;});}
-  function phPaint(){var w=el('phs');if(!w)return;phCaps();
+  function phRO(){return RO||!!(DOC&&!DOC.ok('h:photos'));}
+  function phPaint(){var w=el('phs');if(!w)return;phCaps();var RO=phRO();
     w.innerHTML=PHOTOS.map(function(p,i){return '<div class="sv2-ph'+(p.status==='failed'?' bad':'')+'"><div class="im"><button type="button" class="vw" data-act="phView" data-i="'+i+'" aria-label="View photo '+(i+1)+'"></button>'+
         (p.status==='uploading'?'<span class="st">Uploading…</span>':p.status==='failed'?'<button type="button" class="st rt" data-act="phRetry" data-i="'+i+'">Not uploaded, retry</button>':'')+
         (RO?'':'<button type="button" class="rm" data-act="phRemove" data-i="'+i+'" aria-label="Remove photo '+(i+1)+'">✕</button>')+'</div>'+
@@ -1540,7 +1545,11 @@ function createInstance(host,O){
   function cbBlur(e){if(!PV2||!CB.cur||e.target!==CB.cur.inp)return;var c=CB.cur;cbClose();cbCommit(c);}
   function cbSync(){if(PV2)setTimeout(pv2Combos,0);}   /* a value set by 'Not in list?' / Cancel shows in its box */
   function cbScroll(e){var t=e&&e.target;if(CB.cur&&!(CB.pop&&t&&t.nodeType===1&&CB.pop.contains(t)))cbPlace();}   /* scroll target can be the document / window */
-  function lockRO(){if(!RO)return;qa('#sv2-vform input,#sv2-vform select,#sv2-vform textarea').forEach(function(f){f.disabled=true;});var t=el('ftitle');if(t)t.textContent='View shipment';}
+  function lockRO(){if(DOC){DOC.lock();return;}if(!RO)return;qa('#sv2-vform input,#sv2-vform select,#sv2-vform textarea').forEach(function(f){f.disabled=true;});var t=el('ftitle');if(t)t.textContent='View shipment';}
+  /* Shipments Doc: a line opens by itself when one of its ticked fields sits in the folded part */
+  function docOpen(){if(!DOC||!DOC.hasLines||!LINES.length)return;var t=document.createElement('table'),nr=isNarrow();
+    if(!nr){t.innerHTML='<tbody>'+(PV2?pv2RowHTML:OC?ocRowHTML:PT?ptRowHTML:rowHTML_line)(LINES[0],0)+'</tbody>';var dt=t.querySelector('tr.det');if(!dt||!DOC.linePart(dt))return;}
+    LINES.forEach(function(_d,i){openRows[i]=true;});}
   function renderLines(){
     setTimeout(lockRO,0);
     if(PT){
@@ -1701,8 +1710,8 @@ function createInstance(host,O){
   }
   /* ---------------------------------------------------------- dirty / leave */
   function setDirty(on){if(DIRTY===on)return;DIRTY=on;var c=el('dirty');if(c)c.classList.toggle('on',on);if(O.onDirty)O.onDirty(on);}
-  function confirmLeave(){return !DIRTY||window.confirm('You have unsaved changes. Leave without saving?');}
-  function onBeforeUnload(e){if(DIRTY){e.preventDefault();e.returnValue='';return '';}}
+  function confirmLeave(){return !(DIRTY||(DOC&&DOC.dirty()))||window.confirm('You have unsaved changes. Leave without saving?');}
+  function onBeforeUnload(e){if(DIRTY||(DOC&&DOC.dirty())){e.preventDefault();e.returnValue='';return '';}}
   window.addEventListener('beforeunload',onBeforeUnload);
 
   /* ---------------------------------------------------------- header helpers */
@@ -1858,9 +1867,35 @@ function createInstance(host,O){
   function keepHeader(){var k={status:val('status'),client:val('client'),subclient:val('subclient'),pack_house_departure:val('packdep')};KEEP_TEXT.forEach(function(id){k[id]=val(id);});return k;}
   function restoreHeader(k){fillHeaderSelects({status:k.status,client:k.client,subclient:k.subclient,pack_house_departure:k.pack_house_departure});
     KEEP_TEXT.forEach(function(id){var e=el(id);if(e)e.value=k[id]||'';});syncCtxStatus();setDirty(false);}
+  /* what goes to the server: tidies the header in place, returns the lines (full save and the Shipments Doc save share it) */
+  function outLines(hdr){
+    var lines=LINES.map(function(d){var c=Object.assign({},d);Object.keys(c).forEach(function(k){if(k.charAt(0)==='_')delete c[k];});Object.keys(NUMKEYS).forEach(function(k){if(c[k]!=null&&c[k]!=='')c[k]=asciiDigits(c[k]);});delete c.carton_gross_weight_raw;
+      if(OC&&c.variety)c.variety=ocVarStore(c.variety);   /* 2026-11-26: Arabic shown, English name saved */
+      /* "Packed at" left as "Same as loaded at" on a NEW line takes the header pack house (stored lines are never changed this way) */
+      if(!PT&&!c.id&&!String(c.pack_house||'').trim()&&hdr.pack_house_departure)c.pack_house=hdr.pack_house_departure;
+      return c;});
+    if(hdr.container_count)hdr.container_count=asciiDigits(hdr.container_count);
+    if(hdr.total_cartons)hdr.total_cartons=asciiDigits(hdr.total_cartons);
+    if(hdr.pascol_weight)hdr.pascol_weight=asciiDigits(hdr.pascol_weight);
+    /* new intake columns only go to the server once the DB package is applied (flag on) */
+    if(!INTAKE){delete hdr.planned_loading_date;delete hdr.total_cartons;delete hdr.pascol_weight;
+      lines.forEach(function(c){delete c.packing_factor;});}
+    /* DB v0.4: Packing Net Weight goes out under the new JSON key packing_net_weight (the RPCs still accept the old key
+       packing_factor; if both are sent the new one wins). The DB column and the maths keep the name packing_factor. */
+    if(INTAKE)lines.forEach(function(c){if('packing_factor' in c){c.packing_net_weight=c.packing_factor;delete c.packing_factor;}});
+    /* DB v0.4 (Anna S5): an empty carton gross is sent as null, never '' (the RPC stores NULL either way, but '' also landed
+       in raw_data 'Carton Gross Weight' as an empty string on new rows; null is dropped there) */
+    lines.forEach(function(c){if(c.carton_gross_weight!=null&&String(c.carton_gross_weight).trim()==='')c.carton_gross_weight=null;});
+    /* r2 P2: flag on (citrus) Pascol is one value per container. No per-line Pascol input; each line's pascol_weight
+       is the header value (the same value the server writes to every sibling's pascol_weight column), never a
+       stale per-line value from an untouched old row. */
+    if(INTAKE&&isCitrus()&&'pascol_weight' in hdr)lines.forEach(function(c){c.pascol_weight=hdr.pascol_weight;});
+    return lines;
+  }
   function submitShip(){
     if(RO)return;
     if(SAVING)return;
+    if(DOC){SAVE_NEW=false;DOC.save();return;}   /* ticked fields only, through update_shipment_v2_fields */
     clearFormError();TRIED=true;
     var bd=qa('#sv2-vform .sv2-dmyt').filter(function(e){if(!e._dmyTidy)return false;e._dmyTidy();return e.hasAttribute('data-baddate')&&!e.closest('[hidden]');})[0];   /* half-typed date: never saved as empty */
     if(bd){SAVE_NEW=false;var bl=bd.getAttribute('aria-label')||((bd.closest('.sv2-f')||bd).querySelector('label')||{}).textContent||'Date';showFormError(bl.replace(/\s*\*\s*/,' ').trim()+': write the date as dd/mm/yyyy.');bd.focus();return;}
@@ -1895,27 +1930,7 @@ function createInstance(host,O){
       hdr.season_id=SEASON;
     }
     SEASON_OK=false;
-    var lines=LINES.map(function(d){var c=Object.assign({},d);Object.keys(c).forEach(function(k){if(k.charAt(0)==='_')delete c[k];});Object.keys(NUMKEYS).forEach(function(k){if(c[k]!=null&&c[k]!=='')c[k]=asciiDigits(c[k]);});delete c.carton_gross_weight_raw;
-      if(OC&&c.variety)c.variety=ocVarStore(c.variety);   /* 2026-11-26: Arabic shown, English name saved */
-      /* "Packed at" left as "Same as loaded at" on a NEW line takes the header pack house (stored lines are never changed this way) */
-      if(!PT&&!c.id&&!String(c.pack_house||'').trim()&&hdr.pack_house_departure)c.pack_house=hdr.pack_house_departure;
-      return c;});
-    if(hdr.container_count)hdr.container_count=asciiDigits(hdr.container_count);
-    if(hdr.total_cartons)hdr.total_cartons=asciiDigits(hdr.total_cartons);
-    if(hdr.pascol_weight)hdr.pascol_weight=asciiDigits(hdr.pascol_weight);
-    /* new intake columns only go to the server once the DB package is applied (flag on) */
-    if(!INTAKE){delete hdr.planned_loading_date;delete hdr.total_cartons;delete hdr.pascol_weight;
-      lines.forEach(function(c){delete c.packing_factor;});}
-    /* DB v0.4: Packing Net Weight goes out under the new JSON key packing_net_weight (the RPCs still accept the old key
-       packing_factor; if both are sent the new one wins). The DB column and the maths keep the name packing_factor. */
-    if(INTAKE)lines.forEach(function(c){if('packing_factor' in c){c.packing_net_weight=c.packing_factor;delete c.packing_factor;}});
-    /* DB v0.4 (Anna S5): an empty carton gross is sent as null, never '' (the RPC stores NULL either way, but '' also landed
-       in raw_data 'Carton Gross Weight' as an empty string on new rows; null is dropped there) */
-    lines.forEach(function(c){if(c.carton_gross_weight!=null&&String(c.carton_gross_weight).trim()==='')c.carton_gross_weight=null;});
-    /* r2 P2: flag on (citrus) Pascol is one value per container. No per-line Pascol input; each line's pascol_weight
-       is the header value (the same value the server writes to every sibling's pascol_weight column), never a
-       stale per-line value from an untouched old row. */
-    if(INTAKE&&isCitrus()&&'pascol_weight' in hdr)lines.forEach(function(c){c.pascol_weight=hdr.pascol_weight;});
+    var lines=outLines(hdr);
     setSaving(true);
     var call=(MODE==='edit')
       ?sb.rpc(OC?'edit_shipment_v2_othercrops_full':PT?'edit_shipment_v2_potato_full':'edit_shipment_v2_full',{p_header:hdr,p_lines:lines,p_deleted_ids:EDIT.deletedIds})
@@ -2015,13 +2030,15 @@ function createInstance(host,O){
       if(b&&b.getAttribute('data-m')==='ok'&&changed())doRename(cn,ld,ic.value,il.value);
     });
     modalEl.addEventListener('keydown',function(e){if(e.key==='Escape'&&!RENAMING)closeModal();if(e.key==='Enter'&&(e.target===ic||e.target===il)&&changed()&&!RENAMING)doRename(cn,ld,ic.value,il.value);});
+    if(DOC){modalEl.querySelector('#sv2-mt').textContent='Change '+lbl;il.closest('label').style.display='none';}   /* the loading date stays */
     document.body.appendChild(modalEl);ic.focus();ic.select();
   }
   function doRename(cn,ld,ncn,nld){
     RENAMING=true;
     var go=modalEl&&modalEl.querySelector('[data-m="ok"]'),er=modalEl&&modalEl.querySelector('.sv2-delerr');
     if(go){go.disabled=true;go.textContent='Changing…';}if(er)er.textContent='';
-    Promise.resolve(sb.rpc('rename_shipment_v2_voyage',{p_product:PRODUCT,p_container:cn,p_loaded:ld,p_new_container:ncn,p_new_loaded:nld,p_row_version:ROW_VERSION||null})).then(function(res){
+    Promise.resolve(DOC?sb.rpc('update_shipment_v2_container_no',{p_product:PRODUCT,p_container:cn,p_loaded:ld,p_new_container:ncn,p_row_version:ROW_VERSION||null})
+      :sb.rpc('rename_shipment_v2_voyage',{p_product:PRODUCT,p_container:cn,p_loaded:ld,p_new_container:ncn,p_new_loaded:nld,p_row_version:ROW_VERSION||null})).then(function(res){
       RENAMING=false;if(dead)return;
       if(res.error||!res.data||res.data.ok!==true){
         var m=res.error?friendlyErr(res.error):'Nothing was changed. Try again.';
@@ -2038,14 +2055,17 @@ function createInstance(host,O){
   }
 
   /* ---------------------------------------------------------- edit load */
+  function getShip(container,loaded){
+    return OC?sb.rpc('get_shipment_v2_othercrops_container',{p_container:container,p_loaded:loaded})
+                  :PT?sb.rpc('get_shipment_v2_potato_container',{p_container:container,p_loaded:loaded})
+                  :sb.rpc('get_shipment_v2_container',{p_container:container,p_loaded:loaded,p_product:PRODUCT});
+  }
   function loadForEdit(container,loaded){
     var my=++formSeq;
     clearFormError();blankHeader();setDep(false);LINES=[];RAWCGW={};openRows={};LOADED_IDS=[];ROW_VERSION='';syncDelBtn();renderLines();
     if(OC&&!OC_WRITES){showFormNote('Preview: opening saved Other crops shipments turns on after the database step.');return Promise.resolve();}
     setVoyageLock(true);showOverlay(true);
-    var getCall=OC?sb.rpc('get_shipment_v2_othercrops_container',{p_container:container,p_loaded:loaded})
-                  :PT?sb.rpc('get_shipment_v2_potato_container',{p_container:container,p_loaded:loaded})
-                  :sb.rpc('get_shipment_v2_container',{p_container:container,p_loaded:loaded,p_product:PRODUCT});
+    var getCall=getShip(container,loaded);
     return Promise.resolve(getCall).then(function(res){
       if(dead||my!==formSeq)return;
       showOverlay(false);
@@ -2067,7 +2087,7 @@ function createInstance(host,O){
           if(PV2&&!String(d.sack_colour||'').trim()&&String(d.jumbo_colour||'').trim()){d.sack_colour=d.jumbo_colour;d.jumbo_colour='';}   /* one Packaging colour field */
           return d;});
         if(!LINES.length)LINES=[blankLine()];
-        openRows={};renderLines();setDirty(false);pv2Lock(true);lockRO();
+        openRows={};docOpen();renderLines();setDirty(false);pv2Lock(true);lockRO();if(DOC)DOC.loaded();
         el('ftitle').textContent='Edit shipment';el('ctxref').textContent=h.container_number||container;setSeasonChip();return;
       }
       setv('container',h.container_number);setv('carta',h.carta);setv('ldate',h.loading_date);
@@ -2096,7 +2116,7 @@ function createInstance(host,O){
       LINES=lines.map(function(l){var d=blankLine();Object.keys(d).forEach(function(k){if(l[k]!=null)d[k]=NUMKEYS[k]?tidyNum(l[k]):String(l[k]);});d.id=l.id||null;
         if(!PT&&l.jde_code){d._jdeSaved=String(l.jde_code);d._jdeKey=jdeKey(d);}return d;});
       if(!LINES.length)LINES=[blankLine()];
-      openRows={};renderLines();setDirty(false);lockRO();
+      openRows={};docOpen();renderLines();setDirty(false);lockRO();if(DOC)DOC.loaded();
       el('ftitle').textContent='Edit shipment';el('ctxref').textContent=h.container_number||container;setSeasonChip();
     },function(e){if(dead||my!==formSeq)return;showOverlay(false);showFormError('Could not load '+container+' — '+friendlyErr(e),'retry');});
   }
@@ -2112,7 +2132,7 @@ function createInstance(host,O){
     showView('form');loadForEdit(c.ref,c.hdr.loaded);
   }
   function openCreate(){
-    if(RO)return;
+    if(RO||DOC)return;
     formSeq++;MODE='create';EDIT={container:null,loaded:null,deletedIds:[]};SEASON_OK=false;LOADED_IDS=[];ROW_VERSION='';syncDelBtn();
     blankHeader();setDep(false);fillHeaderSelects({status:''});deriveDate();if(LISTS&&LISTS.marks)LISTS.marks();
     if(CROP){ptFillDatalists();ocVarHint();}
@@ -2244,11 +2264,11 @@ function createInstance(host,O){
       c.hdr.portL=ocLabel(c.hdr.port,'port');c.hdr.vesselL=ocLabel(c.hdr.vessel,'transport');
       c.lines.forEach(function(l){l.farmL=ocLabel(l.farm,'farm');l.ptL=ocLabel(l.pt,'packing_type');});}
     if(OC){c._grade=uniq(c.lines.map(function(l){return l.grade;}));
-      var op=[c.ref,PV2?tmodeLbl(c.hdr.tmode):'',c.hdr.truck,c.hdr.crop,c.hdr.cropL,c.hdr.vesselL,c.hdr.carta,c.hdr.invoice,c.hdr.clientL,c.hdr.region,c.hdr.portL,c.hdr.dest,c.hdr.stationL,c.hdr.sector,c.hdr.season];
+      var op=[c.ref,PV2?tmodeLbl(c.hdr.tmode):'',c.hdr.truck,c.hdr.crop,c.hdr.cropL,c.hdr.vesselL,c.hdr.carta,c.hdr.invoice,c.hdr.permit,c.hdr.clientL,c.hdr.region,c.hdr.portL,c.hdr.dest,c.hdr.stationL,c.hdr.sector,c.hdr.season];
       c.lines.forEach(function(l){op.push(l.v,l.pivot,l.farmL,l.grade,l.ptL,l.size2,l.crop,l.brand,l.op,l.lot);});
       c._search=op.join('  ').toLowerCase();return;}
     if(PT){c._grade=uniq(c.lines.map(function(l){return l.grade;}));
-      var pp=[c.ref,c.hdr.truck,c.hdr.vessel,c.hdr.carta,c.hdr.invoice,c.hdr.client,c.hdr.region,c.hdr.port,c.hdr.dest,c.hdr.station,c.hdr.sector,c.hdr.season];
+      var pp=[c.ref,c.hdr.truck,c.hdr.vessel,c.hdr.carta,c.hdr.invoice,c.hdr.permit,c.hdr.client,c.hdr.region,c.hdr.port,c.hdr.dest,c.hdr.station,c.hdr.sector,c.hdr.season];
       c.lines.forEach(function(l){pp.push(l.v,l.pivot,l.farm,l.grade,l.ct,l.size2,l.crop,l.brand,l.op,l.lot,l.q);});
       if(PTA)pp.push(tmodeLbl(c.hdr.tmode),(c._x||{}).pc,(c._x||{}).notes);
       c._search=pp.join('  ').toLowerCase();return;}
@@ -2409,19 +2429,19 @@ function createInstance(host,O){
   function lineRowHTML(x){
     var c=x.c,l=x.l,i=DATA.indexOf(c);
     if(PV2)return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span></td><td>'+fmtDate(c.hdr.loaded)+'</td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'</td><td>'+fmtDate(c.hdr.loaded)+'</td>'+
       '<td>'+hl(OC?(c.hdr.clientL||'—'):(c.hdr.client||'—'))+'</td><td>'+hl(OC?ocVarShow(l.v)||'—':(l.v||'—'))+(OC&&c.hdr.cropL?'<span class="sv2-sub">'+hl(c.hdr.cropL)+'</span>':'')+'</td>'+
       '<td>'+hl(l.ft||'—')+'<span class="sv2-sub">'+hl(OC?(l.farmL||''):(l.farm||''))+(l.pivot?' · pivot '+hl(l.pivot):'')+'</span></td><td>'+hl(l.grade||'—')+'</td>'+
       '<td>'+hl(OC?(l.ptL||'—'):(l.ct||'—'))+'</td><td class="num">'+(l.ctn?Number(l.ctn).toLocaleString():'—')+'</td><td class="num">'+(l.pw==null?'—':esc(l.pw))+'</td>'+
       '<td class="num">'+fmtT(l.net)+'</td></tr>';
     if(PT)return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span></td><td>'+fmtDate(c.hdr.loaded)+'</td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'</td><td>'+fmtDate(c.hdr.loaded)+'</td>'+
       '<td>'+hl(OC?(c.hdr.clientL||'—'):(c.hdr.client||'—'))+'</td><td>'+hl(l.v||'—')+(OC&&c.hdr.cropL?'<span class="sv2-sub">'+hl(c.hdr.cropL)+'</span>':'')+'</td>'+
       '<td>'+hl(l.pivot||'—')+'<span class="sv2-sub">'+hl(OC?(l.farmL||''):(l.farm||''))+'</span></td><td>'+hl(l.grade||'—')+'</td>'+
       '<td>'+hl(OC?(l.ptL||'—'):(l.ct||'—'))+'</td><td class="num">'+(l.pal==null?'—':l.pal)+'</td><td class="num">'+(l.ctn==null?'—':Number(l.ctn).toLocaleString())+'</td>'+
       '<td class="num">'+fmtT(l.net)+'</td></tr>';
     return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span></td><td class="mono">'+hl(c.hdr.carta||'—')+'</td><td class="mono">'+hl(c.hdr.invoice||'—')+'</td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'</td><td class="mono">'+hl(c.hdr.carta||'—')+'</td><td class="mono">'+hl(c.hdr.invoice||'—')+'</td>'+
       '<td>'+fmtDate(c.hdr.loaded)+'</td><td>'+fmtDate(c.hdr.arrival)+'</td>'+
       '<td>'+hl(c.hdr.client||'—')+'</td><td>'+hl(c.hdr.region||'—')+'</td>'+
       '<td>'+hl(l.v||'—')+(l.cat?'<span class="sv2-sub">'+hl(l.cat)+'</span>':'')+'</td><td>'+hl(l.farm||'—')+'</td>'+
@@ -2433,7 +2453,7 @@ function createInstance(host,O){
   function lineCardHTML(x){
     var c=x.c,l=x.l,i=DATA.indexOf(c);
     return '<div class="sv2-card" tabindex="0" role="button" data-act="open" data-i="'+i+'">'+
-      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+fmtDate(c.hdr.loaded)+'</span></div>'+
+      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+fmtDate(c.hdr.loaded)+'</span></div>'+
       '<div><b>'+hl(l.v||'—')+'</b> · '+hl(PT?(l.grade||''):(l.cc||''))+'</div>'+
       '<div class="sv2-sub">'+(PV2?'':(l.pal==null?'—':l.pal)+' plt · ')+(l.ctn==null?'—':Number(l.ctn).toLocaleString())+(PV2?' packages':PT?' packs':' ctn')+' · '+fmtT(l.net)+' t</div></div>';
   }
@@ -2464,7 +2484,7 @@ function createInstance(host,O){
       '<td><div class="sv2-tags">'+c._grade.map(function(g){return '<span class="sv2-tg">'+hl(g)+'</span>';}).join('')+'</div></td></tr>';}
     if(PV2){var vs=c.hdr.tmode==='vessel',sub=vs?'Vessel shipment':c.hdr.tmode==='truck'?['Truck shipment',c.hdr.carta?'Carta '+c.hdr.carta:''].filter(Boolean).join(' · '):[(OC?c.hdr.vesselL:c.hdr.vessel)||'',c.hdr.carta||'',c.hdr.truck?'Truck '+c.hdr.truck:''].filter(Boolean).join(' · ');
       return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(sub)+'</span></td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(sub)+'</span></td>'+
       (OC&&!CROP?'<td>'+hl(c.hdr.cropL||'—')+'</td>':'')+
       '<td>'+hl((OC?c.hdr.stationL:c.hdr.station)||'—')+'<span class="sv2-sub">'+hl(c.hdr.sector||'')+(c.hdr.season?' · '+hl(c.hdr.season):'')+'</span></td>'+
       '<td>'+hl((OC?c.hdr.clientL:c.hdr.client)||'—')+'</td><td>'+hl(c.hdr.region||'—')+'<span class="sv2-sub">'+(c.hdr.dest?'→ '+hl(c.hdr.dest)+' · ':'')+hl((OC?c.hdr.portL:c.hdr.port)||'')+'</span></td>'+
@@ -2472,7 +2492,7 @@ function createInstance(host,O){
       '<td class="num">'+(c._pas==null?'—':fmtT(c._pas))+'</td><td>'+pv2VarChip(c)+'</td>'+
       '<td><div class="sv2-tags">'+c._grade.map(function(g){return '<span class="sv2-tg">'+hl(g)+'</span>';}).join('')+'</div></td></tr>';}
     if(OC)return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(c.hdr.vesselL||'')+(c.hdr.carta?' · '+hl(c.hdr.carta):'')+'</span></td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(c.hdr.vesselL||'')+(c.hdr.carta?' · '+hl(c.hdr.carta):'')+'</span></td>'+
       '<td>'+hl(c.hdr.cropL||'—')+'</td>'+
       '<td>'+hl(c.hdr.stationL||'—')+'<span class="sv2-sub">'+hl(c.hdr.sector||'')+(c.hdr.season?' · '+hl(c.hdr.season):'')+'</span></td>'+
       '<td>'+hl(c.hdr.clientL||'—')+'</td><td>'+hl(c.hdr.region||'—')+'<span class="sv2-sub">'+hl(c.hdr.portL||'')+'</span></td>'+
@@ -2480,7 +2500,7 @@ function createInstance(host,O){
       '<td class="num">'+c._ctn.toLocaleString()+'</td><td class="num">'+fmtT(c._net)+'</td>'+
       '<td><div class="sv2-tags">'+c._grade.map(function(g){return '<span class="sv2-tg">'+hl(g)+'</span>';}).join('')+'</div></td></tr>';
     if(PT)return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(c.hdr.vessel||'')+(c.hdr.carta?' · '+hl(c.hdr.carta):'')+'</span></td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(c.hdr.vessel||'')+(c.hdr.carta?' · '+hl(c.hdr.carta):'')+'</span></td>'+
       '<td>'+hl(c.hdr.station||'—')+'<span class="sv2-sub">'+hl(c.hdr.sector||'')+(c.hdr.season?' · '+hl(c.hdr.season):'')+'</span></td>'+
       '<td>'+hl(c.hdr.client||'—')+'</td><td>'+hl(c.hdr.region||'—')+'<span class="sv2-sub">'+hl(c.hdr.port||'')+'</span></td>'+
       '<td>'+fmtDate(c.hdr.loaded)+'</td><td class="num">'+c.lines.length+'</td><td class="num">'+c._pal.toLocaleString()+'</td>'+
@@ -2489,7 +2509,7 @@ function createInstance(host,O){
     var subc=(c.hdr.subclient&&c.hdr.subclient!==c.hdr.client)?'<span class="sv2-sub">'+hl(c.hdr.subclient)+'</span>':'';
     var tg=function(a){return '<div class="sv2-tags">'+a.map(function(p){return '<span class="sv2-tg">'+hl(p)+'</span>';}).join('')+'</div>';};
     return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(c.hdr.vessel||'')+(c.hdr.line?' · '+hl(c.hdr.line):'')+'</span></td>'+
+      '<td><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(c.hdr.vessel||'')+(c.hdr.line?' · '+hl(c.hdr.line):'')+'</span></td>'+
       '<td class="mono">'+hl(c.hdr.invoice||'—')+(c.hdr.carta?'<span class="sv2-sub">Carta '+hl(c.hdr.carta)+'</span>':'')+'</td>'+
       '<td>'+hl(c.hdr.client||'—')+subc+'</td>'+
       '<td>'+hl(c.hdr.region||'—')+'<span class="sv2-sub">'+hl(c.hdr.port||'')+'</span></td>'+
@@ -2508,21 +2528,21 @@ function createInstance(host,O){
   function cardHTML(c){
     var i=DATA.indexOf(c);
     if(PV2)return '<div class="sv2-card" tabindex="0" role="button" data-act="open" data-i="'+i+'">'+
-      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(OC?(c.hdr.cropL||''):(c.hdr.station||''))+'</span></div>'+
+      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(OC?(c.hdr.cropL||''):(c.hdr.station||''))+'</span></div>'+
       '<div><b>'+hl((OC?c.hdr.clientL:c.hdr.client)||'—')+'</b> · '+hl(c.hdr.region||(OC?c.hdr.portL:c.hdr.port)||'—')+'</div>'+
       '<div class="sv2-sub">Loaded '+fmtDate(c.hdr.loaded)+' · '+c._ctn.toLocaleString()+' packages · '+fmtT(c._net)+' t'+(c._pas==null?'':' · Pascol '+fmtT(c._pas)+' t')+'</div>'+
       (PTA?'<div class="sv2-sub sv2-cx"><span class="sv2-ty">'+tmodeLbl(c.hdr.tmode)+'</span>'+(ptaWhen(c)?'<span>'+ptaWhen(c).replace('</span> <','</span> · <')+'</span>':'')+ptaNP(c)+'</div>':'')+
       (c._pvar==null?'':'<div>'+pv2VarChip(c)+'</div>')+'</div>';
     if(OC)return '<div class="sv2-card" tabindex="0" role="button" data-act="open" data-i="'+i+'">'+
-      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(c.hdr.cropL||'')+'</span></div>'+
+      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(c.hdr.cropL||'')+'</span></div>'+
       '<div><b>'+hl(c.hdr.clientL||'—')+'</b> · '+hl(c.hdr.region||c.hdr.portL||'—')+'</div>'+
       '<div class="sv2-sub">Loaded '+fmtDate(c.hdr.loaded)+' · '+(Math.round(c._pal*1000)/1000)+' plt · '+c._ctn.toLocaleString()+' packs · '+fmtT(c._net)+' t</div></div>';
     if(PT)return '<div class="sv2-card" tabindex="0" role="button" data-act="open" data-i="'+i+'">'+
-      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-sub">'+hl(c.hdr.station||'')+'</span></div>'+
+      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-sub">'+hl(c.hdr.station||'')+'</span></div>'+
       '<div><b>'+hl(c.hdr.client||'—')+'</b> · '+hl(c.hdr.region||c.hdr.port||'—')+'</div>'+
       '<div class="sv2-sub">Loaded '+fmtDate(c.hdr.loaded)+' · '+c._pal+' plt · '+c._ctn.toLocaleString()+' packages · '+fmtT(c._net)+' t</div></div>';
     return '<div class="sv2-card" tabindex="0" role="button" data-act="open" data-i="'+i+'">'+
-      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span><span class="sv2-pill '+statusClass(c.hdr.status)+'">'+esc(c.hdr.status||'—')+'</span></div>'+
+      '<div class="t"><span class="sv2-ref">'+hl(c.ref)+'</span>'+ctag(c)+'<span class="sv2-pill '+statusClass(c.hdr.status)+'">'+esc(c.hdr.status||'—')+'</span></div>'+
       '<div><b>'+hl(c.hdr.client||'—')+'</b> · '+hl(c.hdr.region||c.hdr.port||'—')+'</div>'+
       '<div class="sv2-sub">Loaded '+fmtDate(c.hdr.loaded)+' · '+c._pal+' plt · '+c._ctn.toLocaleString()+' ctn · '+fmtT(c._net)+' t</div></div>';
   }
@@ -2584,6 +2604,12 @@ function createInstance(host,O){
       QCM={loaded:true,cqc:cq,insp:ins,cqcR:cqR,inspR:insR};applyQc();rebuildFacetVals();renderList();pvRefresh();
     },function(){/* QC links are extra: a failed read leaves the column showing '…' and the list usable */});
   }
+  /* 2026-12-29 (Tarek): clock tag = one of Lot / Quarantine code / Invoice / Permit changed after entry (Field crops; decided by the server) */
+  var TAGS={};
+  function ctag(c){var t=TAGS[normCn(c.ref)+'|'+c.hdr.loaded];return t?window.SV2Doc.tagHTML(t):'';}
+  function loadTags(seq){if(!PT||!window.SV2Doc)return;Promise.resolve(sb.rpc('get_shipment_v2_change_tags',{p_product:PRODUCT,p_crop:CROP||null})).then(function(r){
+      if(dead||seq!==listSeq||!r||r.error)return;TAGS={};(r.data||[]).forEach(function(t){TAGS[normCn(t.container)+'|'+t.loaded]=t;});if(DATA.length)renderList();},function(){});}
+  function docHist(ref,loaded){if(window.SV2Doc)window.SV2Doc.history({sb:sb,product:PRODUCT,productName:PRODUCT_NAME,crop:CROP||null,ref:ref||null,loaded:loaded||null});}
   function applyQc(){if(PT)return;DATA.forEach(function(c){var k=normQC(c.ref);c._cqcS=QCM.cqc[k]||[];c._inspD=QCM.insp[k]||[];c._cqc=c._cqcS.length;c._insp=c._inspD.length;});}
   function qcChips(c){
     if(!QCM.loaded)return '<span class="sv2-sub">…</span>';
@@ -2604,7 +2630,8 @@ function createInstance(host,O){
       }
       var d=res.data||{};DATA=(d.containers||[]).slice();
       if(CROP)DATA=DATA.filter(function(c){return (c.hdr||{}).crop===CROP;});
-      deriveAll();if(QCM.loaded)applyQc();rebuildFacetVals();renderList();if(PT)ptFillDatalists();loadExtras(my);
+      deriveAll();if(QCM.loaded)applyQc();rebuildFacetVals();renderList();if(PT)ptFillDatalists();loadExtras(my);loadTags(my);
+      if(DOC&&PV.c){var pn=DATA.filter(function(c){return normCn(c.ref)===normCn(PV.c.ref)&&c.hdr.loaded===PV.c.hdr.loaded;})[0];if(pn){PV.c=pn;pvRefresh();}}
       if(!QCM.loaded)loadQc();
     },function(){if(dead||my!==listSeq)return;if(OC){DATA=[];el('listbody').innerHTML='';el('cards').innerHTML='';el('countnote').textContent='No '+(CROP?PRODUCT_NAME.toLowerCase():'Other crops')+' shipments yet. '+OC_PENDING+'.';return;}setListBanner('Shipments didn’t load. Check the connection and try again.');el('listbody').innerHTML='';el('cards').innerHTML='';el('countnote').textContent='';});
   }
@@ -2630,7 +2657,7 @@ function createInstance(host,O){
         '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="-1" title="Previous shipment (↑)" aria-label="Previous shipment"'+(pos<=0?' disabled':'')+'>↑</button>'+
         '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="1" title="Next shipment (↓)" aria-label="Next shipment"'+(pos<0||pos>=ord.length-1?' disabled':'')+'>↓</button>'+
         '<button type="button" class="sv2pv-ib" data-pv="close" title="Close (Esc)" aria-label="Close">✕</button></div>'+
-      '<div class="sv2pv-a"><button type="button" class="sv2-btn sm" data-pv="edit">'+(RO?'Open shipment':'✎ Edit shipment')+'</button></div>'+
+      '<div class="sv2pv-a"><button type="button" class="sv2-btn sm" data-pv="edit">'+(DOC?'Open full form':RO?'Open shipment':'✎ Edit shipment')+'</button>'+(window.SV2Doc?'<button type="button" class="sv2-btn sec sm" data-pv="hist">History</button>':'')+'</div>'+
       '<div class="sv2pv-b">'+
         '<div class="sv2pv-k'+(isCitrus()?'':' k5')+'"><div><div class="l">Lines</div><div class="v">'+c.lines.length+'</div></div><div><div class="l">Pallets</div><div class="v">'+c._pal+'</div></div>'+
           '<div><div class="l">Cartons</div><div class="v">'+c._ctn.toLocaleString()+'</div></div><div><div class="l">Net</div><div class="v">'+fmtT(c._net)+' <small>t</small></div></div>'+
@@ -2678,7 +2705,7 @@ function createInstance(host,O){
         '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="-1" title="Previous shipment (↑)" aria-label="Previous shipment"'+(pos<=0?' disabled':'')+'>↑</button>'+
         '<button type="button" class="sv2pv-ib sv2pv-hd" data-pv="nav" data-d="1" title="Next shipment (↓)" aria-label="Next shipment"'+(pos<0||pos>=ord.length-1?' disabled':'')+'>↓</button>'+
         '<button type="button" class="sv2pv-ib" data-pv="close" title="Close (Esc)" aria-label="Close">✕</button></div>'+
-      '<div class="sv2pv-a"><button type="button" class="sv2-btn sm" data-pv="edit">'+(RO?'Open shipment':'✎ Edit shipment')+'</button></div>'+
+      '<div class="sv2pv-a"><button type="button" class="sv2-btn sm" data-pv="edit">'+(DOC?'Open full form':RO?'Open shipment':'✎ Edit shipment')+'</button>'+(window.SV2Doc?'<button type="button" class="sv2-btn sec sm" data-pv="hist">History</button>':'')+'</div>'+
       '<div class="sv2pv-b">';
     if(PV2)x+='<div class="sv2pv-k k5"><div><div class="l">Lines</div><div class="v">'+c.lines.length+'</div></div><div><div class="l">Packages</div><div class="v">'+c._ctn.toLocaleString()+'</div></div>'+
         '<div><div class="l">Std weight</div><div class="v">'+fmtT(c._net)+' <small>t</small></div></div>'+
@@ -2712,21 +2739,24 @@ function createInstance(host,O){
     x+='</div><div class="sv2pv-f"><span>'+(pos>=0?(pos+1).toLocaleString()+' of '+ord.length.toLocaleString()+' in the list':'Not in the filtered list')+'</span><span class="sp"></span><span class="sv2pv-hd">↑ ↓ next · Esc closes</span></div>';
     return x;
   }
-  function pvPaint(){if(!PV.el||!PV.c)return;var box=PV.el.querySelector('.sv2pv');box.innerHTML=pvHTML(PV.c);var b=box.querySelector('.sv2pv-b');if(b)b.scrollTop=0;pvPhotos();}
+  function pvPaint(keep){if(!PV.el||!PV.c)return;var box=PV.el.querySelector('.sv2pv'),b=box.querySelector('.sv2pv-b'),top=keep&&b?b.scrollTop:0;
+    var qe=keep&&DOC?box.querySelector('.qe'):null,fo=qe&&qe.contains(document.activeElement)?document.activeElement:null;   /* a refresh never touches what is being typed */
+    box.innerHTML=pvHTML(PV.c);b=box.querySelector('.sv2pv-b');if(DOC){if(qe)b.insertBefore(qe,b.firstChild);DOC.card(PV.c,!!qe);if(fo)fo.focus();}if(b)b.scrollTop=top;pvPhotos();}
   function pvPhotoList(){return ((PV.c&&PV.c._x&&PV.c._x.photos)||[]).map(function(p){return {path:p.path,caption:p.caption||'',url:phUrl(p.path)};});}
   function pvPhotos(){if(!PTA||!PV.c)return;var L=pvPhotoList(),me=PV.c;if(!L.length){phSweep();return;}
     var draw=function(){if(!PV.el||PV.c!==me)return;pvPhotoList().forEach(function(p,j){var b=PV.el.querySelector('.vw[data-i="'+j+'"]');if(b&&!b.querySelector('img'))phImg(b,p.url,p.path,p.caption||'Photo '+(j+1),1);});phSweep();};
     draw();phSign(L.map(function(p){return p.path;})).then(draw);}
-  function pvRefresh(){if(PV.el&&PV.c)pvPaint();}
+  function pvRefresh(){if(PV.el&&PV.c)pvPaint(!!DOC);}
+  function pvLeave(go){if(DOC&&DOC.guard(go))return;go();}   /* unsaved changes in the popup: ask first */
   function pvOpen(i){
     var c=DATA[i];if(!c)return;
     if(!PV.el){PV.from=document.activeElement;
       PV.el=document.createElement('div');PV.el.className='sv2pv-bg';
       PV.el.innerHTML='<div class="sv2pv" role="dialog" aria-modal="true" aria-labelledby="sv2pv-t" tabindex="-1"></div>';
-      PV.el.addEventListener('click',pvClick);PV.el.addEventListener('keydown',pvKey);document.body.appendChild(PV.el);}
+      PV.el.addEventListener('click',pvClick);PV.el.addEventListener('keydown',pvKey);if(DOC){PV.el.addEventListener('input',DOC.input);PV.el.addEventListener('change',DOC.input);}document.body.appendChild(PV.el);}
     PV.c=c;pvPaint();var cl=PV.el.querySelector('[data-pv="close"]');if(cl)cl.focus();
   }
-  function pvClose(noFocus){if(!PV.el)return;PV.el.remove();PV.el=null;PV.c=null;var f=PV.from;PV.from=null;
+  function pvClose(noFocus){if(!PV.el)return;if(DOC)DOC.gone();PV.el.remove();PV.el=null;PV.c=null;var f=PV.from;PV.from=null;
     if(!noFocus&&f&&f.focus&&document.contains(f))f.focus();}
   function pvNav(d){var ord=pvOrder(),pos=ord.indexOf(PV.c),n=ord[pos+d];if(pos<0||!n)return;PV.c=n;pvPaint();
     var f=PV.el.querySelector('[data-pv="nav"][data-d="'+d+'"]');if(f&&!f.disabled)f.focus();else{var cl=PV.el.querySelector('[data-pv="close"]');if(cl)cl.focus();}}
@@ -2734,20 +2764,23 @@ function createInstance(host,O){
     try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){toast('Could not copy');});return;}}catch(_e){}
     toast('Could not copy');}
   function pvClick(e){
-    if(e.target===PV.el){pvClose();return;}
+    if(DOC&&DOC.click(e))return;
+    if(e.target===PV.el){pvLeave(pvClose);return;}
     var b=e.target.closest('[data-pv]');if(!b)return;var a=b.getAttribute('data-pv');
-    if(a==='close')pvClose();
-    else if(a==='nav')pvNav(+b.getAttribute('data-d'));
+    if(a==='close')pvLeave(pvClose);
+    else if(a==='nav'){var dn=+b.getAttribute('data-d');pvLeave(function(){pvNav(dn);});}
+    else if(a==='hist')docHist(PV.c.ref,PV.c.hdr.loaded);
     else if(a==='copy')pvCopy(PV.c.ref);
     else if(a==='photo')phOpen(pvPhotoList(),+b.getAttribute('data-i'));
-    else if(a==='edit'){var ix=DATA.indexOf(PV.c);pvClose(true);if(ix>=0)openContainer(ix);}
+    else if(a==='edit')pvLeave(function(){var ix=DATA.indexOf(PV.c);pvClose(true);if(ix>=0)openContainer(ix);});
     else if(a==='cqc'){if(typeof window.openCqcPreviewGlobal==='function')window.openCqcPreviewGlobal(b.getAttribute('data-id'));}
     else if(a==='insp'){if(typeof window.openInspPreviewGlobal==='function')window.openInspPreviewGlobal(b.getAttribute('data-id'));}
   }
   function pvKey(e){
-    if(e.key==='Escape'){e.stopPropagation();pvClose();return;}
-    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();pvNav(e.key==='ArrowDown'?1:-1);return;}
-    if(e.key==='Tab'){var f=Array.prototype.slice.call(PV.el.querySelectorAll('button:not([disabled])'));if(!f.length)return;
+    if(DOC&&DOC.key(e))return;
+    if(e.key==='Escape'){e.stopPropagation();pvLeave(pvClose);return;}
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!e.altKey&&!e.metaKey&&!e.ctrlKey){e.preventDefault();var dk=e.key==='ArrowDown'?1:-1;pvLeave(function(){pvNav(dk);});return;}
+    if(e.key==='Tab'){var f=Array.prototype.slice.call(PV.el.querySelectorAll('button:not([disabled]),input:not([disabled]):not([tabindex="-1"]),textarea'));if(!f.length)return;
       var first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   }
 
@@ -2786,7 +2819,9 @@ function createInstance(host,O){
       case 'save':SAVE_NEW=false;submitShip();break;
       case 'saveNew':SAVE_NEW=true;submitShip();break;
       case 'goProblem':goProblem();break;
-      case 'delShip':if(!RO)askDelete();break;
+      case 'delShip':if(!RO&&!DOC)askDelete();break;
+      case 'recent':docHist();break;
+      case 'hist':docHist(t.getAttribute('data-ref'),t.getAttribute('data-loaded'));break;
       case 'renameVoy':if(!RO)askRename();break;
       case 'retry':if(EDIT.container)loadForEdit(EDIT.container,EDIT.loaded);break;
       case 'refsRetry':retryLists();break;
@@ -2804,7 +2839,7 @@ function createInstance(host,O){
       case 'view':{var nv=t.getAttribute('data-v')==='rows'?'rows':'container';cfClose(false);if(nv!==ST.view){ST.view=nv;ST.limit=RENDER_STEP;try{localStorage.setItem('dalos_sv2_view',nv);}catch(_e){}renderList();}break;}
       case 'sort':{var sk=t.getAttribute('data-sk');cfClose(false);if(ST.sortKey===sk)ST.dir=ST.dir==='asc'?'desc':'asc';else{ST.sortKey=sk;ST.dir=cfIsText(sk)?'asc':'desc';}renderList();break;}
       case 'toggleLine':syncLines();if(OC&&isNarrow()&&!openRows[i])openRows={};openRows[i]=!openRows[i];renderLines();break;
-      case 'rmLine':{syncLines();var d=LINES[i];if(!d)break;
+      case 'rmLine':{if(DOC)break;syncLines();var d=LINES[i];if(!d)break;
         /* a stored line is deleted on the server when the shipment is saved: ask first */
         if(d.id&&!window.confirm('Remove line '+(i+1)+'? It is deleted from this shipment when you save.'))break;
         PAS_LIVE=true;if(d.id)EDIT.deletedIds.push(d.id);LINES.splice(i,1);
@@ -2814,13 +2849,13 @@ function createInstance(host,O){
           var nr={};if(!(OC&&isNarrow()))Object.keys(openRows).forEach(function(k){k=+k;nr[k>=ix?k+1:k]=openRows[k];});nr[ix]=true;openRows=nr;PAS_LIVE=true;renderLines();setDirty(true);});
         break;}
       case 'tmode':if(MODE==='edit'||RO)break;setTmode(t.getAttribute('data-v'));setDirty(true);break;
-      case 'peat':{if(RO)break;var yn=t.parentNode,hi=yn.querySelector('input'),nv=hi.value===t.getAttribute('data-v')?'':t.getAttribute('data-v');hi.value=nv;   /* a second tap clears it */
+      case 'peat':{if(RO||(DOC&&!DOC.ok('l:peat_moss')))break;if(DOC)DOC.touchKey('l:peat_moss');var yn=t.parentNode,hi=yn.querySelector('input'),nv=hi.value===t.getAttribute('data-v')?'':t.getAttribute('data-v');hi.value=nv;   /* a second tap clears it */
         [].forEach.call(yn.querySelectorAll('button'),function(b){var on=b.getAttribute('data-v')===nv;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});syncLines();setDirty(true);break;}
       case 'phView':phCaps();{var pvi=PHOTOS[+t.getAttribute('data-i')],pvl=PHOTOS.filter(function(p){return p.url;});phOpen(pvl,pvl.indexOf(pvi));}break;
       case 'phRetry':{var pr_=PHOTOS[+t.getAttribute('data-i')];if(pr_&&pr_.file){phUpload(pr_);phPaint();}break;}
-      case 'phRemove':{if(RO)break;phCaps();var pi=+t.getAttribute('data-i'),pd=PHOTOS[pi];qa('#sv2-phs [data-cap]').forEach(function(x){x.removeAttribute('data-cap');});PHOTOS.splice(pi,1);if(pd)phDrop(pd);setDirty(true);phPaint();break;}
-      case 'addLine':syncLines();LINES.push(blankLine());if(OC&&isNarrow())openRows={};openRows[LINES.length-1]=PT?isNarrow():true;renderLines();setDirty(true);break;
-      case 'dupLast':{syncLines();PAS_LIVE=true;var last=LINES[LINES.length-1];var c=last?Object.assign({},last):blankLine();c.id=null;
+      case 'phRemove':{if(phRO())break;if(DOC)DOC.touchKey('h:photos');phCaps();var pi=+t.getAttribute('data-i'),pd=PHOTOS[pi];qa('#sv2-phs [data-cap]').forEach(function(x){x.removeAttribute('data-cap');});PHOTOS.splice(pi,1);if(pd)phDrop(pd);setDirty(true);phPaint();break;}
+      case 'addLine':if(DOC)break;syncLines();LINES.push(blankLine());if(OC&&isNarrow())openRows={};openRows[LINES.length-1]=PT?isNarrow():true;renderLines();setDirty(true);break;
+      case 'dupLast':{if(DOC)break;syncLines();PAS_LIVE=true;var last=LINES[LINES.length-1];var c=last?Object.assign({},last):blankLine();c.id=null;
         /* same pack, new lot: the fields that differ from line to line start empty. 2026-12-07 (Tarek): Pivots form v2 keeps the Lot too */
         (PV2?['package_count','standard_weight']:PT?['lot','pallets','jumbo_count','sack_count','cartons_count','benz_count','standard_weight','pascol_weight']
            :['lot','traceability_code','pallet_count','carton_count','net_weight','gross_weight','pascol_pct','packing_weight','pascol_net','weight_variance']).forEach(function(k){if(k in c)c[k]='';});
@@ -2834,7 +2869,7 @@ function createInstance(host,O){
     if(e.key==='Escape'&&t.id==='sv2-q'){el('q').value='';ST.q='';el('searchwrap').classList.remove('has');renderList();}
   }
   function onChange(e){
-    if(e.target.id==='sv2-phfile'){phAdd(e.target.files);e.target.value='';return;}
+    if(e.target.id==='sv2-phfile'){if(DOC)DOC.touchKey('h:photos');phAdd(e.target.files);e.target.value='';return;}
     if(PTA&&/^sv2-(rdate|rtime|ldate|ltime)$/.test(e.target.id))paintDur();
     var t=e.target,c=t.getAttribute&&t.getAttribute('data-chg');
     if(OC&&t.id==='sv2-crop'){ptFillDatalists();ocVarHint();}
@@ -2853,9 +2888,10 @@ function createInstance(host,O){
     else if(c==='cat'){var line=t.closest('[data-line]');if(line){var i=+line.getAttribute('data-line');syncLines();LINES[i].variety='';renderLines();}}
     if(t.tagName==='SELECT'&&/^(carton_type|pack_house)$/.test(t.getAttribute('data-k')||''))t.title=t.selectedIndex>=0?t.options[t.selectedIndex].text:'';   /* tooltip follows the shown value */
     if(el('vform').classList.contains('on')&&t.closest('#sv2-vform'))setDirty(true);
+    if(DOC){DOC.touch(t);setTimeout(lockRO,0);}
   }
   function onInput(e){
-    var t=e.target;
+    var t=e.target;if(DOC)DOC.touch(t);
     if(OC&&t.getAttribute&&t.getAttribute('data-req'))t.setAttribute('data-touched','1');
     if(t.id==='sv2-q'){ST.q=t.value.trim().toLowerCase();ST.limit=RENDER_STEP;el('searchwrap').classList.toggle('has',!!t.value);clearTimeout(searchT);searchT=setTimeout(renderList,150);return;}
     if(INTAKE&&(t.id==='sv2-tcartons'||t.id==='sv2-hpascol')){PAS_LIVE=true;recompute();}
@@ -2970,6 +3006,56 @@ function createInstance(host,O){
       function(){if(dead||seq!==refsSeq)return;clearTimeout(refsLoadT);refStatus('failed');fillHeaderSelects(cur);if(retry)renderLines();attachLists();attachPtSuggest();});
   }
 
+  /* ---------------------------------------------------------- the form's own field list (2026-12-29)
+     Read from the markup, so a field added to the form shows in Users > Set fields for this role by itself.
+     h: id -> the key readHeader() saves it under (each box answers with its own mark for one read); l: the line card's data-k boxes. */
+  function describe(){
+    var LIST={pivot:1,size2:1};((window.SV2Lists&&window.SV2Lists.fields)||[]).forEach(function(f){LIST[f.hdr?'sv2-'+f.hdr:f.k]=1;});
+    function lab(n){if(!n)return {label:'',ar:''};n=n.cloneNode(true);[].forEach.call(n.querySelectorAll('.req,small'),function(x){x.remove();});
+      var a=n.querySelector('.sv2-ar'),t=n.querySelector('.sv2-lab2>span');return {label:String((t||n).textContent).replace(/\s+/g,' ').trim(),ar:a?a.textContent.trim():''};}
+    function kind(e,k){return e.tagName==='SELECT'||e.getAttribute('list')||e.getAttribute('data-sv2c-list')||LIST[k]?'list':e.tagName==='TEXTAREA'?'area':e.type==='hidden'?'seg':e.classList.contains('sv2-dmyt')||e.type==='date'?'date':e.type==='time'?'time':'text';}
+    var h=[],l=[],sec='',where='Header',marks=[],keyOf={},tm=el('tmode'),tm0=tm&&tm.value,sr=REF.sregions,jd=REF.jde;
+    if(regionOn())REF.sregions=['-'];if(isCitrus()&&!jd)REF.jde={};   /* fields that wait for a list count too */
+    qa('#sv2-vform input[id],#sv2-vform select[id],#sv2-vform textarea[id]').forEach(function(e){if(e===tm||e.type==='file'||e.type==='checkbox'||e.closest('#sv2-lbody,#sv2-lcards'))return;
+      var m={e:e,own:Object.getOwnPropertyDescriptor(e,'value'),t:'zq'+marks.length+'zq'};marks.push(m);Object.defineProperty(e,'value',{configurable:true,get:function(){return m.t;},set:function(){}});});
+    try{(tm?['container','vessel']:['']).forEach(function(m){if(tm)tm.value=m;var o=readHeader();
+        Object.keys(o).forEach(function(k){marks.forEach(function(x){if(o[k]===x.t&&!keyOf[x.e.id])keyOf[x.e.id]=k;});});});}
+    finally{marks.forEach(function(m){if(m.own)Object.defineProperty(m.e,'value',m.own);else delete m.e.value;});if(tm)tm.value=tm0;REF.sregions=sr;}
+    qa('#sv2-vform .sv2-st,#sv2-vform input[id],#sv2-vform select[id],#sv2-vform textarea[id],#sv2-phs').forEach(function(e){
+      if(e.classList.contains('sv2-st')){sec=lab(e).label;where=e.closest('#sv2-npbox')?'Bottom':'Header';return;}
+      if(e.id==='sv2-phs'){h.push({id:e.id,key:'h:photos',label:'Photos',ar:'',kind:'photos',sec:sec,where:where});return;}
+      var k=keyOf[e.id];if(!k)return;var x=e.closest('.sv2-dt')?{label:e.getAttribute('aria-label'),ar:''}:lab(host.querySelector('label[for="'+e.id+'"]'));
+      h.push({id:e.id,key:'h:'+k,label:x.label||k.replace(/_/g,' '),ar:x.ar,kind:kind(e,e.id),num:!!e.getAttribute('inputmode')&&!e.classList.contains('sv2-dmyt'),sec:sec,where:where});});
+    var box=document.createElement('div'),d=blankLine();d.id='x';box.innerHTML=(PV2?pv2CardHTML:OC?ocCardHTML:PT?ptCardHTML:cardHTML_line)(d,0);REF.jde=jd;
+    [].forEach.call(box.querySelectorAll('[data-k]'),function(e){if(e.readOnly)return;var k=e.getAttribute('data-k'),w=e;while(w&&w!==box&&!w.querySelector('.sv2-dlab'))w=w.parentNode;
+      var x=lab(w&&w!==box?w.querySelector('.sv2-dlab'):null);if(l.some(function(y){return y.k===k;}))return;
+      l.push({k:k,key:'l:'+(k==='packing_factor'?'packing_net_weight':k),label:x.label||lineLabel(k).replace(/_/g,' '),ar:x.ar,kind:kind(e,k),num:!!NUMKEYS[k]});});
+    return {h:h,l:l};
+  }
+  /* the exact shipment as the get_* call returns it, under the names the form saves with */
+  function docNorm(h,lines){h=Object.assign({},h);
+    if(PV2){var dp=h.departure_port!=null?h.departure_port:h.receiving_port;h.receiving_port=h.dest_port;h.departure_port=dp;if(h.transport_mode==='truck')h.truck_no=h.container_number;}
+    if(!PT&&(h.pascol_weight==null||String(h.pascol_weight).trim()==='')){var f=lines.filter(function(l){return l.pascol_weight!=null&&String(l.pascol_weight).trim()!=='';})[0];if(f)h.pascol_weight=f.pascol_weight;}
+    lines.forEach(function(l){if(l.packing_net_weight==null&&l.packing_factor!=null)l.packing_net_weight=l.packing_factor;});
+    return h;}
+  if(DOCK){
+    DOC=window.SV2Doc.attach({sb:sb,product:PRODUCT,keys:DOCK,pv2:PV2,pta:PTA,pascolMax:PASCOL_MAX,host:host,el:el,qa:qa,describe:describe,mode:function(){return PV2?pv2Mode():'container';},dead:function(){return dead;},
+      payload:function(){syncLines();var h=readHeader();return {h:h,l:outLines(h)};},
+      edit:function(){return {ref:EDIT.container,loaded:EDIT.loaded,rv:ROW_VERSION};},
+      badDate:function(){return qa('#sv2-vform .sv2-dmyt').filter(function(e){if(!e._dmyTidy||e.disabled)return false;e._dmyTidy();return e.hasAttribute('data-baddate')&&!e.closest('[hidden]');})[0];},
+      clearError:clearFormError,showError:showFormError,photoProblem:phProblem,photosSaved:function(){PHOTOS.forEach(function(p){p.saved=true;});},
+      setDirty:setDirty,setSaving:setSaving,toast:toast,reload:function(){loadList();},reopen:function(c,l){EDIT={container:c,loaded:l,deletedIds:[]};loadForEdit(c,l);},
+      numProblem:function(v,whole,max){return numProblem(v,whole)||(isNegNum(v)?'can\u2019t be negative':null)||(max&&(intakeNum(v)||0)>max?'over '+max+' t (looks like kg)':null);},
+      lineProblem:function(k,v,ct,h){k=k==='packing_net_weight'?'packing_factor':k;if(!NUMKEYS[k])return null;if(k==='carton_count'&&!PT&&h.shipping_status==='Returned')return numProblem(v,1);return lineNumProblem(k,v,ct);},
+      durProblem:function(h){var m=durMin(h.received_date,h.received_time,h.loading_date,h.loading_time);if(h.received_time&&!h.received_date)return 'Pick the received date too';
+        return (h.received_date&&h.loading_date&&h.received_date>h.loading_date)||(m!=null&&m<0)?'Loading is before receiving':'';},
+      isStale:isStaleErr,friendly:friendlyErr,digits:function(v){return asciiDigits(v==null?'':v);},
+      show:function(k,v){return v==null?'':NUMKEYS[k.slice(2)==='packing_net_weight'?'packing_factor':k.slice(2)]||/^h:(total_cartons|pascol_weight|pascol_total)$/.test(k)?tidyNum(v):/_time$/.test(k)?String(v).slice(0,5):String(v);},
+      getShip:getShip,norm:docNorm,pop:function(){return PV.el;},variety:function(l){return OC?ocVarShow(l.variety):l.variety;},farm:function(l){return OC?ocLabel(l.farm,'farm'):(l.farm||l.raw_source||'');},
+      dmyAll:dmyAll,follow:function(ref){if(PV.c){PV.c.ref=ref;pvPaint(true);}}});
+    setListBanner(null);
+  }
+
   /* ---------------------------------------------------------- boot */
   if(!sb){setListBanner('Not connected. Reload the page and sign in to DalOS.');}
   else{
@@ -2984,7 +3070,7 @@ function createInstance(host,O){
   }
 
   var api={
-    isDirty:function(){return DIRTY;},
+    isDirty:function(){return DIRTY||!!(DOC&&DOC.dirty());},
     /* Vision's leave guard: true = OK to leave */
     confirmLeave:confirmLeave,
     unmount:function(){
@@ -2997,19 +3083,39 @@ function createInstance(host,O){
       document.removeEventListener('mousedown',cfDocDown,true);window.removeEventListener('resize',cfWinMove);window.removeEventListener('scroll',cfWinMove,true);cfClose(false);
       if(PV2){host.removeEventListener('focusin',cbFocus);host.removeEventListener('mousedown',cbMouse);host.removeEventListener('input',cbInput);host.removeEventListener('keydown',cbKey);host.removeEventListener('focusout',cbBlur);host.removeEventListener('change',cbSync);window.removeEventListener('scroll',cbScroll,true);window.removeEventListener('resize',cbScroll);if(CB.pop&&CB.pop.parentNode)CB.pop.parentNode.removeChild(CB.pop);}
       host.removeEventListener('change',onChange);host.removeEventListener('input',onInput);host.removeEventListener('focusout',onBlur);host.removeEventListener('focusin',onFormFocus);
-      clearTimeout(searchT);clearTimeout(toastT);clearTimeout(undoT);closeModal();pvClose(true);if(toastEl){toastEl.remove();toastEl=null;}if(undoEl){undoEl.remove();undoEl=null;}
+      clearTimeout(searchT);clearTimeout(toastT);clearTimeout(undoT);closeModal();if(window.SV2Doc)window.SV2Doc.closeHistory();pvClose(true);if(toastEl){toastEl.remove();toastEl=null;}if(undoEl){undoEl.remove();undoEl=null;}
       if(LISTS&&LISTS.detach){try{LISTS.detach();}catch(_e){}}LISTS=null;
       if(PTS&&PTS.detach){try{PTS.detach();}catch(_e){}}PTS=null;
       host.innerHTML='';if(CUR&&CUR.api===api)CUR=null;
     }
   };
-  return {api:api,unmount:api.unmount};
+  return {api:api,unmount:api.unmount,describe:describe};
+}
+
+/* Users > Set fields for this role: every field of the real form, per department. Builds each form off screen (no reads, no writes). */
+function docFields(){
+  var D=window.SV2Doc,NM={citrus:'Citrus',grapes:'Grapes',mango:'Mango',pomegranate:'Pomegranate',potatoes:'Potatoes',other_crops:'Other crops'},out={};
+  [['orchards',['citrus','grapes','mango','pomegranate']],['field_crops',['potatoes'].concat(otherCropsEnabled()?['other_crops']:[])]].forEach(function(dep){
+    var seen={},groups=[],ps=dep[1];
+    ps.forEach(function(p){var I=createInstance(document.createElement('div'),{sb:null,product:p,readOnly:true}),F;try{F=I.describe();}finally{I.unmount();}
+      F.h.concat(F.l.map(function(x){return Object.assign({where:'Lines',sec:'Product lines'},x);})).forEach(function(x){
+        if(D.never(dep[0],x.key))return;if(seen[x.key]){seen[x.key].ps.push(p);return;}
+        var f=seen[x.key]={key:x.key,label:x.label,ps:[p]},g=groups.filter(function(y){return y.where===x.where&&y.title===x.sec;})[0];if(!g)groups.push(g={where:x.where,title:x.sec,fields:[]});g.fields.push(f);});});
+    groups.forEach(function(g){g.fields.forEach(function(f){var no=ps.filter(function(p){return f.ps.indexOf(p)<0;}),n=[];
+      if(f.key==='h:container_number')n.push(dep[0]==='field_crops'?'uses Change…; not on truck or vessel shipments':'uses Change…');
+      if(f.key==='h:truck_no')n.push('container shipments only');
+      if(f.key==='l:net_weight'||f.key==='l:gross_weight')n.push('older imported lines only');
+      if(no.length)n.push(f.ps.length<=no.length?f.ps.map(function(p){return NM[p];}).join(', ')+' only':'not on '+no.map(function(p){return NM[p];}).join(', '));
+      f.note=n.join('; ');delete f.ps;});});
+    var rank={Header:0,Bottom:1,Lines:2};out[dep[0]]=groups.sort(function(a,b){return rank[a.where]-rank[b.where];});
+  });
+  return out;
 }
 
 /* CSV text for Excel: UTF-8 BOM, CRLF, every cell quoted; a text cell starting with = + - @ gets a leading ' (no formulas) */
 function csvCell(v){if(v==null)return '""';var s=String(v);if(typeof v!=='number'&&/^[=+\-@\t\r]/.test(s)&&!/^-?\d+(\.\d+)?$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function csvText(rows){return '\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n')+'\r\n';}
-window.ShipV2={mount:mount,version:'2026-11-23',otherCropsEnabled:otherCropsEnabled,ptListsEnabled:ptListsEnabled,ptBuildLists:ptBuildLists,ptListsFrom:ptListsFrom,PT_MASTER_KEYS:PT_MASTER_KEYS,PT_LISTS:PT_LISTS,newLineOC:newLineOC,csvText:csvText,asciiDigits:asciiDigits,numProblem:numProblem,PACK_BULK_SET:function(m){PACK_BULK=m||{};},
+window.ShipV2={mount:mount,docFields:docFields,version:'2026-11-23',otherCropsEnabled:otherCropsEnabled,ptListsEnabled:ptListsEnabled,ptBuildLists:ptBuildLists,ptListsFrom:ptListsFrom,PT_MASTER_KEYS:PT_MASTER_KEYS,PT_LISTS:PT_LISTS,newLineOC:newLineOC,csvText:csvText,asciiDigits:asciiDigits,numProblem:numProblem,PACK_BULK_SET:function(m){PACK_BULK=m||{};},
   intakeFieldsEnabled:intakeFieldsEnabled,isStaleErr:isStaleErr,isNegNum:isNegNum,lineNegWeight:lineNegWeight,NEG_WT_MSG:NEG_WT_MSG,isBinType:isBinType,cartonOverMax:cartonOverMax,cartonMaxMsg:cartonMaxMsg,NONNEG_LINE:NONNEG_LINE,INTAKE_WARN:INTAKE_WARN,
   intakeBlank:intakeBlank,intakeMul:intakeMul,intakeLineNetT:intakeLineNetT,intakeLineGrossT:intakeLineGrossT,
   intakeContainerShare:intakeContainerShare,intakePascolActual:intakePascolActual,intakePackingWeight:intakePackingWeight,

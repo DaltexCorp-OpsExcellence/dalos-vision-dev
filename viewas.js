@@ -48,6 +48,7 @@ window.fetch=function(input,init){
   if(rpc){
     rpc=rpc.toLowerCase();
     if(rpc==='get_shipment_list_rights')return Promise.resolve(jsonResp(200,state.rights||{can_suggest:false,can_manage:false}));
+    if(rpc==='get_my_shipment_limits'){var lm=state.limits||{};return Promise.resolve(jsonResp(200,{limited:state.user.role==='shipments_doc',departments:lm}));}
     if(READ_RPC.test(rpc)||READ_NAMED[rpc])return nativeFetch(input,init);
     return block(rpc);
   }
@@ -79,13 +80,16 @@ function start(uid){
     q(c.from('users').select('id,full_name,email,role,active').eq('id',uid).single()),
     q(c.from('user_packhouse_access').select('packhouse_id').eq('user_id',uid)).catch(function(){return null;}),
     q(c.from('shipments_v2_editors').select('user_id,revoked_at').eq('user_id',uid)).catch(function(){return null;}),
-    q(c.from('shipment_list_editors').select('product_id').eq('user_id',uid)).catch(function(){return null;})
+    q(c.from('shipment_list_editors').select('product_id').eq('user_id',uid)).catch(function(){return null;}),
+    q(c.from('shipments_doc_users').select('department').eq('user_id',uid)).catch(function(){return [];}),   /* Shipments Doc: departments + ticked fields */
+    q(c.from('shipments_doc_fields').select('department,field_key').eq('editable',true)).catch(function(){return [];})
   ]).then(function(r){
     var p=r[0];
     var ph=ALL_ACCESS[p.role]?['All']:((r[1]||[]).map(function(x){return x.packhouse_id;}));
     var editor=!!(r[2]||[]).some(function(x){return !x.revoked_at;});
     var user={id:p.id,name:p.full_name,email:p.email,role:p.role,active:p.active,packhouses:ph};
     var s={by:real.id,byName:real.name,user:user,editor:editor,editorKnown:r[2]!==null,rights:rightsFor(p,editor,(r[3]||[]).map(function(x){return x.product_id;})),at:Date.now()};
+    if(p.role==='shipments_doc'){s.limits={};(r[4]||[]).forEach(function(x){s.limits[x.department]=(r[5]||[]).filter(function(f){return f.department===x.department;}).map(function(f){return f.field_key;});});}
     save(s);
     /* stay on the current page only if this user can open it */
     var v=(location.hash||'').slice(1)||'home',perm=VIEW_PERM[v],R=window.ROLES&&window.ROLES[p.role];

@@ -8651,6 +8651,9 @@ var ROLES = {
                 perms:{viewFG:true, createFG:true, editFG:true, approveFG:true,viewClientQC:true,createClientQC:true,viewExport:true,viewAnalytics:true,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:false,allPackhouses:false, viewShipments:true}},
   qc_supervisor:{label:'QC Supervisor',       color:'#3a5a8a',badge:'#5a7ab0',
                 perms:{viewFG:true, createFG:true, editFG:true, approveFG:true,viewClientQC:true,createClientQC:false,viewExport:false,viewAnalytics:true,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:true, allPackhouses:false, viewShipments:false}},
+  /* 2026-12-29 (Tarek): opens Shipments only, for the departments ticked per person; edits only the fields ticked for the role (Users > Set fields for this role) */
+  shipments_doc:{label:'Shipments Doc',       color:'#1f5a66',badge:'#2a6f7a',
+                perms:{viewFG:false,createFG:false,editFG:false,approveFG:false,viewClientQC:false,createClientQC:false,viewExport:false,viewAnalytics:false,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:false,allPackhouses:false, viewShipments:true}},
   inspector:   {label:'Inspector',            color:'#3a6a3a',badge:'#5a9a5a',
                 perms:{viewFG:true, createFG:true, editFG:true ,approveFG:false,viewClientQC:false,createClientQC:false,viewExport:false,viewAnalytics:false,viewAdmin:false,viewConfig:false,viewEscalation:false,escalate:false,allPackhouses:false, viewShipments:false}},
   commercial:  {label:'Commercial / Export',  color:'#7a5010',badge:'#b87820',
@@ -9178,7 +9181,7 @@ function AdminCenter(props){
         fetch(DALOS_SUPABASE_URL+'/functions/v1/create-user',{
           method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-          body:JSON.stringify({email:newEmail,full_name:newName,role:newRole,packhouse_id:newPh,send_invite:true})
+          body:JSON.stringify({email:newEmail,full_name:newName,role:newRole,packhouse_id:newRole==='shipments_doc'?null:newPh,send_invite:true})
         })
         .then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});})
         .then(function(res){
@@ -9187,6 +9190,7 @@ function AdminCenter(props){
           var uid=res.data.id;
           var newU={id:uid,name:newName,email:newEmail,role:newRole,packhouses:phs,active:true,lastLogin:'Never'};
           setUsers(users.concat([newU]));
+          if(newRole==='shipments_doc'&&window.SV2Doc)window.SV2Doc.grantNew(supabase,uid);
           flashSaved();
           setNewName('');setNewEmail('');setNewPw('');setNewRole('inspector');setNewPh('KZ');setShowAdd(false);
         })
@@ -9201,7 +9205,7 @@ function AdminCenter(props){
         fetch(DALOS_SUPABASE_URL+'/functions/v1/create-user',{
           method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-          body:JSON.stringify({email:newEmail,full_name:newName,role:newRole,packhouse_id:newPh,send_invite:false,password:newPw})
+          body:JSON.stringify({email:newEmail,full_name:newName,role:newRole,packhouse_id:newRole==='shipments_doc'?null:newPh,send_invite:false,password:newPw})
         })
         .then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});})
         .then(function(res){
@@ -9210,6 +9214,7 @@ function AdminCenter(props){
           var uid=res.data.id;
           var newU={id:uid,name:newName,email:newEmail,role:newRole,packhouses:phs,active:true,lastLogin:'Never'};
           setUsers(users.concat([newU]));
+          if(newRole==='shipments_doc'&&window.SV2Doc)window.SV2Doc.grantNew(supabase,uid);
           setEmailModal({type:'invite',name:newName,email:newEmail,role:role?role.label:newRole,tempPw:newPw});
           setNewName('');setNewEmail('');setNewPw('');setNewRole('inspector');setNewPh('KZ');setShowAdd(false);
         })
@@ -9285,7 +9290,7 @@ function AdminCenter(props){
         ce('div',null,ce('label',{className:'form-label'},'Email'),ce('input',{className:'form-input',type:'email',value:newEmail,onChange:function(e){setNewEmail(e.target.value);},placeholder:'email@daltexcorp.com'})),
         inviteMethod==='direct'&&ce('div',null,ce('label',{className:'form-label'},'Password'),ce('input',{className:'form-input',type:'password',value:newPw,onChange:function(e){setNewPw(e.target.value);},placeholder:'Temporary password'})),
         ce('div',null,ce('label',{className:'form-label'},'Role'),ce('select',{className:'form-select',value:newRole,onChange:function(e){setNewRole(e.target.value);}},roleKeys.map(function(rk){return ce('option',{key:rk,value:rk},ROLES[rk].label);}))),
-        ce('div',null,ce('label',{className:'form-label'},'Packhouse'),ce('select',{className:'form-select',value:newPh,onChange:function(e){setNewPh(e.target.value);}},phOptions.map(function(p){return ce('option',{key:p,value:p},p==='All'?'All packhouses':p);})))
+        newRole==='shipments_doc'&&window.SV2Doc?ce('div',null,ce('div',{className:'form-label'},'Works on'),ce(window.SV2Doc.Dept,{sb:supabase,uid:'new',isEdit:true})):ce('div',null,ce('label',{className:'form-label'},'Packhouse'),ce('select',{className:'form-select',value:newPh,onChange:function(e){setNewPh(e.target.value);}},phOptions.map(function(p){return ce('option',{key:p,value:p},p==='All'?'All packhouses':p);})))
       ),
       inviteMethod==='invite'&&ce('div',{style:{fontSize:11,color:'var(--text3)',marginBottom:10,padding:'6px 10px',background:'var(--bg2)',borderRadius:6}},
         '✉ An invite link will be sent to the user\'s email via vision@daltexcorp.com. They will be prompted to set their own password.'
@@ -9311,6 +9316,7 @@ function AdminCenter(props){
         ),
         ce('span',{style:{fontSize:11,color:'var(--text3)',fontWeight:500,whiteSpace:'nowrap',letterSpacing:'.02em'}}, usrSearch.trim()?(users.filter(matchUsr).length+' of '+users.length+' shown'):(users.length+' users'))
       ),
+      window.SV2Doc&&ce(window.SV2Doc.Bar,{sb:supabase,users:users,loadForm:loadShipV2}),
       ce('div',{style:{overflowX:'auto',WebkitOverflowScrolling:'touch'}},
       ce('table',{style:{minWidth:700}},
         ce('thead',null,ce('tr',null,ce('th',null,'Name'),ce('th',null,'Email'),ce('th',null,'Role'),ce('th',null,'Packhouse access'),ce('th',null,'Region access'),ce('th',null,'Last login'),ce('th',null,'Status'),ce('th',null,'Actions'))),
@@ -9334,7 +9340,7 @@ function AdminCenter(props){
               ),
               /* Multi-packhouse cell */
               ce('td',null,
-                isEdit
+                u.role==='shipments_doc'&&window.SV2Doc?ce(window.SV2Doc.Dept,{sb:supabase,uid:u.id,isEdit:isEdit}):isEdit
                   ?ce('div',{style:{display:'flex',flexWrap:'wrap',gap:4}},
                       ce('button',{className:'btn btn-sm',style:{fontSize:10,background:hasAll?'var(--accent)':'var(--bg2)',color:hasAll?'#fff':'var(--text3)',border:'1px solid '+(hasAll?'var(--accent)':'var(--border2)')},onClick:function(){togglePHForUser(u.id,'All');}},'All'),
                       (config.packhouses||[]).filter(function(p){return p.active!==false;}).map(function(p){
@@ -14922,7 +14928,7 @@ function loadShipV2(){
   if(window.ShipV2)return Promise.resolve(window.ShipV2);
   if(_shipV2Load)return _shipV2Load;
   _shipV2Load=new Promise(function(res,rej){var s=document.createElement('script');
-    s.src='shipments_v2.js?v=fea5425af0';   /* ?v= = content hash, stamped by tools/stamp-assets.py */
+    s.src='shipments_v2.js?v=b7d851c63f';   /* ?v= = content hash, stamped by tools/stamp-assets.py */
     s.onload=function(){if(window.ShipV2)res(window.ShipV2);else{_shipV2Load=null;rej(new Error('The Manage tool did not start.'));}};
     s.onerror=function(){_shipV2Load=null;rej(new Error('Could not load the Manage tool. Check the connection.'));};
     document.head.appendChild(s);});
@@ -14938,13 +14944,13 @@ function ShipV2Host(props){
       if(!alive||!ref.current)return;
       api.current=SV.mount(ref.current,{sb:supabase,product:props.product,productName:props.productName,productColor:props.productColor,cropCode:props.cropCode||'',
         seasonId:props.seasonId,seasonName:props.seasonName,trueActiveSeasonId:props.trueActiveSeasonId,trueActiveSeasonName:props.trueActiveSeasonName,
-        canConfigure:!!props.canConfigure,readOnly:!!props.readOnly});
+        canConfigure:!!props.canConfigure,readOnly:!!props.readOnly,docFields:props.docFields});
       if(props.apiRef)props.apiRef.current=api.current;
     },function(e){if(alive)setErr((e&&e.message)||'Could not load the Manage tool.');});
     var g=function(){return !api.current||api.current.confirmLeave();};visionCrumbGuard=g;
     return function(){alive=false;if(visionCrumbGuard===g)visionCrumbGuard=null;
       if(api.current){api.current.unmount();api.current=null;}if(props.apiRef)props.apiRef.current=null;};
-  },[props.product,props.cropCode,props.seasonId,props.readOnly,tick]);
+  },[props.product,props.cropCode,props.seasonId,props.readOnly,props.docFields,tick]);
   if(err)return ce(VisionLoadError,{title:'Manage didn\u2019t load',detail:err,pad:40,onRetry:function(){setTick(function(t){return t+1;});}});
   return ce('div',{ref:ref});
 }
@@ -15173,6 +15179,7 @@ function ShipLanding(props){
   var seasonName=((config.seasons||[]).find(function(x){return x.id===seasonId;})||{}).name||'';
   var prods=(config.products||[]).filter(function(p){return p.active!==false;});
   prods=ocWithCrops(prods,ocCrops);   /* Other crops = one bubble per crop (same visibility as the old cards) */
+  if(props.docLimits)prods=prods.filter(function(p){return !!window.SV2Doc.keysFor(props.docLimits,p.id);});   /* Shipments Doc: their departments only */
   var ocIx=SV2L_ORDER.indexOf('other_crops');function ordKey(p,i){if(isOcCrop(p.id))return ocIx+(i+1)/1000;var k=SV2L_ORDER.indexOf(p.id);return k<0?99:k;}
   prods=prods.map(function(p,i){return {p:p,k:ordKey(p,i)};}).sort(function(a,b){return a.k-b.k;}).map(function(x){return x.p;});
   var sSel=useState(function(){try{return localStorage.getItem('sv2_landing_product')||null;}catch(e){return null;}}),sel=sSel[0],setSel=sSel[1];
@@ -15181,6 +15188,7 @@ function ShipLanding(props){
   var allProds=prods;
   function lineOfProd(id){return isPivot(id)?'pivots':'orchards';}
   var line=lineRaw&&allProds.some(function(p){return lineOfProd(p.id)===lineRaw;})?lineRaw:null;
+  if(!line&&props.docLimits&&allProds.length&&allProds.every(function(p){return lineOfProd(p.id)===lineOfProd(allProds[0].id);}))line=lineOfProd(allProds[0].id);   /* one department: nothing to pick */
   function setLine(v){setLineRaw(v);try{if(v)localStorage.setItem('sv2_landing_line',v);else localStorage.removeItem('sv2_landing_line');}catch(e){}}
   prods=line?allProds.filter(function(p){return lineOfProd(p.id)===line;}):[];
   /* picking a line: the chosen card lifts while the other fades, then step 2 slides in (skipped with reduced motion) */
@@ -15413,6 +15421,12 @@ function ShipmentsMgmt(props){
   /* product container counts for hero */
   var sProdCounts=useState({}); var prodCounts=sProdCounts[0]; var setProdCounts=sProdCounts[1];
   var ocCrops=useOcCrops();   /* Other crops entries, one per crop */
+  /* Shipments Doc: departments + ticked fields of the signed-in person. Nothing shows until they are read. */
+  var isDoc=currentUser.role==='shipments_doc';
+  var sLim=useState(null),lim=sLim[0],setLim=sLim[1]; var sLimT=useState(0),limT=sLimT[0],setLimT=sLimT[1];
+  React.useEffect(function(){if(!isDoc)return;var live=true;setLim(null);
+    (window.SV2Doc?window.SV2Doc.limits(supabase):Promise.reject(new Error('Reload the page.'))).then(function(x){if(live)setLim({d:x});},function(e){if(live)setLim({err:(e&&e.message)||'Try again.'});});
+    return function(){live=false;};},[isDoc,currentUser.id,limT]);
 
   /* Reset product selection when season changes */
   React.useEffect(function(){
@@ -15685,14 +15699,20 @@ function ShipmentsMgmt(props){
     setSelShip(s);
   }
 
+  if(isDoc){
+    if(!lim)return ce(VisionLoader,{pad:60});
+    if(lim.err)return ce(VisionLoadError,{title:'Shipments didn\u2019t load',detail:lim.err,pad:60,onRetry:function(){setLimT(function(t){return t+1;});}});
+    if(!Object.keys(lim.d).length)return ce('div',{role:'status',style:{padding:'60px 20px',textAlign:'center',fontSize:14,color:'var(--text2)'}},'No department is set for you yet. Ask an admin to pick Orchards or Field crops for you.');
+  }
   /* ── Hero product selector ── */
   if(!selProd){
     /* staging: the new Command-strip landing (ShipLanding above); prod keeps the cards below */
-    if(shipLandingOn())return ce(ShipLanding,{config:config,prodCounts:prodCounts,
+    if(shipLandingOn())return ce(ShipLanding,{config:config,prodCounts:prodCounts,docLimits:isDoc?lim.d:null,
       onOpen:function(id){setSelProd(id);},   /* exactly what a product card does */
       onOpenRow:function(id,ref,loaded){setSelProd(id);if(sv2lHasOverview(id))sv2lOpenRowWhenListed(ref,loaded);}});
     var prodList=(config.products||[]).filter(function(p){return p.active!==false;});
     prodList=ocWithCrops(prodList,ocCrops);   /* Shipments only: Other crops = one card per crop */
+    if(isDoc)prodList=prodList.filter(function(p){return !!window.SV2Doc.keysFor(lim.d,p.id);});
     var greeting=(function(){var h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening';})();
     var firstName=currentUser.name?currentUser.name.split(' ')[0]:'';
     return ce('div',{className:'landing',style:{paddingTop:0}},
@@ -16127,7 +16147,7 @@ inspCount>0&&ce('div',{style:{marginBottom:16}},
       manage?ce(ShipV2Host,{apiRef:shipV2Api,product:ocBaseProduct(selProd),cropCode:ocCropCode(selProd),productName:selProdObj.name,productColor:selProdObj.color,
         seasonId:config.activeSeasonId,seasonName:((config.seasons||[]).find(function(x){return x.id===config.activeSeasonId;})||{}).name||'',
         trueActiveSeasonId:config.trueActiveSeasonId,trueActiveSeasonName:((config.seasons||[]).find(function(x){return x.id===config.trueActiveSeasonId;})||{}).name||'',
-        canConfigure:currentUser.role==='admin',readOnly:!canManage}):
+        canConfigure:currentUser.role==='admin',readOnly:!canManage,docFields:isDoc?window.SV2Doc.keysFor(lim.d,selProd)||undefined:undefined}):
       shipErr&&!loading?ce(VisionLoadError,{title:'Shipments didn\u2019t load',detail:shipErr,pad:60,onRetry:function(){setShipTick(function(t){return t+1;});}}):
       loading?ce(VisionLoader,{pad:60}):
       aggMode
@@ -19361,7 +19381,8 @@ function App(){
   var role=ROLES[liveCurrentUser.role]||ROLES.inspector;
   var perms=role.perms;
   var availViews=[];
-  availViews.push({id:'home', label:'Vision Home', sub:'Overview'});
+  if(liveCurrentUser.role==='shipments_doc')view='shipments';   /* this role has one page */
+  else availViews.push({id:'home', label:'Vision Home', sub:'Overview'});
   if(perms.viewFG)           availViews.push({id:'fg',         label:'Export Inspection', sub:'FG / Export'});
   if(perms.viewClientQC)     availViews.push({id:'clientqc',   label:'Client QC',         sub:'Reports & matching'});
   if(perms.viewShipments)    availViews.push({id:'shipments',  label:'Shipments',         sub:'Records & tracking'});

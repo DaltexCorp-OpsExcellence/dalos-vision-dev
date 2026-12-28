@@ -393,5 +393,5 @@ function registerScreen(name,def){if(name&&def&&typeof def.mount==='function')SC
 
 /* 2026-11-25 (Vera, notinlist): the Potatoes / Other crops form (shipments_pt_suggest.js) opens the review queue screen itself */
 function screen(name){return Object.prototype.hasOwnProperty.call(SCREENS,name)?SCREENS[name]:null;}
-window.SV2Lists={attach:attach,registerScreen:registerScreen,screen:screen,enabled:enabled,labels:LIST_LABELS,version:'2026-11-25-retry-v0.5'};
+window.SV2Lists={fields:FIELDS,attach:attach,registerScreen:registerScreen,screen:screen,enabled:enabled,labels:LIST_LABELS,version:'2026-11-25-retry-v0.5'};
 })();
