@@ -2476,7 +2476,7 @@ function createInstance(host,O){
     var i=DATA.indexOf(c);
     if(PTA){var xh=c._x||{},tk=c.hdr.tmode==='truck',vs0=c.hdr.tmode==='vessel',sb1=[tk||vs0||!c.hdr.truck?'':'Truck '+c.hdr.truck,c.hdr.carta?'Carta '+c.hdr.carta:'',xh.pc?'Pascol carta '+xh.pc:''].filter(Boolean).map(function(t){return '<span class="nw">'+hl(t)+'</span>';}).join(' ');
       return '<tr tabindex="0" data-act="open" data-i="'+i+'">'+
-      '<td><span class="sv2-ref'+(vs0?'':' nw')+'">'+hl(c.ref)+'</span><span class="sv2-cx"><span class="sv2-ty">'+tmodeLbl(c.hdr.tmode)+'</span>'+ptaNP(c)+'</span>'+(sb1?'<span class="sv2-sub sv2-crt">'+sb1+'</span>':'')+'</td>'+
+      '<td><span class="sv2-ref'+(vs0?'':' nw')+'">'+hl(c.ref)+'</span><span class="sv2-cx"><span class="sv2-ty">'+tmodeLbl(c.hdr.tmode)+'</span>'+ctag(c)+ptaNP(c)+'</span>'+(sb1?'<span class="sv2-sub sv2-crt">'+sb1+'</span>':'')+'</td>'+
       '<td>'+hl(c.hdr.station||'—')+'<span class="sv2-sub">'+hl(c.hdr.sector||'')+(c.hdr.season?' · '+hl(c.hdr.season):'')+'</span></td>'+
       '<td>'+hl(c.hdr.client||'—')+'</td><td>'+hl(c.hdr.region||'—')+'<span class="sv2-sub">'+(c.hdr.dest?'→ '+hl(c.hdr.dest)+' · ':'')+hl(c.hdr.port||'')+'</span></td>'+
       '<td>'+fmtDate(c.hdr.loaded)+'<span class="sv2-sub">'+ptaWhen(c)+'</span></td><td class="num">'+c.lines.length+'</td><td class="num">'+c._ctn.toLocaleString()+'</td><td class="num">'+fmtT(c._net)+'</td>'+
