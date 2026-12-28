@@ -77,7 +77,7 @@ function cairo(iso){var d=new Date(iso);if(isNaN(d))return {d:'',t:''};var p={};
   return {d:p.day+'/'+p.month+'/'+p.year,t:p.hour+':'+p.minute};}
 function dm(v){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v==null?'':v));return m?m[3]+'/'+m[2]+'/'+m[1]:String(v==null?'':v);}
 function tagHTML(t){   /* t: one row of get_shipment_v2_change_tags */
-  if(!t)return '';var w=cairo(t.at),tip='Changed: '+(t.fields||[]).join(', ')+' · last by '+t.by+', '+w.d+' '+w.t+'. Click for the history.';
+  if(!t)return '';css();var w=cairo(t.at),tip='Changed: '+(t.fields||[]).join(', ')+' · last by '+t.by+', '+w.d+' '+w.t+'. Click for the history.';
   return '<button type="button" class="edt" data-act="hist" data-ref="'+esc(t.container)+'" data-loaded="'+esc(t.loaded)+'" title="'+esc(tip)+'" aria-label="'+esc(t.container+'. '+tip)+'">'+CLOCK+esc(t.n)+'</button>';}
 var HX=null;
 function closeHist(){if(!HX)return;var h=HX;HX=null;document.removeEventListener('keydown',h.key,true);h.el.remove();if(h.from&&h.from.focus&&document.contains(h.from))h.from.focus();}
