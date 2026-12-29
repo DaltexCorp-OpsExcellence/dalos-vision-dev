@@ -12680,7 +12680,7 @@ function ClientQCMgmt(props){
                           fontWeight:500,color:dText,background:dBg,
                           whiteSpace:'normal',verticalAlign:'bottom'}},
                         ce('div',{onMouseEnter:function(en){return function(e){showTip(en,e);};}(def.en),onMouseLeave:hideTip,
-                          style:{minHeight:26,lineHeight:1.3,cursor:'default',overflowWrap:'break-word',textAlign:'center'}},
+                          style:{minHeight:26,lineHeight:1.3,letterSpacing:0,cursor:'default',overflowWrap:'break-word',textAlign:'center'}},
                           def.en));
                     }),
                     ce('th',{style:{padding:'4px 8px',background:'var(--bg2)',border:'1px solid var(--border)',fontSize:10,color:'var(--text3)',textAlign:'center',fontWeight:600}},'%'),
