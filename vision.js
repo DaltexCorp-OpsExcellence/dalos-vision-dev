@@ -11459,7 +11459,7 @@ function ClientQCMgmt(props){
       setInspLookupResults(res.data||[]);
       /* Also lookup shipment for load_date, client, subclient */
       /* Reads Shipments v2 (the old shipments table stopped updating on 18 Nov 2026) */
-      var sq=supabase.rpc('sv2_cqc_container_lookup',{p_container:val,p_product:selCqcProd||'grapes'});
+      var sq=supabase.rpc('sv2_cqc_container_lookup',{p_container:val,p_product:selCqcProd||'grapes',p_season:lookupSeason});
       sq.then(function(sr){
         if(sr.error||!sr.data||sr.data.length===0) return;
         var s=sr.data[0];
@@ -13466,7 +13466,7 @@ function ClientQCMgmt(props){
       var cont=(row.container_number||'').trim();
       if(!cont){fallback();return;}
       /* Crop from Shipments v2 (the old shipments table stopped updating on 18 Nov 2026) */
-      supabase.rpc('sv2_cqc_container_lookup',{p_container:cont}).then(function(sr){
+      supabase.rpc('sv2_cqc_container_lookup',{p_container:cont,p_season:config.activeSeasonId||config.trueActiveSeasonId||null}).then(function(sr){
         var pid=(sr&&sr.data&&sr.data[0]&&sr.data[0].product_id)||null;
         if(isKnownProd(pid)){startWith(pid);}
         else{fallback();}

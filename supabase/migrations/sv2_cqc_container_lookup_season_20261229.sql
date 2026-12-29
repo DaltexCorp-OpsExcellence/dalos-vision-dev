@@ -1,4 +1,4 @@
--- DRAFT, NOT APPLIED (needs Tarek's go-ahead; the DB is shared with production).
+-- APPLIED 2026-12-29 (Tarek 'Page and database'; the DB is shared with production).
 -- Client QC pre-fill (loading date, client, country): optional season, so a container used again in
 -- another season cannot fill in the wrong shipment. Old callers pass no season and keep today's behaviour.
 begin;
