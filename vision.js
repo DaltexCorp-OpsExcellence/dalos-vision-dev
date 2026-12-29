@@ -10624,6 +10624,10 @@ function ClientQCMgmt(props){
   /* Rendered from BOTH the form branch and the list branch. The form is an early return
      (`if(showNew)`), so a modal defined only in the list tree could never appear while the form was
      open — it surfaced only after "Back", by which point editRep was cleared. */
+  /* Score pill, same colours as the detail pane's scoreStyle */
+  function cqcScorePill(s){return {padding:'3px 10px',borderRadius:12,fontSize:12,fontWeight:500,
+    background:s==='GREEN'?'var(--green-bg)':s==='RED'?'#fff0f0':'var(--amber-bg)',
+    color:s==='GREEN'?'var(--green)':s==='RED'||s==='NFA'?'var(--red)':'var(--amber)'};}
   /* "This container already has a QC report": drawn by the list and by the form, because the form is an early return */
   function renderCqcDupModal(){
     return cqcDup&&cqcDup.length>0&&ce('div',{style:{position:'fixed',inset:0,zIndex:9200,background:'rgba(20,28,22,0.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
@@ -13584,10 +13588,6 @@ function ClientQCMgmt(props){
           if(r.claimedValue>0||r.potentialClaim) parts.push(ce('span',{key:'c',style:{display:'inline-flex',alignItems:'center',gap:3,background:'#fff0f0',color:'var(--red)',border:'1px solid #f5c0c0',borderRadius:4,padding:'2px 7px',fontSize:10,fontWeight:500,marginLeft:4}},'⚠ Claim'));
           return ce('div',{style:{display:'flex',flexWrap:'wrap',gap:4,alignItems:'center'}},parts);
         }
-        /* Score pill, matching the detail pane's scoreStyle (which is scoped to that IIFE). */
-        function cqcScorePill(s){return {padding:'3px 10px',borderRadius:12,fontSize:12,fontWeight:500,
-          background:s==='GREEN'?'var(--green-bg)':s==='RED'?'#fff0f0':'var(--amber-bg)',
-          color:s==='GREEN'?'var(--green)':s==='RED'||s==='NFA'?'var(--red)':'var(--amber)'};}
         /* ── Score-revision chip: shown next to the score wherever a report has been upgraded/downgraded ── */
         function revChip(r,extraStyle){
           var revs=(r.revisions||[]).filter(function(v){return v.direction!=='correction';});
