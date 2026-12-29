@@ -11059,7 +11059,7 @@ function ClientQCMgmt(props){
     var pid=selCqcProd||'citrus';
     var secs=(config.cqcDefectSections||{})[pid]||[];
     secs.forEach(function(sec){(sec.items||[]).forEach(function(d){defects[d.key]='0';});});
-    return {id:'new-'+Date.now()+Math.random(),sampleNumber:num,sampleType:'sample_readings',defects:defects,notes:'',score:'',brix:'',brixIssue:false,avgSize:'',sizeIssue:false,cartonIssue:false,disputed:false,disputeNote:'',disputeOpen:false,confirmDelete:false,sampleVariety:'',sampleFarm:'',samplePlot:'',sampleFarm2:'',samplePlot2:'',samplePH:'',sampleTraceCode:'',sampleFirmness:'',collapsed:false,isNew:true};
+    return {id:'new-'+Date.now()+Math.random(),sampleNumber:num,sampleType:'sample_readings',defects:defects,notes:'',score:'',brix:'',brixIssue:false,avgSize:'',sizeIssue:false,cartonIssue:false,disputed:false,disputeNote:'',disputeOpen:false,confirmDelete:false,sampleVariety:'',sampleFarm:'',samplePlot:'',sampleFarm2:'',samplePlot2:'',samplePH:'',sampleTraceCode:'',sampleLot:'',sampleFirmness:'',collapsed:false,isNew:true};
   }
   function addCqcSample(){setCqcSamples(function(prev){
     var collapsed=prev.map(function(s){return Object.assign({},s,{collapsed:true});});
@@ -11644,7 +11644,7 @@ function ClientQCMgmt(props){
                   if(d.dbId===x.cqc_defect_id) defects[d.key]=String(x.value||0);
                 });});
               });
-              return {id:row.id,sampleNumber:row.sample_number,sampleType:row.sample_type||'sample_readings',notes:row.notes||'',score:row.score||'',brix:row.brix!=null?String(row.brix):'',sampleFirmness:row.sample_firmness!=null?String(row.sample_firmness):'',brixIssue:row.brix_issue||false,avgSize:row.avg_size!=null?String(row.avg_size):'',sizeIssue:row.size_issue||false,cartonIssue:row.carton_issue||false,disputed:row.disputed||false,disputeNote:row.dispute_note||'',disputeOpen:false,confirmDelete:false,sampleVariety:row.sample_variety_text||(function(){var v1=(config.varietiesIdToName&&row.sample_variety_id&&config.varietiesIdToName[row.sample_variety_id])||'';var v2=(config.varietiesIdToName&&row.sample_variety2_id&&config.varietiesIdToName[row.sample_variety2_id])||'';return v2?v1+' / '+v2:v1;})()||'',sampleFarm:row.sample_farm||'',samplePlot:row.sample_plot||'',sampleFarm2:row.sample_farm2||'',samplePlot2:row.sample_plot2||'',samplePH:row.sample_ph||'',sampleTraceCode:row.sample_trace_code||'',defects:defects,isNew:false};
+              return {id:row.id,sampleNumber:row.sample_number,sampleType:row.sample_type||'sample_readings',notes:row.notes||'',score:row.score||'',brix:row.brix!=null?String(row.brix):'',sampleFirmness:row.sample_firmness!=null?String(row.sample_firmness):'',brixIssue:row.brix_issue||false,avgSize:row.avg_size!=null?String(row.avg_size):'',sizeIssue:row.size_issue||false,cartonIssue:row.carton_issue||false,disputed:row.disputed||false,disputeNote:row.dispute_note||'',disputeOpen:false,confirmDelete:false,sampleVariety:row.sample_variety_text||(function(){var v1=(config.varietiesIdToName&&row.sample_variety_id&&config.varietiesIdToName[row.sample_variety_id])||'';var v2=(config.varietiesIdToName&&row.sample_variety2_id&&config.varietiesIdToName[row.sample_variety2_id])||'';return v2?v1+' / '+v2:v1;})()||'',sampleFarm:row.sample_farm||'',samplePlot:row.sample_plot||'',sampleFarm2:row.sample_farm2||'',samplePlot2:row.sample_plot2||'',samplePH:row.sample_ph||'',sampleTraceCode:row.sample_trace_code||'',sampleLot:row.sample_lot||'',defects:defects,isNew:false};
             });
             setCqcSamples(mapped);
           });
@@ -11900,7 +11900,7 @@ function ClientQCMgmt(props){
           var _effPlot=s.samplePlot||(_farmPlots2.length===1?_farmPlots2[0].plot:''); /* several plots and none picked: leave blank, do not guess */
           var _effPH=s.samplePH||(_phOpts2.length===1?_phOpts2[0]:'');
           var _effTrace=s.sampleTraceCode||(function(){var tc=[fTrace].concat(fTraceCodes.map(function(t){return t.code;})).filter(Boolean);return tc.length===1?tc[0]:'';})();
-          return {client_qc_report_id:reportId,sample_number:idx+1,sample_type:s.sampleType||'sample_readings',notes:s.notes||null,score:s.score||null,brix:s.brix?parseFloat(s.brix):null,brix_issue:s.brixIssue||false,avg_size:s.avgSize?parseFloat(s.avgSize):null,size_issue:s.sizeIssue||false,carton_issue:s.cartonIssue||false,sample_firmness:s.sampleFirmness?parseFloat(s.sampleFirmness):null,disputed:s.disputed||false,dispute_note:s.disputeNote||null,sample_variety_id:(function(){if(!_effVar)return null;var parts=_effVar.split(' / ');return (config.varietiesIdMap&&config.varietiesIdMap[parts[0].trim()])||null;})(),sample_variety2_id:(function(){if(!_effVar||_effVar.indexOf(' / ')<0)return null;var parts=_effVar.split(' / ');return (config.varietiesIdMap&&config.varietiesIdMap[parts[1].trim()])||null;})(),sample_variety_text:_effVar||null,sample_farm:_effFarm||null,sample_plot:_effPlot||null,sample_farm2:s.sampleFarm2||null,sample_plot2:s.samplePlot2||null,sample_ph:_effPH||null,sample_trace_code:_effTrace||null};
+          return Object.assign(selCqcProd==='citrus'?{sample_lot:cqcSampleLot(s,cqcLotList(fLot))||null}:{},{client_qc_report_id:reportId,sample_number:idx+1,sample_type:s.sampleType||'sample_readings',notes:s.notes||null,score:s.score||null,brix:s.brix?parseFloat(s.brix):null,brix_issue:s.brixIssue||false,avg_size:s.avgSize?parseFloat(s.avgSize):null,size_issue:s.sizeIssue||false,carton_issue:s.cartonIssue||false,sample_firmness:s.sampleFirmness?parseFloat(s.sampleFirmness):null,disputed:s.disputed||false,dispute_note:s.disputeNote||null,sample_variety_id:(function(){if(!_effVar)return null;var parts=_effVar.split(' / ');return (config.varietiesIdMap&&config.varietiesIdMap[parts[0].trim()])||null;})(),sample_variety2_id:(function(){if(!_effVar||_effVar.indexOf(' / ')<0)return null;var parts=_effVar.split(' / ');return (config.varietiesIdMap&&config.varietiesIdMap[parts[1].trim()])||null;})(),sample_variety_text:_effVar||null,sample_farm:_effFarm||null,sample_plot:_effPlot||null,sample_farm2:s.sampleFarm2||null,sample_plot2:s.samplePlot2||null,sample_ph:_effPH||null,sample_trace_code:_effTrace||null});
         });
         return must('Sample rows',supabase.from('cqc_sample_rows').insert(sampleRows).select()).then(function(sr){
           if(!sr.data) return;
@@ -12163,8 +12163,8 @@ function ClientQCMgmt(props){
                 ce('div',{style:{width:18,height:18,borderRadius:4,border:'2px solid '+(isSelected?'#fff':'var(--green)'),background:isSelected?'rgba(255,255,255,0.3)':'transparent',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}},
                   isSelected&&ce('svg',{width:10,height:10,viewBox:'0 0 10 10'},ce('polyline',{points:'1.5,5 4,7.5 8.5,2',stroke:'#fff',strokeWidth:1.8,fill:'none',strokeLinecap:'round',strokeLinejoin:'round'}))
                 ),
-                ce('div',{className:'cqc-match'},
-                  [['ID',r.id],['Packhouse',phName],['Farm',[farmName,farm2Name].filter(Boolean).join(' / ')||'\u2014'],['Variety',varDisplay||'\u2014'],['Date',r.date||'\u2014'],['Plot',[r.plot,r.plot2].filter(Boolean).join(', ')||'\u2014'],['Trace',r.trace_code||'\u2014'],['Status',r.status||'\u2014']].map(function(item){
+                ce('div',{className:'cqc-match'+(selCqcProd==='citrus'?' cqc-match-lot':'')},
+                  [['ID',r.id],['Packhouse',phName],['Farm',[farmName,farm2Name].filter(Boolean).join(' / ')||'\u2014'],['Variety',varDisplay||'\u2014'],['Date',r.date||'\u2014'],['Plot',[r.plot,r.plot2].filter(Boolean).join(', ')||'\u2014']].concat(selCqcProd==='citrus'?[['Lot #',String(r.lot_number||'').trim()||'\u2014']]:[]).concat([['Trace',r.trace_code||'\u2014'],['Status',r.status||'\u2014']]).map(function(item){
                     return ce('div',{key:item[0],style:{minWidth:0}},
                       ce('div',{style:{fontSize:9,color:isSelected?'rgba(255,255,255,0.7)':'var(--text3)',textTransform:'uppercase',letterSpacing:'.05em'}},(item[0])),
                       ce('div',{className:'cqc-match-v',title:item[1],style:{fontSize:11,fontWeight:500,color:isSelected?'#fff':'var(--text2)'}},(item[1]))
@@ -12657,21 +12657,22 @@ function ClientQCMgmt(props){
             if(allDefs.length===0) return ce('div',{style:{padding:'20px 16px',textAlign:'center',color:'var(--text3)',fontSize:13}},'No CQC defect sections configured for this product.');
             /* Column widths shared between header and body tables */
             var colW={hash:52,def:64,total:72,meta:{}};
-            var _metaW={'Variety':100,'Farm':100,'Plot':60,'PH':90,'Trace':200,'Brix':60,'Carton?':60,'Score':72,'Brix?':50,'Size mm':60,'Size?':50,'Notes':150,'Dispute':80};
+            var _metaW={'Variety':100,'Farm':100,'Plot':60,'PH':90,'Trace':200,'Lot #':110,'Brix':60,'Carton?':60,'Score':72,'Brix?':50,'Size mm':60,'Size?':50,'Notes':150,'Dispute':80};
             /* Build col widths for both tables */
             var varOpts0=[];if(fVar)varOpts0.push(1);fVarsExtra.forEach(function(ve){if(ve.var)varOpts0.push(1);});
             var farmOpts0=[];if(fFarm1)farmOpts0.push(1);if(fFarm2)farmOpts0.push(1);fFarmsExtra.forEach(function(fe){if(fe.farm)farmOpts0.push(1);});
             var phOpts0=[];if(fPH)phOpts0.push(1);fPHExtra.forEach(function(pe){if(pe.actual)phOpts0.push(1);});
             var traceOpts0=[fTrace].concat(fTraceCodes.map(function(t){return t.code;})).filter(Boolean);
-            var mW={'Variety':100,'Farm':100,'Plot':60,'Farm 2':100,'Plot 2':45,'PH':90,'Trace':200,'Firmness':120,'Brix':60,'Brix?':50,'Size mm':60,'Size?':50,'Carton?':60,'Score':72,'Notes':150,'Dispute':80};
+            var mW={'Variety':100,'Farm':100,'Plot':60,'Farm 2':100,'Plot 2':45,'PH':90,'Trace':200,'Lot #':110,'Firmness':120,'Brix':60,'Brix?':50,'Size mm':60,'Size?':50,'Carton?':60,'Score':72,'Notes':150,'Dispute':80};
             var hasMixed=cqcSamples.some(function(s){return s.sampleVariety&&s.sampleVariety.indexOf(' / ')>=0;})||(fVarType==='mixed'&&fVar2)||fVarsExtra.some(function(ve){return ve.type==='mixed'&&ve.var2;});
             var hdrs0=[];
             if(varOpts0.length>0) hdrs0.push('Variety');
             if(farmOpts0.length>0){hdrs0.push('Farm');hdrs0.push('Plot');if(hasMixed){hdrs0.push('Farm 2');hdrs0.push('Plot 2');}}
             if(phOpts0.length>0) hdrs0.push('PH');
             if(traceOpts0.length>0) hdrs0.push('Trace');
+            if(selCqcProd==='citrus') hdrs0.push('Lot #');
             if(selCqcProd==='mango') hdrs0.push('Firmness');
-            hdrs0.push('Brix','Brix?','Size mm','Size?','Carton?','Score','Notes','Dispute');
+            hdrs0=hdrs0.concat(['Brix','Brix?','Size mm','Size?','Carton?','Score','Notes','Dispute'].filter(function(h){return !(selCqcProd==='citrus'&&h==='Size mm');}));
             function mkColgroup(){
               return ce('colgroup',null,
                 ce('col',{style:{width:52}}),
@@ -12752,9 +12753,10 @@ function ClientQCMgmt(props){
                       if(phOpts.length>0) hdrs.push('PH');
                       var traceOpts2=[fTrace].concat(fTraceCodes.map(function(t){return t.code;})).filter(Boolean);
                       if(traceOpts2.length>0) hdrs.push('Trace');
+                      if(selCqcProd==='citrus') hdrs.push('Lot #');
                       if(selCqcProd==='mango') hdrs.push('Firmness');
-                      hdrs.push('Brix','Brix?','Size mm','Size?','Carton?','Score','Notes','Dispute');
-                      var metaWidths={'Variety':100,'Farm':100,'Plot':60,'Farm 2':100,'Plot 2':45,'PH':90,'Trace':200,'Firmness':120,'Brix':60,'Carton?':60,'Score':72,'Brix?':50,'Size mm':60,'Size?':50,'Notes':150,'Dispute':80};
+                      hdrs=hdrs.concat(['Brix','Brix?','Size mm','Size?','Carton?','Score','Notes','Dispute'].filter(function(h){return !(selCqcProd==='citrus'&&h==='Size mm');}));
+                      var metaWidths={'Variety':100,'Farm':100,'Plot':60,'Farm 2':100,'Plot 2':45,'PH':90,'Trace':200,'Lot #':110,'Firmness':120,'Brix':60,'Carton?':60,'Score':72,'Brix?':50,'Size mm':60,'Size?':50,'Notes':150,'Dispute':80};
                       return hdrs.map(function(h){var isDisp=h==='Dispute';return ce('th',{key:h,style:{padding:'4px 6px',background:isDisp?'#faeeda':'#f0f5f9',border:'1px solid var(--border)',borderBottom:isDisp?'2px solid #BA7517':'',fontSize:10,color:isDisp?'#633806':'#3a5a7a',whiteSpace:'nowrap',textAlign:'left',fontWeight:600,minWidth:metaWidths[h]||60}},h==='Firmness'?'Firmness (kg/cm²)':h);});
                     })(),
                     ce('th',{style:{background:'var(--bg2)',border:'1px solid var(--border)',width:24}})
@@ -12951,6 +12953,16 @@ function ClientQCMgmt(props){
                             )
                         );
                       })(),
+                      /* Lot (citrus only) — from the header Lot # */
+                      selCqcProd==='citrus'&&(function(){
+                        var lots=cqcLotList(fLot),cur=sample.sampleLot||'';
+                        if(lots.length<2&&!(lots.length===0&&cur)) return ce('td',{style:tdMeta},ce('span',{title:lots[0]||'Fill Lot # in the header first',style:{padding:'3px 4px',fontSize:11,display:'block',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',color:lots.length?'':'var(--text3)'}},lots[0]||'—'));
+                        var old=cur&&lots.indexOf(cur)<0;
+                        return ce('td',{style:tdMeta},ce('select',{style:Object.assign({},selSt,old?{color:'#b56a00'}:{}),'data-meta-row':si,'data-meta-col':2,value:cur,
+                          onChange:function(idx){return function(e){updateCqcSampleField(idx,'sampleLot',e.target.value);};}(si),
+                          onKeyDown:function(e){if(e.key==='Enter'&&e.altKey){e.preventDefault();var nr=parseInt(e.target.getAttribute('data-meta-row'))+1;var nc=e.target.getAttribute('data-meta-col');var t=document.querySelector('.cqc-grid [data-meta-row="'+nr+'"][data-meta-col="'+nc+'"]')||document.querySelector('.cqc-grid [data-meta-row="0"][data-meta-col="'+nc+'"]');if(t)t.focus();}}
+                        },ce('option',{value:''},'—'),old&&ce('option',{value:cur},'⚠ '+cur+' (old)'),lots.map(function(l){return ce('option',{key:l,value:l},l);})));
+                      })(),
                       /* Firmness reading (mango only) — kg/cm² */
                       selCqcProd==='mango'&&ce('td',{style:tdMeta},
                         ce('input',{style:Object.assign({},inSt,{width:58,textAlign:'right',fontFamily:'var(--font-mono)'}),'data-meta-row':si,'data-meta-col':9,type:'number',step:'0.1',min:'0',value:sample.sampleFirmness||'',placeholder:'—',
@@ -12972,8 +12984,8 @@ function ClientQCMgmt(props){
                           onKeyDown:function(e){if(e.key==='Enter'&&e.altKey){e.preventDefault();var nr=parseInt(e.target.getAttribute('data-meta-row'))+1;var nc=e.target.getAttribute('data-meta-col');var t=document.querySelector('.cqc-grid [data-meta-row="'+nr+'"][data-meta-col="'+nc+'"]')||document.querySelector('.cqc-grid [data-meta-row="0"][data-meta-col="'+nc+'"]');if(t)t.focus();}}
                         },ce('option',{value:'No'},'No'),ce('option',{value:'Yes'},'Yes'))
                       ),
-                      /* Avg size */
-                      ce('td',{style:tdMeta},
+                      /* Avg size (not on citrus) */
+                      selCqcProd!=='citrus'&&ce('td',{style:tdMeta},
                         ce('input',{style:inSt,'data-meta-row':si,'data-meta-col':2,type:'number',step:'0.1',min:'0',value:sample.avgSize||'',placeholder:'—',
                           onChange:function(idx){return function(e){updateCqcSampleField(idx,'avgSize',e.target.value);};}(si),
                           onKeyDown:function(e){if(e.key==='Enter'&&e.altKey){e.preventDefault();var nr=parseInt(e.target.getAttribute('data-meta-row'))+1;var nc=e.target.getAttribute('data-meta-col');var t=document.querySelector('.cqc-grid [data-meta-row="'+nr+'"][data-meta-col="'+nc+'"]')||document.querySelector('.cqc-grid [data-meta-row="0"][data-meta-col="'+nc+'"]');if(t)t.focus();}}
@@ -13259,6 +13271,18 @@ function ClientQCMgmt(props){
                               phOpts.map(function(p){return ce('option',{key:p,value:p},p);})
                             )
                         ),
+                        selCqcProd==='citrus'&&(function(){
+                          var lots=cqcLotList(fLot),cur=sample.sampleLot||'',old=cur&&lots.indexOf(cur)<0;
+                          return ce('div',{className:'form-field',style:{marginBottom:0}},
+                            ce('label',{className:'form-label'},'Lot #'),
+                            lots.length<2&&!(lots.length===0&&cur)
+                              ?ce('div',{style:{padding:'5px 8px',background:'var(--bg2)',border:'1px solid var(--border)',borderRadius:6,fontSize:12,fontWeight:500,color:'var(--text)',overflowWrap:'anywhere'}},lots[0]||'—')
+                              :ce('select',{className:'form-select',value:cur,onChange:function(idx){return function(e){updateCqcSampleField(idx,'sampleLot',e.target.value);};}(si)},
+                                ce('option',{value:''},'— Pick —'),old&&ce('option',{value:cur},'⚠ '+cur+' (old)'),
+                                lots.map(function(l){return ce('option',{key:l,value:l},l);})
+                              )
+                          );
+                        })(),
                         selCqcProd==='mango'&&ce('div',{className:'form-field',style:{marginBottom:0}},
                           ce('label',{className:'form-label'},'Firmness (kg/cm²)'),
                           ce('input',{className:'form-input',type:'number',step:'0.1',min:'0',value:sample.sampleFirmness||'',placeholder:'kg/cm²',onChange:function(idx){return function(e){updateCqcSampleField(idx,'sampleFirmness',e.target.value);};}(si)})
@@ -13269,7 +13293,7 @@ function ClientQCMgmt(props){
                             ce('option',{value:'No'},'No'),ce('option',{value:'Yes'},'Yes')
                           )
                         ),
-                        ce('div',{className:'form-field',style:{marginBottom:0}},
+                        selCqcProd!=='citrus'&&ce('div',{className:'form-field',style:{marginBottom:0}},
                           ce('label',{className:'form-label'},'Avg size (mm)'),
                           ce('input',{className:'form-input',type:'number',step:'0.1',min:'0',value:sample.avgSize||'',placeholder:'mm',onChange:function(idx){return function(e){updateCqcSampleField(idx,'avgSize',e.target.value);};}(si)})
                         ),
@@ -14677,6 +14701,10 @@ function cqcGap(client,ours){return client==null||ours==null?null:Math.round((cl
 /* Client defect % of a report: average per sample (what the tiles show). total_defect holds the SUM of the samples. */
 function cqcClientPct(r){return r.sampleAvgTotal!=null?r.sampleAvgTotal:((r.totalDefect||r.totalDefect===0)?r.totalDefect:null);}
 /* Distinct farm names of a farm/plot list - one farm can be listed several times, once per plot */
+/* Lots typed in the header Lot # field, one entry per lot */
+function cqcLotList(txt){var out=[];String(txt||'').split(/[,;\n]/).forEach(function(l){l=l.trim();if(l&&out.indexOf(l)<0)out.push(l);});return out;}
+/* The lot a sample is saved with: the only header lot, else the one picked (never guessed) */
+function cqcSampleLot(sample,lots){return lots.length===1?lots[0]:(sample.sampleLot||'');}
 function cqcFarmNames(opts){var o=[];(opts||[]).forEach(function(f){if(f.farm&&o.indexOf(f.farm)<0)o.push(f.farm);});return o;}
 /* Every farm + plot pair of the selected inspections, in order. A farm with no plot is kept only if none of its plots is known. */
 function cqcFarmPlots(rows,nameOf){
