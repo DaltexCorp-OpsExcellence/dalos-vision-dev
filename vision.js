@@ -10752,14 +10752,14 @@ function ClientQCMgmt(props){
       var acc={};
       function page(from){
         return supabase.from('inspections')
-          .select('container_number')
+          .select('container_number,product_id')
           .eq('season_id',config.activeSeasonId)
           .not('container_number','is',null)
           .range(from,from+999)
           .then(function(r){
             if(r.error){console.error('[DalOS] inspection container fetch error:',r.error.message);return acc;}
             var batch=r.data||[];
-            batch.forEach(function(row){var n=normContainer(row.container_number);if(n)acc[n]=true;});
+            batch.forEach(function(row){var n=normContainer(row.container_number);if(n)acc[row.product_id+'|'+n]=true;}); /* same product only: a container can carry several */
             if(batch.length<1000) return acc;
             return page(from+1000);
           });
@@ -10779,7 +10779,7 @@ function ClientQCMgmt(props){
         if(res.error){console.error('[DalOS] CQC load error:',res.error.message);setCqcLoad({state:'error',err:res.error.message||''});return;}
         var mapped=(res.data||[]).map(function(r){
           /* live match: report container present in this season's inspection container set */
-          var _liveMatched=(containerSet[normContainer(r.container_number)]===true);
+          var _liveMatched=(containerSet[r.product_id+'|'+normContainer(r.container_number)]===true);
           return {
             id:r.id, container:r.container_number||'', stickerAvailable:r.sticker_available||'',
             traceCode:r.trace_code||'', packhouse:(config.packhouses&&r.packhouse_id&&config.packhouses.find(function(p){return p.id===r.packhouse_id;})&&config.packhouses.find(function(p){return p.id===r.packhouse_id;}).name)||r.packhouse_id||'', cropCategory:r.product_id||'',
@@ -11123,6 +11123,7 @@ function ClientQCMgmt(props){
     return batches.find(function(b){
       var bc=(b.container||'').toUpperCase().replace(/\s+/g,'');
       if(!bc||bc!==n) return false;
+      if(b.crop!==(selCqcProd||'grapes')) return false; /* same product only */
       /* Match by UUID if available, otherwise by name */
       if(viewedSeasonId&&b.seasonId) return b.seasonId===viewedSeasonId;
       return (b.season||'2025/26')===viewedSeasonName;
@@ -11400,6 +11401,9 @@ function ClientQCMgmt(props){
       .eq('product_id',selCqcProd||'grapes')
       .order('date',{ascending:false})
       .limit(20);
+    /* container numbers come back in later seasons: search only the open season, the one the report saves into */
+    var lookupSeason=config.activeSeasonId||config.trueActiveSeasonId||null;
+    if(lookupSeason) q=q.eq('season_id',lookupSeason);
     q.then(function(res){
       setInspLookupLoading(false);
       setInspLookupDone(true);
@@ -11643,7 +11647,7 @@ function ClientQCMgmt(props){
         p_exclude:null
       }).then(function(res){
         setCqcSaving(false);
-        var hits=(res&&!res.error&&res.data)||[];
+        var hits=((res&&!res.error&&res.data)||[]).filter(function(h){return !h.product_id||h.product_id===(selCqcProd||'grapes');}); /* another product in the same container is not a duplicate */
         if(hits.length>0){setCqcDup(hits);return;}
         cqcDupAckRef.current=true;
         setTimeout(function(){saveReport();},0);
@@ -12084,7 +12088,7 @@ function ClientQCMgmt(props){
           /* ── Inspection lookup results ── */
           richHeader&&inspLookupLoading&&ce('div',{style:{fontSize:12,color:'var(--text3)',padding:'8px 0'}},'\u23f3 Searching inspections...'),
           richHeader&&inspLookupDone&&inspLookupResults.length===0&&ce('div',{style:{background:'var(--amber-bg)',border:'1px solid var(--amber-border)',borderRadius:6,padding:'8px 12px',fontSize:12,color:'var(--amber)'}},
-            '\u26a0\ufe0f No inspections found for this container \u2014 fields will need to be filled manually.'
+            '\u26a0\ufe0f No '+(selProdObj.name||'')+' inspections found for this container in season '+(((config.seasons||[]).find(function(x){return x.id===(config.activeSeasonId||config.trueActiveSeasonId);})||{}).name||config.activeSeason||'')+' \u2014 fields will need to be filled manually.'
           ),
           richHeader&&inspLookupResults.length>0&&ce('div',{style:{background:'var(--green-bg)',border:'1px solid var(--green-border)',borderRadius:8,padding:'10px 14px',marginBottom:4}},
             ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}},
