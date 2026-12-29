@@ -1102,5 +1102,16 @@ var REJECT_V2_ENABLED=VISION_IS_DEV;</script>
   if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', build); } else { build(); }
 })();
 </script>
+<script>
+/* New Year 2027 on the Home page only (newyear.js). Loads nothing outside these Cairo dates, and only once the page is idle.
+   Off for everyone sooner: set `to` to yesterday. Preview any day: ?celebrate=ny27. */
+(function(){try{
+  var from='2026-12-27',to='2027-01-02',d=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  if(!((d>=from&&d<=to)||/[?&]celebrate=ny27(&|$)/.test(location.search)))return;
+  function go(){var s=document.createElement('script');s.src='newyear.js?v=1';s.async=true;document.body.appendChild(s);}
+  function idle(){if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,600);}
+  if(document.readyState==='complete')idle();else window.addEventListener('load',idle);
+}catch(e){}})();
+</script>
 </body>
 </html>
