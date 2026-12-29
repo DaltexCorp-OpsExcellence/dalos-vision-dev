@@ -10918,6 +10918,8 @@ function ClientQCMgmt(props){
   var sInspPopup=useState(null); var inspPopup=sInspPopup[0]; var setInspPopup=sInspPopup[1];
   var cqcCmpCache=React.useRef({});
 
+  /* changes when the reloaded report brings its full inspection list, so the panel is rebuilt right after a save */
+  var selInspKey=(function(){var x=selRep?reports.find(function(y){return y.id===selRep;}):null;return x?cqcInspIds(x.cqcExtraFields,x.batchId).join('|'):'';})();
   /* Pool Critical/Major/Minor % across ALL matched inspection sessions when panel opens.
      Multi-session: cqc_extra_fields.inspection_ids holds every matched session; fall back
      to the single inspection_id. Averages over the combined sample count (sample-weighted).
@@ -10926,55 +10928,17 @@ function ClientQCMgmt(props){
     if(!selRep){setMatchedCmp(null);return;}
     var r=reports.find(function(x){return x.id===selRep;});
     if(!r){setMatchedCmp(null);return;}
-    var ids=(r.cqcExtraFields&&Array.isArray(r.cqcExtraFields.inspection_ids)&&r.cqcExtraFields.inspection_ids.length>0)
-              ? r.cqcExtraFields.inspection_ids.slice()
-              : (r.batchId?[r.batchId]:[]);
+    var ids=cqcInspIds(r.cqcExtraFields,r.batchId);
     if(ids.length===0){setMatchedCmp(null);return;}
     var cacheKey=ids.join('|');
     if(cqcCmpCache.current[cacheKey]){setMatchedCmp(cqcCmpCache.current[cacheKey]);return;}
     setMatchedCmp({loading:true,multi:ids.length>1,sessions:ids.map(function(id){return {id:id,samples:null};}),defects:null,ourTotal:null,pooledSamples:null});
-    supabase.from('sample_rows').select('id,inspection_id').in('inspection_id',ids)
-      .then(function(sr){
-        if(!sr.data||sr.data.length===0){
-          var empty={loading:false,multi:ids.length>1,sessions:ids.map(function(id){return {id:id,samples:0};}),defects:null,ourTotal:null,pooledSamples:0};
-          cqcCmpCache.current[cacheKey]=empty; setMatchedCmp(empty); return;
-        }
-        var rowIds=sr.data.map(function(x){return x.id;});
-        var per={}; ids.forEach(function(id){per[id]=0;});
-        sr.data.forEach(function(x){ if(per[x.inspection_id]!==undefined) per[x.inspection_id]++; });
-        var sampleCount=sr.data.length;
-        supabase.from('sample_defect_readings').select('value,defects(key,name_en,severity)').in('sample_row_id',rowIds)
-          .then(function(dr){
-            var totals={Critical:0,Major:0,Minor:0};
-            var perDefect={};
-            (dr.data||[]).forEach(function(x){
-              var sev=x.defects&&x.defects.severity;
-              var key=x.defects&&x.defects.key;
-              var name=x.defects&&x.defects.name_en;
-              var val=parseFloat(x.value)||0;
-              if(sev&&totals[sev]!==undefined) totals[sev]+=val;
-              if(sev&&key&&val>0){
-                if(!perDefect[key]) perDefect[key]={name:name||key,severity:sev,total:0};
-                perDefect[key].total+=val;
-              }
-            });
-            var defects={Critical:Math.round(totals.Critical/sampleCount*100)/100,Major:Math.round(totals.Major/sampleCount*100)/100,Minor:Math.round(totals.Minor/sampleCount*100)/100};
-            /* Build top defects per severity (top 4, sorted desc) */
-            var topDefects={Critical:[],Major:[],Minor:[]};
-            Object.keys(perDefect).forEach(function(k){
-              var d=perDefect[k];
-              var pct=Math.round(d.total/sampleCount*100)/100;
-              if(pct>0&&topDefects[d.severity]) topDefects[d.severity].push({key:k,name:d.name,pct:pct});
-            });
-            ['Critical','Major','Minor'].forEach(function(s){
-              topDefects[s].sort(function(a,b){return b.pct-a.pct;});
-              topDefects[s]=topDefects[s].slice(0,4);
-            });
-            var result={loading:false,multi:ids.length>1,sessions:ids.map(function(id){return {id:id,samples:per[id]||0};}),defects:defects,topDefects:topDefects,ourTotal:Math.round((defects.Critical+defects.Major+defects.Minor)*100)/100,pooledSamples:sampleCount};
-            cqcCmpCache.current[cacheKey]=result; setMatchedCmp(result);
-          });
-      });
-  },[selRep]);
+    var gone=false;
+    cqcPoolInspections(ids).then(function(res){
+      cqcCmpCache.current[cacheKey]=res; if(!gone) setMatchedCmp(res);
+    }).catch(function(err){console.error('[DalOS] CQC comparison load failed:',err);if(!gone) setMatchedCmp(null);});
+    return function(){gone=true;};
+  },[selRep,selInspKey]);
 
   /* ── FORM STATE (mirrors Client QC Input Sheet exactly) ── */
   var sC=useState(''); var fContainer=sC[0]; var setContainer=sC[1];
@@ -11751,12 +11715,7 @@ function ClientQCMgmt(props){
       carton_issue:fCartonIssue==='Yes',
       size_issue:fSizeIssue==='Yes', underweight_pct:fUnderweightPct?parseFloat(fUnderweightPct):null,
       total_defect:parseFloat(fTotalDef)||null,
-      gap_total:(function(){
-        var clientTotal=cqcSamples.length>0?cqcAvgTotalDefect:(parseFloat(fTotalDef)||null); /* per-sample average, not the sum in total_defect */
-        var internalTotal=matchedBatch?matchedBatch.totalDefect:null;
-        if(clientTotal!==null&&internalTotal!==null) return Math.round((clientTotal-internalTotal)*100)/100;
-        return null;
-      })(),
+      gap_total:null, /* filled just before the write, from all linked inspections */
       pkg_comments:fPkgComments||null,
       foreign_present:fForeignPresent||null,
       general_comments:fGeneral||null,
@@ -11800,7 +11759,15 @@ function ClientQCMgmt(props){
         inspection_ids:fInspectionIds.length>0?fInspectionIds:undefined
       }:null
     };
-    supabase.auth.getUser().then(function(ur){
+    r.cqcExtraFields=dbRow.cqc_extra_fields||{}; r.batchId=dbRow.inspection_id;
+    var gapIds=cqcInspIds(dbRow.cqc_extra_fields,dbRow.inspection_id);
+    var gapClient=cqcSamples.length>0?cqcAvgTotalDefect:(parseFloat(fTotalDef)||null); /* average per sample, not the sum in total_defect */
+    (gapIds.length>0?cqcPoolInspections(gapIds):Promise.resolve(null)).then(function(pool){
+      dbRow.gap_total=cqcGap(gapClient,pool?pool.ourTotal:null);
+    },function(err){
+      console.warn('[DalOS] CQC gap not worked out:',(err&&err.message)||err);
+      delete dbRow.gap_total; /* never block a save on the gap; an edit keeps the stored one */
+    }).then(function(){return supabase.auth.getUser();}).then(function(ur){
       if(ur.data&&ur.data.user) dbRow.created_by=ur.data.user.id;
       /* Save into the season the user has OPEN (same rule as inspection saves) — not the global DB-active one. */
       dbRow.season_id=config.activeSeasonId||config.trueActiveSeasonId||null;
@@ -13514,7 +13481,7 @@ function ClientQCMgmt(props){
           else if(col==='packDate') v=(a.packDate||'').localeCompare(b.packDate||'');
           else if(col==='client') v=((a.subClient||a.client)||'').localeCompare((b.subClient||b.client)||'');
           else if(col==='created') v=(a.savedAt||'').localeCompare(b.savedAt||'');
-          else v=(a.totalDefect||0)-(b.totalDefect||0);
+          else v=(cqcClientPct(a)||0)-(cqcClientPct(b)||0); /* the % shown, not the sum of the samples */
           return dir==='desc'?-v:v;
         });
         function sortBtn(col,label){
@@ -14638,6 +14605,57 @@ function loadCqcPreview(id,setPopup,config,_attempt){
 function cqcIsRich(pid){return ['grapes','citrus','mango','pomegranate'].indexOf(pid)>=0;}
 /* Major / Minor % of one sample's readings, by each defect's own severity (Critical counts as Major, as in the form).
    Only grapes has sections actually named Major and Minor, so never go by section name. */
+/* Inspections linked to a CQC report: every session in cqc_extra_fields, else the single inspection_id */
+function cqcInspIds(extra,single){
+  var l=extra&&Array.isArray(extra.inspection_ids)?extra.inspection_ids:[];
+  return l.length>0?l.slice():(single?[single]:[]);
+}
+/* Our own defect % over all samples of these inspections. Used by the comparison panel and by the saved gap, so both agree. */
+function cqcPoolInspections(ids){
+  return supabase.from('sample_rows').select('id,inspection_id').in('inspection_id',ids)
+    .then(function(sr){
+      if(sr.error) throw new Error(sr.error.message);
+      if(!sr.data||sr.data.length===0){
+        return {loading:false,multi:ids.length>1,sessions:ids.map(function(id){return {id:id,samples:0};}),defects:null,ourTotal:null,pooledSamples:0};
+      }
+      var rowIds=sr.data.map(function(x){return x.id;});
+      var per={}; ids.forEach(function(id){per[id]=0;});
+      sr.data.forEach(function(x){ if(per[x.inspection_id]!==undefined) per[x.inspection_id]++; });
+      var sampleCount=sr.data.length;
+      return supabase.from('sample_defect_readings').select('value,defects(key,name_en,severity)').in('sample_row_id',rowIds)
+        .then(function(dr){
+          if(dr.error) throw new Error(dr.error.message);
+          var totals={Critical:0,Major:0,Minor:0};
+          var perDefect={};
+          (dr.data||[]).forEach(function(x){
+            var sev=x.defects&&x.defects.severity;
+            var key=x.defects&&x.defects.key;
+            var name=x.defects&&x.defects.name_en;
+            var val=parseFloat(x.value)||0;
+            if(sev&&totals[sev]!==undefined) totals[sev]+=val;
+            if(sev&&key&&val>0){
+              if(!perDefect[key]) perDefect[key]={name:name||key,severity:sev,total:0};
+              perDefect[key].total+=val;
+            }
+          });
+          var defects={Critical:Math.round(totals.Critical/sampleCount*100)/100,Major:Math.round(totals.Major/sampleCount*100)/100,Minor:Math.round(totals.Minor/sampleCount*100)/100};
+          /* Build top defects per severity (top 4, sorted desc) */
+          var topDefects={Critical:[],Major:[],Minor:[]};
+          Object.keys(perDefect).forEach(function(k){
+            var d=perDefect[k];
+            var pct=Math.round(d.total/sampleCount*100)/100;
+            if(pct>0&&topDefects[d.severity]) topDefects[d.severity].push({key:k,name:d.name,pct:pct});
+          });
+          ['Critical','Major','Minor'].forEach(function(s){
+            topDefects[s].sort(function(a,b){return b.pct-a.pct;});
+            topDefects[s]=topDefects[s].slice(0,4);
+          });
+          return {loading:false,multi:ids.length>1,sessions:ids.map(function(id){return {id:id,samples:per[id]||0};}),defects:defects,topDefects:topDefects,ourTotal:Math.round((defects.Critical+defects.Major+defects.Minor)*100)/100,pooledSamples:sampleCount};
+        });
+    });
+}
+/* Client % minus our %, or null when either is missing */
+function cqcGap(client,ours){return client==null||ours==null?null:Math.round((client-ours)*100)/100;}
 /* Client defect % of a report: average per sample (what the tiles show). total_defect holds the SUM of the samples. */
 function cqcClientPct(r){return r.sampleAvgTotal!=null?r.sampleAvgTotal:((r.totalDefect||r.totalDefect===0)?r.totalDefect:null);}
 /* Distinct farm names of a farm/plot list - one farm can be listed several times, once per plot */
