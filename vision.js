@@ -11679,6 +11679,10 @@ function ClientQCMgmt(props){
       daltexClass:fDaltexCls,clientClass:fClientCls,wax:fWax,
       score:fScore,brix:fBrix,brixIssue:fBrixIssue,cartonIssue:fCartonIssue,sizeIssue:fSizeIssue,brixIssuePct:fBrixIssuePct?parseFloat(fBrixIssuePct):null,underweightPct:fUnderweightPct?parseFloat(fUnderweightPct):null,
       totalDefect:parseFloat(fTotalDef)||0,
+      /* shown until the list reloads: the averages, because totalDefect is the sum of the samples */
+      sampleAvgTotal:cqcSamples.length>0?cqcAvgTotalDefect:null,
+      sectionAvgs:cqcSamples.length>0?{Major:cqcAvgMajor,Minor:cqcAvgMinor}:{},
+      sampleCount:cqcSamples.length,
       defects:(function(){
         var d={};
         Object.keys(defVals).forEach(function(k){d[k]=parseFloat(defVals[k])||0;});
@@ -12757,14 +12761,17 @@ function ClientQCMgmt(props){
                               var isTab=e.key==='Tab';
                               var isAltEnter=e.key==='Enter'&&e.altKey;
                               if(isTab||isAltEnter){
-                                e.preventDefault();
                                 var row=parseInt(e.target.getAttribute('data-row'));
                                 var col=parseInt(e.target.getAttribute('data-col'));
                                 var numCols=allDefs.length;
                                 var target;
                                 if(isTab){
-                                  /* Tab — move right, wrap to next row */
-                                  if(col<numCols-1){
+                                  /* Tab — move right, wrap to next row; Shift+Tab — move left, wrap to previous row */
+                                  if(e.shiftKey){
+                                    target=col>0
+                                      ?document.querySelector('table.cqc-grid input[data-row="'+row+'"][data-col="'+(col-1)+'"]')
+                                      :document.querySelector('table.cqc-grid input[data-row="'+(row-1)+'"][data-col="'+(numCols-1)+'"]');
+                                  } else if(col<numCols-1){
                                     target=document.querySelector('table.cqc-grid input[data-row="'+row+'"][data-col="'+(col+1)+'"]');
                                   } else {
                                     target=document.querySelector('table.cqc-grid input[data-row="'+(row+1)+'"][data-col="0"]');
@@ -12774,6 +12781,8 @@ function ClientQCMgmt(props){
                                   target=document.querySelector('table.cqc-grid input[data-row="'+(row+1)+'"][data-col="'+col+'"]');
                                   if(!target) target=document.querySelector('table.cqc-grid input[data-row="0"][data-col="'+col+'"]');
                                 }
+                                /* no cell that way (first or last of the grid): leave Tab to the browser, so focus can leave the grid */
+                                if(target||isAltEnter) e.preventDefault();
                                 if(target) target.focus();
                               }
                             }
@@ -13863,14 +13872,14 @@ function ClientQCMgmt(props){
             var matchedB=batches.find(function(b){return b.id===r.batchId;});
             function scoreStyle(s){return {padding:'3px 10px',borderRadius:12,fontSize:12,fontWeight:500,background:s==='GREEN'?'var(--green-bg)':s==='RED'?'#fff0f0':'var(--amber-bg)',color:s==='GREEN'?'var(--green)':s==='RED'?'var(--red)':'var(--amber)'};};
             return ce('div',{id:'cqc-detail-panel',style:{background:'var(--card)',border:'1px solid var(--border)',borderLeft:'4px solid '+(r.score==='GREEN'?'var(--green)':r.score==='RED'||r.score==='NFA'?'var(--red)':r.score==='AMBER'?'var(--amber)':'var(--border)'),borderRadius:'var(--r2)',padding:'16px 18px',marginTop:4,boxShadow:'0 1px 3px rgba(0,0,0,.04)'}},
-              ce('div',{className:'cqc-dp-head',style:{display:'flex',alignItems:'center',gap:10,marginBottom:16}},
-                ce('button',{style:{display:'flex',alignItems:'center',gap:4,color:'var(--text3)',fontSize:13,cursor:'pointer',background:'none',border:'none',padding:0},onClick:function(){setSelRep(null);}},'← Back'),
+              ce('div',{className:'cqc-dp-head',style:{display:'flex',flexWrap:'wrap',alignItems:'center',gap:10,marginBottom:16}},
+                ce('button',{style:{display:'flex',alignItems:'center',gap:4,color:'var(--text3)',fontSize:13,cursor:'pointer',background:'none',border:'none',padding:0,whiteSpace:'nowrap'},onClick:function(){setSelRep(null);}},'← Back'),
                 ce('span',{style:{color:'var(--text3)'}},'/ '),
-                ce('span',{style:{fontSize:15,fontWeight:500,fontFamily:'var(--font-mono)'}},r.container||r.qcReportNumber||r.id),
+                ce('span',{style:{fontSize:15,fontWeight:500,fontFamily:'var(--font-mono)',whiteSpace:'nowrap'}},r.container||r.qcReportNumber||r.id),
                 r.score&&ce('span',{style:scoreStyle(r.score)},r.score),
-                r.matched&&ce('span',{style:{display:'inline-flex',alignItems:'center',gap:3,background:'var(--green-bg)',color:'var(--green)',border:'1px solid var(--green-border)',borderRadius:6,padding:'3px 8px',fontSize:11,fontWeight:500}},'✓ Matched'),
+                r.matched&&ce('span',{style:{display:'inline-flex',alignItems:'center',gap:3,background:'var(--green-bg)',color:'var(--green)',border:'1px solid var(--green-border)',borderRadius:6,padding:'3px 8px',fontSize:11,fontWeight:500,whiteSpace:'nowrap'}},'✓ Matched'),
                 (r.claimedValue>0||r.potentialClaim)&&ce('span',{style:{background:'#fff0f0',color:'var(--red)',border:'1px solid #f5c0c0',borderRadius:6,padding:'3px 8px',fontSize:11,fontWeight:500}},r.claimedValue>0?'⚠ '+(r.claimedCurrency||'')+' '+r.claimedValue.toLocaleString()+' claimed':'⚠ Potential claim'),
-                ce('div',{style:{marginLeft:'auto',display:'flex',gap:6}},
+                ce('div',{style:{marginLeft:'auto',display:'flex',flexWrap:'wrap',justifyContent:'flex-end',gap:6}},
                   perms&&perms.createClientQC&&ce('button',{className:'btn btn-sm',title:'Client upgraded this score',
                     style:{fontSize:12,background:'var(--green-bg)',border:'1px solid var(--green-border)',color:'var(--green)'},
                     onClick:function(){openRevModal(r,'upgrade');}},'↑ Upgrade'),
@@ -13938,7 +13947,7 @@ function ClientQCMgmt(props){
                     ):null
                   ),
                   ce('div',{style:{flex:'1 1 190px',display:'flex',flexDirection:'column',justifyContent:'center',gap:8,background:'var(--bg2)',borderRadius:'var(--r2)',padding:'12px 16px'}},
-                    ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},ce('span',{style:{fontSize:12,color:'var(--text3)'}},'Samples'),ce('span',{style:{fontSize:17,fontWeight:600}},(r.sampleRows||[]).length)),
+                    ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},ce('span',{style:{fontSize:12,color:'var(--text3)'}},'Samples'),ce('span',{style:{fontSize:17,fontWeight:600}},r.sampleRows?r.sampleRows.length:(r.sampleCount||0))),
                     ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},ce('span',{style:{fontSize:12,color:'var(--text3)'}},'Major avg'),ce('span',{style:{fontSize:17,fontWeight:600,color:'var(--red)'}},r.sectionAvgs&&r.sectionAvgs.Major!=null?r.sectionAvgs.Major.toFixed(2)+'%':'—')),
                     ce('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline'}},ce('span',{style:{fontSize:12,color:'var(--text3)'}},'Minor avg'),ce('span',{style:{fontSize:17,fontWeight:600,color:'var(--amber)'}},r.sectionAvgs&&r.sectionAvgs.Minor!=null?r.sectionAvgs.Minor.toFixed(2)+'%':'—'))
                   )
