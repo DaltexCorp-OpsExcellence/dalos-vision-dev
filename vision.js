@@ -10836,14 +10836,8 @@ function ClientQCMgmt(props){
               var sv=sr.sample_variety_text||(function(){var a=vn(sr.sample_variety_id);var b=vn(sr.sample_variety2_id);return b?a+' / '+b:a;})()||'';
               var pid2=r.product_id||'citrus';
               var secs2=(config.cqcDefectSections||{})[pid2]||[];
-              var majorTotal=0,minorTotal=0;
-              secs2.forEach(function(sec){
-                var secDbIds=(sec.items||[]).map(function(d){return d.dbId;});
-                var secSum=0;
-                (sr.cqc_sample_defect_readings||[]).forEach(function(dr){if(secDbIds.indexOf(dr.cqc_defect_id)>=0)secSum+=parseFloat(dr.value)||0;});
-                if(sec.section==='Major')majorTotal=secSum;
-                else if(sec.section==='Minor')minorTotal=secSum;
-              });
+              var sevT=cqcSevTotals(sr.cqc_sample_defect_readings,secs2);
+              var majorTotal=sevT.major,minorTotal=sevT.minor;
               return {id:sr.id,num:sr.sample_number,variety:sv,farm:sr.sample_farm||'',plot:sr.sample_plot||'',farm2:sr.sample_farm2||'',plot2:sr.sample_plot2||'',trace:sr.sample_trace_code||'',notes:sr.notes||'',score:sr.score||'',brix:sr.brix!=null?sr.brix:'',disputed:sr.disputed||false,disputeNote:sr.dispute_note||'',major:majorTotal,minor:minorTotal};
             }),
             /* Compute Minor/Major averages from sample rows */
@@ -10864,6 +10858,12 @@ function ClientQCMgmt(props){
                 });
                 result[sec.section]=Math.round(total/samples.length*100)/100;
               });
+              if(secs.length){
+                var mj=0,mn=0;
+                samples.forEach(function(sr){var t=cqcSevTotals(sr.cqc_sample_defect_readings,secs);mj+=t.major;mn+=t.minor;});
+                result.Major=Math.round(mj/samples.length*100)/100;
+                result.Minor=Math.round(mn/samples.length*100)/100;
+              }
               return result;
             })(),
             sampleAvgTotal:(function(){
@@ -11537,7 +11537,7 @@ function ClientQCMgmt(props){
         var vObj=allVars.find(function(v){return v.id===vid;});
         return (vObj&&vObj.categoryId&&(config.categoriesIdToName||{})[vObj.categoryId])||'';
       }
-      /* Mango/Pom are single-variety only — never carry a mixed prefill for them */
+      /* Citrus/Mango/Pom are single-variety only — never carry a mixed prefill for them */
       var pfMixOk=(selCqcProd==='grapes');
       setVar(v0.var);setVarType(pfMixOk?(v0.type||'single'):'single');setVar2(pfMixOk?(v0.var2||''):'');
       /* Category 1 */
@@ -11553,6 +11553,12 @@ function ClientQCMgmt(props){
           return {type:pfMixOk?(ve.type||'single'):'single',cat:getCatName(ve.id),var:ve.var,cat2:pfMixOk?getCatName(ve.id2):'',var2:pfMixOk?(ve.var2||''):''};
         }));
       }
+    }
+    /* Lots - every distinct lot of the selected inspections (grapes has no Lot # field) */
+    if(selCqcProd!=='grapes'){
+      var lotList=[];
+      selected.forEach(function(r){var l=String(r.lot_number||'').trim();if(l&&lotList.indexOf(l)<0)lotList.push(l);});
+      if(lotList.length>0) setLot(lotList.join(', '));
     }
     /* Pack date from first inspection */
     if(selected[0].date&&!fPackDate) setPackDate(selected[0].date);
@@ -11787,7 +11793,7 @@ function ClientQCMgmt(props){
       farm_2:fFarm2||null,
       plot_2:fPlot2||null,
       client_class:fClientCls||null,
-      cqc_extra_fields:(['grapes','mango','pomegranate'].indexOf(selCqcProd)>=0&&(fFarmsExtra.length||fPHExtra.length||fTraceCodes.length||fVarsExtra.length||fInspectionIds.length>1))?{
+      cqc_extra_fields:(cqcIsRich(selCqcProd)&&(fFarmsExtra.length||fPHExtra.length||fTraceCodes.length||fVarsExtra.length||fInspectionIds.length>1))?{
         extra_farms:fFarmsExtra.filter(function(f){return f.farm;}).map(function(f){return {farm:f.farm,plot:f.plot||''};}),
 
         extra_ph:fPHExtra.filter(function(p){return p.actual||p.cover;}),
@@ -11943,8 +11949,8 @@ function ClientQCMgmt(props){
     };
 
     /* Products that get the grapes-style rich provenance header (container-match + packhouse/farm/plot + repeatable slots).
-       Mango & Pom reach grapes parity here; they stay lot+container (Lot # kept) and single-variety (no mixed toggle). Citrus stays flat. */
-    var richHeader=['grapes','mango','pomegranate'].indexOf(selCqcProd)>=0;
+       Citrus, Mango & Pom reach grapes parity here; they stay lot+container (Lot # kept) and single-variety (no mixed toggle). */
+    var richHeader=cqcIsRich(selCqcProd);
     var allowMixedVariety=(selCqcProd==='grapes');
 
     return ce('div',{style:{background:'var(--bg)',minHeight:'100vh'}},
@@ -12178,7 +12184,7 @@ function ClientQCMgmt(props){
             fi('Daltex class',fDaltexCls,setDaltexCls,(config.classes||[])),
             fi('Client class',fClientCls,setClientCls,null)
           ),
-          /* ── Rich provenance slots (grapes + mango + pom) ── */
+          /* ── Rich provenance slots (grapes + citrus + mango + pom) ── */
           richHeader&&ce('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:0,marginBottom:10,border:'1px solid var(--border)',borderRadius:10,overflow:'visible'}},
 
             /* ══ LEFT: PACKHOUSES ══ */
@@ -14552,14 +14558,8 @@ function loadCqcPreview(id,setPopup,config,_attempt){
               var sv=sr.sample_variety_text||(function(){var a=vn(sr.sample_variety_id);var b=vn(sr.sample_variety2_id);return b?a+' / '+b:a;})()||'';
               var pid2=r.product_id||'citrus';
               var secs2=(config.cqcDefectSections||{})[pid2]||[];
-              var majorTotal=0,minorTotal=0;
-              secs2.forEach(function(sec){
-                var secDbIds=(sec.items||[]).map(function(d){return d.dbId;});
-                var secSum=0;
-                (sr.cqc_sample_defect_readings||[]).forEach(function(dr){if(secDbIds.indexOf(dr.cqc_defect_id)>=0)secSum+=parseFloat(dr.value)||0;});
-                if(sec.section==='Major')majorTotal=secSum;
-                else if(sec.section==='Minor')minorTotal=secSum;
-              });
+              var sevT=cqcSevTotals(sr.cqc_sample_defect_readings,secs2);
+              var majorTotal=sevT.major,minorTotal=sevT.minor;
               return {id:sr.id,num:sr.sample_number,variety:sv,farm:sr.sample_farm||'',plot:sr.sample_plot||'',farm2:sr.sample_farm2||'',plot2:sr.sample_plot2||'',trace:sr.sample_trace_code||'',notes:sr.notes||'',score:sr.score||'',brix:sr.brix!=null?sr.brix:'',disputed:sr.disputed||false,disputeNote:sr.dispute_note||'',major:majorTotal,minor:minorTotal};
             }),
             /* Compute Minor/Major averages from sample rows */
@@ -14580,6 +14580,12 @@ function loadCqcPreview(id,setPopup,config,_attempt){
                 });
                 result[sec.section]=Math.round(total/samples.length*100)/100;
               });
+              if(secs.length){
+                var mj=0,mn=0;
+                samples.forEach(function(sr){var t=cqcSevTotals(sr.cqc_sample_defect_readings,secs);mj+=t.major;mn+=t.minor;});
+                result.Major=Math.round(mj/samples.length*100)/100;
+                result.Minor=Math.round(mn/samples.length*100)/100;
+              }
               return result;
             })(),
             sampleAvgTotal:(function(){
@@ -14628,6 +14634,20 @@ function loadCqcPreview(id,setPopup,config,_attempt){
       finish(Object.assign({},config,{cqcDefectSections:resolvedMap}));
     }).catch(function(){setPopup(null);});
   }).catch(function(){setPopup(null);});
+}
+/* Crops that get the grapes-style Client QC form (container match, packhouse/farm/plot slots, extra trace codes). */
+function cqcIsRich(pid){return ['grapes','citrus','mango','pomegranate'].indexOf(pid)>=0;}
+/* Major / Minor % of one sample's readings, by each defect's own severity (Critical counts as Major, as in the form).
+   Only grapes has sections actually named Major and Minor, so never go by section name. */
+function cqcSevTotals(readings,secs){
+  var sevById={},t={major:0,minor:0};
+  (secs||[]).forEach(function(sec){(sec.items||[]).forEach(function(d){if(d.dbId!=null)sevById[d.dbId]=d.sev||sec.section;});});
+  (readings||[]).forEach(function(dr){
+    var sv=sevById[dr.cqc_defect_id],v=parseFloat(dr.value)||0;
+    if(sv==='Major'||sv==='Critical')t.major+=v;
+    else if(sv==='Minor')t.minor+=v;
+  });
+  return t;
 }
 function InspPreviewModal(props){
   var pp=props.popup; var onClose=props.onClose;
