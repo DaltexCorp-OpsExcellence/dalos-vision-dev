@@ -12747,7 +12747,7 @@ function ClientQCMgmt(props){
                         return ce('td',{key:def.key,style:{padding:0,border:'1px solid var(--border)'}},
                           ce('input',{
                             type:'number',step:'0.1',min:'0',value:v,
-                            style:{width:52,border:'none',background:over?'var(--red-bg)':'transparent',
+                            style:{width:'100%',boxSizing:'border-box',border:'none',background:over?'var(--red-bg)':'transparent',
                               color:over?'var(--red)':'var(--text)',textAlign:'right',
                               fontFamily:'var(--font-mono)',fontSize:12,padding:'4px 5px',display:'block',outline:'none'},
                             onChange:function(idx,key){return function(e){updateCqcSampleDefect(idx,key,e.target.value);};}(si,def.key),
