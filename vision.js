@@ -10624,6 +10624,50 @@ function ClientQCMgmt(props){
   /* Rendered from BOTH the form branch and the list branch. The form is an early return
      (`if(showNew)`), so a modal defined only in the list tree could never appear while the form was
      open — it surfaced only after "Back", by which point editRep was cleared. */
+  /* "This container already has a QC report": drawn by the list and by the form, because the form is an early return */
+  function renderCqcDupModal(){
+    return cqcDup&&cqcDup.length>0&&ce('div',{style:{position:'fixed',inset:0,zIndex:9200,background:'rgba(20,28,22,0.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
+      ce('div',{style:{width:460,maxWidth:'100%',background:'var(--card)',border:'1px solid var(--border2)',borderRadius:16,overflow:'hidden'}},
+        ce('div',{style:{height:4,background:'var(--amber)'}}),
+        ce('div',{style:{padding:'20px 22px'}},
+          ce('div',{style:{display:'flex',gap:11,alignItems:'flex-start',marginBottom:14}},
+            ce('span',{style:{flex:'none',width:34,height:34,borderRadius:9,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',display:'flex',alignItems:'center',justifyContent:'center',color:'var(--amber)',fontSize:17}},'⚠'),
+            ce('div',null,
+              ce('div',{style:{fontFamily:'var(--font-display)',fontSize:16,lineHeight:1.25}},
+                cqcDup.length>1?'This container already has '+cqcDup.length+' QC reports':'This container already has a QC report'),
+              ce('div',{style:{fontSize:12,color:'var(--text2)',marginTop:4,lineHeight:1.5}},
+                'If the client revised the score, record it on the existing report instead of creating a second one.')
+            )
+          ),
+          ce('div',{style:{border:'1px solid var(--border)',borderRadius:8,overflow:'hidden',marginBottom:16}},
+            cqcDup.map(function(d,di){
+              return ce('div',{key:d.id,style:{padding:'8px 11px',borderBottom:di===cqcDup.length-1?'none':'1px solid var(--border)',display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
+                ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:500}},d.container_number||'—'),
+                d.score&&ce('span',{style:cqcScorePill(d.score)},d.score),
+                ce('span',{style:{fontSize:11,color:'var(--text3)'}},
+                  (d.sub_client||d.client||'—')
+                  +(d.created_at?' · '+new Date(d.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'')
+                  +' · '+d.sample_count+' sample'+(String(d.sample_count)==='1'?'':'s')
+                  +(Number(d.revision_count)>0?' · '+d.revision_count+' revision'+(Number(d.revision_count)===1?'':'s'):'')),
+                ce('button',{className:'btn btn-secondary btn-sm',style:{marginLeft:'auto',fontSize:11},
+                  onClick:function(){var id=d.id;setShowNew(false);clearForm();setSelRep(id);}},'Open it')
+              );
+            })
+          ),
+          ce('div',{style:{display:'flex',gap:7,flexWrap:'wrap',justifyContent:'flex-end'}},
+            ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setCqcDup(null);}},'Back to form'),
+            ce('button',{className:'btn btn-primary btn-sm',onClick:function(){
+              var first=cqcDup[0];setShowNew(false);clearForm();setSelRep(first.id);
+              var target=reports.find(function(x){return x.id===first.id;});
+              if(target) openRevModal(target,'downgrade');
+            }},'Record upgrade or downgrade'),
+            ce('button',{className:'btn btn-secondary btn-sm',style:{color:'var(--text3)'},
+              onClick:function(){setCqcDup(null);cqcDupAckRef.current=true;setTimeout(function(){saveReport();},0);}},'Create anyway')
+          )
+        )
+      )
+    );
+  }
   function renderCqcClassifyModal(){
     if(!cqcClassify) return null;
     function pill(s){
@@ -11930,6 +11974,7 @@ function ClientQCMgmt(props){
     return ce('div',{style:{background:'var(--bg)',minHeight:'100vh'}},
       /* classify step must render here too — the form is an early return */
       renderCqcClassifyModal(),
+      renderCqcDupModal(),
       /* topbar */
       ce('div',{style:{background:'var(--card)',borderBottom:'1px solid var(--border)',padding:'0 26px',height:50,display:'flex',alignItems:'center',justifyContent:'space-between',position:'sticky',top:0,zIndex:20}},
         ce('div',{style:{display:'flex',alignItems:'center',gap:10}},
@@ -13572,47 +13617,7 @@ function ClientQCMgmt(props){
           /* ── Classify step: scores changed in the edit form ── */
           renderCqcClassifyModal(),
           /* ── Duplicate-container warning: routes a would-be clone into the revision flow ── */
-          cqcDup&&cqcDup.length>0&&ce('div',{style:{position:'fixed',inset:0,zIndex:9200,background:'rgba(20,28,22,0.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
-            ce('div',{style:{width:460,maxWidth:'100%',background:'var(--card)',border:'1px solid var(--border2)',borderRadius:16,overflow:'hidden'}},
-              ce('div',{style:{height:4,background:'var(--amber)'}}),
-              ce('div',{style:{padding:'20px 22px'}},
-                ce('div',{style:{display:'flex',gap:11,alignItems:'flex-start',marginBottom:14}},
-                  ce('span',{style:{flex:'none',width:34,height:34,borderRadius:9,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',display:'flex',alignItems:'center',justifyContent:'center',color:'var(--amber)',fontSize:17}},'⚠'),
-                  ce('div',null,
-                    ce('div',{style:{fontFamily:'var(--font-display)',fontSize:16,lineHeight:1.25}},
-                      cqcDup.length>1?'This container already has '+cqcDup.length+' QC reports':'This container already has a QC report'),
-                    ce('div',{style:{fontSize:12,color:'var(--text2)',marginTop:4,lineHeight:1.5}},
-                      'If the client revised the score, record it on the existing report instead of creating a second one.')
-                  )
-                ),
-                ce('div',{style:{border:'1px solid var(--border)',borderRadius:8,overflow:'hidden',marginBottom:16}},
-                  cqcDup.map(function(d,di){
-                    return ce('div',{key:d.id,style:{padding:'8px 11px',borderBottom:di===cqcDup.length-1?'none':'1px solid var(--border)',display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
-                      ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:500}},d.container_number||'—'),
-                      d.score&&ce('span',{style:cqcScorePill(d.score)},d.score),
-                      ce('span',{style:{fontSize:11,color:'var(--text3)'}},
-                        (d.sub_client||d.client||'—')
-                        +(d.created_at?' · '+new Date(d.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'')
-                        +' · '+d.sample_count+' sample'+(String(d.sample_count)==='1'?'':'s')
-                        +(Number(d.revision_count)>0?' · '+d.revision_count+' revision'+(Number(d.revision_count)===1?'':'s'):'')),
-                      ce('button',{className:'btn btn-secondary btn-sm',style:{marginLeft:'auto',fontSize:11},
-                        onClick:function(){setCqcDup(null);setShowNew(false);setSelRep(d.id);}},'Open it')
-                    );
-                  })
-                ),
-                ce('div',{style:{display:'flex',gap:7,flexWrap:'wrap',justifyContent:'flex-end'}},
-                  ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setCqcDup(null);}},'Back to form'),
-                  ce('button',{className:'btn btn-primary btn-sm',onClick:function(){
-                    var first=cqcDup[0];setCqcDup(null);setShowNew(false);setSelRep(first.id);
-                    var target=reports.find(function(x){return x.id===first.id;});
-                    if(target) openRevModal(target,'downgrade');
-                  }},'Record upgrade or downgrade'),
-                  ce('button',{className:'btn btn-secondary btn-sm',style:{color:'var(--text3)'},
-                    onClick:function(){setCqcDup(null);cqcDupAckRef.current=true;setTimeout(function(){saveReport();},0);}},'Create anyway')
-                )
-              )
-            )
-          ),
+          renderCqcDupModal(),
           /* ── Score revision modal (upgrade / downgrade) ── */
           revModal&&(function(){
             var up=revModal.direction==='upgrade';
