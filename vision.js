@@ -12106,11 +12106,11 @@ function ClientQCMgmt(props){
                 ce('div',{style:{width:18,height:18,borderRadius:4,border:'2px solid '+(isSelected?'#fff':'var(--green)'),background:isSelected?'rgba(255,255,255,0.3)':'transparent',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}},
                   isSelected&&ce('svg',{width:10,height:10,viewBox:'0 0 10 10'},ce('polyline',{points:'1.5,5 4,7.5 8.5,2',stroke:'#fff',strokeWidth:1.8,fill:'none',strokeLinecap:'round',strokeLinejoin:'round'}))
                 ),
-                ce('div',{style:{flex:1,display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:6}},
+                ce('div',{className:'cqc-match'},
                   [['ID',r.id],['Packhouse',phName],['Farm',[farmName,farm2Name].filter(Boolean).join(' / ')||'\u2014'],['Variety',varDisplay||'\u2014'],['Date',r.date||'\u2014'],['Plot',[r.plot,r.plot2].filter(Boolean).join(', ')||'\u2014'],['Trace',r.trace_code||'\u2014'],['Status',r.status||'\u2014']].map(function(item){
                     return ce('div',{key:item[0],style:{minWidth:0}},
                       ce('div',{style:{fontSize:9,color:isSelected?'rgba(255,255,255,0.7)':'var(--text3)',textTransform:'uppercase',letterSpacing:'.05em'}},(item[0])),
-                      ce('div',{style:{fontSize:11,fontWeight:500,color:isSelected?'#fff':'var(--text2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},(item[1]))
+                      ce('div',{className:'cqc-match-v',title:item[1],style:{fontSize:11,fontWeight:500,color:isSelected?'#fff':'var(--text2)'}},(item[1]))
                     );
                   })
                 )
@@ -12527,15 +12527,15 @@ function ClientQCMgmt(props){
         ce('div',{className:'card',style:{marginBottom:12,padding:0,overflow:'visible'}},
           ce('div',{style:{padding:'10px 16px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',background:'var(--bg2)'}},
             /* Single row: [title + pills] left | [controls] right */
-            ce('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,width:'100%'}},
+            ce('div',{className:'cqc-samp-head'},
               /* Left: title + pills */
-              ce('div',{style:{display:'flex',alignItems:'center',gap:10,flex:1,minWidth:0,overflow:'hidden'}},
+              ce('div',{className:'cqc-samp-left'},
                 ce('div',{className:'section-title',style:{marginBottom:0,flexShrink:0}},
                   ce('div',{className:'section-title-bar',style:{background:'#3a7a4a'}}),
                   'Client sample readings'
                 ),
               /* Live stat pills — appear once samples exist */
-              cqcSamples.length>0&&ce('div',{style:{display:'flex',alignItems:'center',gap:6,flexWrap:'nowrap',overflow:'hidden',minWidth:0}},
+              cqcSamples.length>0&&ce('div',{className:'cqc-samp-pills'},
                 /* Avg Total */
                 ce('div',{style:{display:'flex',alignItems:'center',gap:5,padding:'3px 10px',borderRadius:20,flexShrink:0,
                   background:cqcAvgTotalDefect>10?'#fdf0ee':cqcAvgTotalDefect>5?'#fef6e8':'#eef6ef',
@@ -12618,7 +12618,7 @@ function ClientQCMgmt(props){
             function mkColgroup(){
               return ce('colgroup',null,
                 ce('col',{style:{width:52}}),
-                allDefs.map(function(item,i){return ce('col',{key:'d'+i,style:{width:64}});}),
+                allDefs.map(function(item,i){return ce('col',{key:'d'+i,className:'cqc-dcol'});}),
                 ce('col',{style:{width:72}}),
                 hdrs0.map(function(h,i){return ce('col',{key:'m'+i,style:{width:mW[h]||60}});}),
                 ce('col',{style:{width:28}})
@@ -12667,7 +12667,7 @@ function ClientQCMgmt(props){
                   ),
                   /* Row 2 — defect names + metadata field names */
                   ce('tr',null,
-                    ce('th',{style:{padding:'4px 10px',background:'var(--bg2)',border:'1px solid var(--border)',fontSize:10,color:'var(--text3)',textAlign:'left'}},'Sample'),
+                    ce('th',{style:{padding:'4px 2px',background:'var(--bg2)',border:'1px solid var(--border)',fontSize:9,letterSpacing:0,color:'var(--text3)',textAlign:'center'}},'Sample'),
                     allDefs.map(function(item){
                       var def=item.def; var sec=item.sec;
                       var sName2=(sec.section||'').toLowerCase();
@@ -12678,9 +12678,9 @@ function ClientQCMgmt(props){
                       return ce('th',{key:def.key,
                         style:{padding:'3px 5px',border:'1px solid var(--border)',textAlign:'center',fontSize:9,
                           fontWeight:500,color:dText,background:dBg,
-                          whiteSpace:'normal',width:62,verticalAlign:'bottom'}},
+                          whiteSpace:'normal',verticalAlign:'bottom'}},
                         ce('div',{onMouseEnter:function(en){return function(e){showTip(en,e);};}(def.en),onMouseLeave:hideTip,
-                          style:{height:26,overflow:'hidden',lineHeight:1.3,cursor:'default',wordBreak:'break-word',textAlign:'center'}},
+                          style:{minHeight:26,lineHeight:1.3,cursor:'default',overflowWrap:'break-word',textAlign:'center'}},
                           def.en));
                     }),
                     ce('th',{style:{padding:'4px 8px',background:'var(--bg2)',border:'1px solid var(--border)',fontSize:10,color:'var(--text3)',textAlign:'center',fontWeight:600}},'%'),
@@ -13239,11 +13239,11 @@ function ClientQCMgmt(props){
         /* COMMENTS + LINKS */
         ce('div',{className:'card'},
           ce('div',{className:'section-title'},ce('div',{className:'section-title-bar',style:{background:'#5a7ab0'}}),'Comments & links'),
-          ce('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:10}},
+          ce('div',{className:'cqc-pair'},
             ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Packaging comments (damaged pallets/cartons/labelling/weight)'),ce('textarea',{className:'form-input',rows:2,value:fPkgComments,onChange:function(e){setPkgComments(e.target.value);},style:{resize:'vertical'}})),
             ce('div',{className:'form-field'},ce('label',{className:'form-label'},'General appearance / comments'),ce('textarea',{className:'form-input',rows:2,value:fGeneral,onChange:function(e){setGeneral(e.target.value);},style:{resize:'vertical'}}))
           ),
-          ce('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:10}},
+          ce('div',{className:'cqc-pair'},
             ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Possible cause of problem / response'),ce('textarea',{className:'form-input',rows:2,value:fCause,onChange:function(e){setCause(e.target.value);},style:{resize:'vertical'}})),
             ce('div',null,
               ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Photo / data logger link'),ce('input',{className:'form-input',value:fPhotoLink,onChange:function(e){setPhotoLink(e.target.value);},placeholder:'https://drive.google.com/...'})),
