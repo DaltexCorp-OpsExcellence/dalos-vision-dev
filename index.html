@@ -680,6 +680,11 @@ tr.click:hover td{background:var(--bg)}
 .cqc-list-pane.has-detail{flex:0 0 42%}
 .cqc-detail-pane{flex:1;min-width:0;position:sticky;top:16px;max-height:calc(100vh - 80px);overflow-y:auto}
 .cqc-stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:16px}.cqc-kpi{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;position:relative;overflow:hidden;transition:box-shadow .15s}.cqc-kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:8px 0 0 8px}
+.cqc-prov,.cqc-prov-farms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cqc-prov-farms{gap:8px;margin-bottom:6px}
+.cqc-prov-l{background:#f2f7f3;border-right:2px solid #b8d8bc;padding:14px;border-radius:10px 0 0 10px}.cqc-prov-r{background:var(--bg);padding:14px;border-radius:0 10px 10px 0;min-width:0}
+.cqc-ids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.cqc-claim{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:1023px){.cqc-prov-farms{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.cqc-prov,.cqc-ids,.cqc-claim{grid-template-columns:minmax(0,1fr)}.cqc-prov-l{border-right:0;border-bottom:2px solid #b8d8bc;border-radius:10px 10px 0 0}.cqc-prov-r{border-radius:0 0 10px 10px}}
 .cqc-two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .cqc-two-col-bot{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cqc-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -1009,7 +1014,7 @@ var REJECT_V2_ENABLED=VISION_IS_DEV;</script>
 <script src="rejection.js?v=376d3d81be"></script>
 <script src="rejection_v2.js?v=3d3effbfe2"></script>
 <script src="viewas.js?v=93f0abe6fe"></script><!-- staging-only View Vision as… (inert unless VISION_IS_DEV); must load before vision.js -->
-<script src="vision.js?v=7fb6c273e9"></script>
+<script src="vision.js?v=f56c723450"></script>
 <script>
 /* Fade the entry splash once the app shell first paints (React commits to #root),
    with a hard fallback so it can never stick. */
