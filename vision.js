@@ -18413,6 +18413,10 @@ function App(){
     var m=(rawMsg||'').toLowerCase();
     var noun=isEditMode?'your changes are':'your data is';
     if(isNetErr(m)) return 'RETRY:No answer from the server. '+(isEditMode?'Your changes are':'Your data is')+' still here. Check your connection and tap Save again.';
+    /* Refusals from the rejection flow: say what happened, trying again cannot help. */
+    if(/the decision on \S+ is final/.test(m)) return 'RETRY:Not saved. The final decision on this inspection was already made, so Accept and Reject are locked. Refresh the page, open the inspection again, then make your other changes.';
+    if(/is in qc review/.test(m)) return 'RETRY:Not saved. This inspection is in QC review, so its decision can only change on the review page. Refresh the page, open the inspection again, then make your other changes.';
+    if(/was already inspected again in/.test(m)) return 'RETRY:Not saved. '+String(rawMsg).replace(' Nothing was saved: check that inspection first.',' Check that inspection first.');
     if(m.indexOf('duplicate key')>=0||m.indexOf('already exists')>=0){
       return 'RETRY:Save was blocked by a record conflict on the server \u2014 '+noun+' still here. Please contact support before retrying.';
     }
