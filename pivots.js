@@ -774,6 +774,8 @@ function PivotsInspectionForm(props){
   var sGrpMoveSearch=useState(''); var grpMoveSearch=sGrpMoveSearch[0]; var setGrpMoveSearch=sGrpMoveSearch[1];
   /* Grapes session ID — stable for lifetime of this form instance */
   var sGrpSession=useState(null);
+  /* a rejected lot number used again: same goods or different goods? (rejection.js) */
+  var rep=vrOn()&&window.VisionReject.useRepeat?window.VisionReject.useRepeat({cropId:cropId,packhouseId:packhouse&&packhouse.id,seasonId:config.activeSeasonId,lot:lot,traces:traceCodes,inspId:batch?batch.id:(sGrpSession[0]||null),onDirty:function(){setIsDirty(true);}}):null;
   var grpSessionId=(function(){
     if(sGrpSession[0]) return sGrpSession[0]; /* locked session id — all crops */
     if(batch&&batch.id) return batch.id; /* editing an existing inspection (any crop) — use its id (needed for citrus pallet move) */
@@ -975,7 +977,7 @@ function PivotsInspectionForm(props){
   function ptSaveErrs(){
     var errs=[];
     /* LOT is optional on potatoes (Tarek 2026-12-16) */
-    {}
+    if(rep) rep.problems().forEach(function(e){errs.push(e);});
     /* Citrus pallet numbers are system-assigned ({inspection_id}-{n}) on save —
        nothing to validate here (no typed label). */
     if(transportMode==='vessel'&&!vessel.trim())errs.push('Vessel Name');
@@ -1049,7 +1051,7 @@ function PivotsInspectionForm(props){
         var fieldKeyMap={'Line clearance \u2014 mark every item Compliant or Non-Compliant':'clearance','LOT No':'lot','Variety':'variety','Decision \u2014 tick Still sampling, or choose Accept or Reject':'decision','Pallet label required for all pallets (e.g. P-4471)':'__pallet__','All trace codes must be assigned V1, V2 or Both in a mixed variety session':'traceCodes'};
         var isDupErr=errs[0].indexOf('Duplicate pallet number')===0;
         var isStaleBag=/^Bags? B\d/.test(errs[0])||errs[0].indexOf('Mark PASS or FAIL')===0;
-        var firstKey=isDupErr?'__dup__':isStaleBag?'__stale__':(errs[0].indexOf('Rejection')===0?'rejection':(fieldKeyMap[errs[0]]||''));
+        var firstKey=isDupErr?'__dup__':isStaleBag?'__stale__':(errs[0].indexOf('Rejection')===0?'rejection':errs[0].indexOf(' was rejected before ')>0?'repeat':(fieldKeyMap[errs[0]]||''));
         if(firstKey){
           var el=null;
           if(firstKey==='__stale__'){
@@ -1154,7 +1156,11 @@ function PivotsInspectionForm(props){
         setIsSaving(false);
         return;
       }
-      _doSave(newBatch);
+      /* rejected lot number used again: the answer goes first, so an accepted result can never slip past the reviewers */
+      if(rep) rep.before().then(function(stop){if(!stop){_doSave(newBatch);return;}
+        setSavePending(false);setSaveFailed(null);setSaveStatus('error');setSaveErrMsg(stop);setIsSaving(false);
+        try{var el=document.querySelector('[data-field="repeat"]');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}});
+      else _doSave(newBatch);
     });
   }
   function _doSave(newBatch){
@@ -1224,6 +1230,7 @@ function PivotsInspectionForm(props){
       setSavedAtTime(String(ts.getHours()).padStart(2,'0')+':'+String(ts.getMinutes()).padStart(2,'0'));
       setSaveStatus('saved');saveSentRef.current=false;if(isEdit&&newBatch.decision)decSavedRef.current=true;if(isEdit&&!newBatch.decision)stillSavedRef.current=true;
       if(isEdit&&batch&&batch.id){setRemovedBags([]);ptFetchRemovals(batch.id).then(setRmLog);} /* logged by the RPC — never re-send */
+      try{if(rep)rep.saved(newBatch.decision);}catch(e){}
       try{var _rp=rejPendingRef.current;rejPendingRef.current=null;var _rid=realId||(batch&&batch.id);
         if(_rp&&_rid&&vrOn()) window.VisionReject.submitAfterSave(_rid,_rp).then(function(res){if(res&&!res.error)setRejVal(window.VisionReject.emptyValue());});}catch(e){console.warn('[Reject] submit hook',e);}
       setIsDirty(false); /* stop autosave from re-creating the draft after cleanup */
@@ -1409,7 +1416,7 @@ function PivotsInspectionForm(props){
       if(!isClient&&(packLoc||harvestType)) kvRow([['Packing location',ptPhName(PT_PACK_LOC,packLoc)||'—'],['Harvest type',ptPhName(PT_HARVEST,harvestType)||'—'],['',' '],['',' ']]);
       if(ptLogIds(loggers).length) kvRow([[ptLogIds(loggers).length>1?'Data logger IDs':'Data logger ID',ptLogIds(loggers).join('  ·  ')]]);
       var _up=!isClient&&batch&&ptLk.of[batch.id];if(_up){var _f=allBatches.filter(function(b){return b.id===_up;})[0]||{},_n=ptChain(batch.id).indexOf(batch.id)+1,_w=ptLk.why[batch.id]||{};
-        kvRow([['Inspection',ptOrd(_n)+' inspection of these goods'],['Before',_up+(_f.date?'  ·  '+_f.date:'')],['Result before',_f.date?(+_f.totalDefect||0).toFixed(2)+'%  ·  '+_f.status:'—'],['Reason',(ptReason(PT_RE_REASONS,_w.reason)||'—')+(_w.note?' — '+_w.note:'')]]);}
+        kvRow([['Inspection',ptOrd(_n)+' inspection of these goods'],['Before',_up+(_f.date?'  ·  '+_f.date:'')],['Result before',_f.date?(+_f.totalDefect||0).toFixed(2)+'%  ·  '+_f.status:'—'],['Reason',(ptReason(PT_RE_ALL,_w.reason)||'—')+(_w.note?' — '+_w.note:'')]]);}
       secHead('Quality summary');
       var cards=[['Total rots',ptRots.toFixed(2)+'%'],['Total skin',ptSkin.toFixed(2)+'%'],['Grand total',avgTotal.toFixed(2)+'%'],['Grade',ptLotGrade+(ptMoth?' · moth':'')],['Decision',decisionText()]];
       var sw=cw/cards.length;
@@ -1941,7 +1948,7 @@ function PivotsInspectionForm(props){
     if(!ptRepeatOn)return null;
     var last=function(b){return b.id+', '+b.date+(b.totalDefect!=null?', '+(+b.totalDefect).toFixed(1)+'%':'')+', '+b.status;};
     if(isEdit&&batch){var up=ptLk.of[batch.id],nx=ptLk.next[batch.id];if(!up&&!nx)return null;var f=allBatches.filter(function(b){return b.id===up;})[0],wy=ptLk.why[batch.id]||{};
-      return box(1,[ce('b',{key:1},up?ptOrd(ptChain(batch.id).indexOf(batch.id)+1)+' inspection of these goods':'1st inspection of these goods'),up&&ce('span',{key:2},'Before: '+(f?last(f):up)+(f&&f.date?' ('+(ptDays(f.date,date)==='same day'?'same day':ptDays(f.date,date)+' earlier')+')':'')),up&&wy.reason&&ce('span',{key:3,style:{color:'var(--text3)'}},ptReason(PT_RE_REASONS,wy.reason)+(wy.note?' \u2014 \u201c'+wy.note+'\u201d':'')),
+      return box(1,[ce('b',{key:1},up?ptOrd(ptChain(batch.id).indexOf(batch.id)+1)+' inspection of these goods':'1st inspection of these goods'),up&&ce('span',{key:2},'Before: '+(f?last(f):up)+(f&&f.date?' ('+(ptDays(f.date,date)==='same day'?'same day':ptDays(f.date,date)+' earlier')+')':'')),up&&wy.reason&&ce('span',{key:3,style:{color:'var(--text3)'}},ptReason(PT_RE_ALL,wy.reason)+(wy.note?' \u2014 \u201c'+wy.note+'\u201d':'')),
         nx&&ce('b',{key:4,style:{color:'#8a5a10'}},'Replaced by '+nx+'. That one counts.')]);}
     if(reOf)return box(1,[ce('b',{key:1},ptOrd(ptChain(reOf.id).length+1)+' inspection of '+(reOf.lot?'LOT '+reOf.lot:'the same goods')),
       ce('span',{key:2},'Before: '+last({id:reOf.id,date:reOf.date,totalDefect:reOf.total,status:reOf.status})+' ('+(ptDays(reOf.date,date)==='same day'?'same day':ptDays(reOf.date,date)+' earlier')+')'),
@@ -1951,7 +1958,7 @@ function PivotsInspectionForm(props){
         ce('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:function(){if(!window.confirm('Save this as a separate inspection, not linked to '+reOf.id+'?\n\nWhat you entered stays. Both will count.'))return;markDirty();setReNo(reOf.id);setReOf(null);setReReason('');setReNote('');}},'Not a repeat'))]);
     var L=(lot||'').trim(),ref=ptShipRef().trim().toUpperCase(),full=transportMode==='vessel'?!!(vessel.trim()&&truckNo.trim()):ref.replace(/[^A-Z0-9]/g,'').length>=10;
     var m=(L||full)&&allBatches.filter(function(b){var bl=(b.lot||'').trim();return b.packhouse===packhouse.id&&(b.crop||b.cropId)===cropId&&(b.season||'')===(config.activeSeason||'')&&b.date<date&&b.id!==reNo&&ptCanRepeat(b)&&(L&&bl?bl===L:full&&(b.container||'').trim().toUpperCase()===ref);}).sort(function(a,b){return b.date>a.date?1:-1;})[0];
-    if(!m)return null;
+    if(!m||(rep&&rep.hit))return null; /* one question at a time */
     return box(1,[ce('span',{key:1,style:{flex:'1 1 300px'}},ce('b',null,(m.lot&&m.lot===L?'LOT '+L:ref)+' was inspected '+ptDays(m.date,date)+' ago'),' ('+last(m)+'). Is this a second inspection of the same goods?'),
       ce('span',{key:2,style:{display:'inline-flex',gap:8}},ce('button',{type:'button',className:'btn btn-primary btn-sm',onClick:function(){markDirty();setReOf(ptReInfo(m));}},'Yes, second inspection'),ce('button',{type:'button',className:'btn btn-secondary btn-sm',onClick:function(){setReNo(m.id);}},'No'))]);
   }
@@ -2106,6 +2113,7 @@ function PivotsInspectionForm(props){
       ce('div',{className:'grid4',style:{marginBottom:6}},
         ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Date'),ce('input',{className:'form-input',type:'date',value:date,onChange:function(e){setDate(e.target.value);}})),
         ce('div',{className:'form-field','data-field':'lot'},ce('label',{className:'form-label'},'LOT No',ce('span',{style:{fontWeight:400,color:'var(--text3)',textTransform:'none',letterSpacing:0}},' — optional')),ce('input',{className:'form-input',value:lot,inputMode:'numeric',onChange:function(e){setLot(e.target.value);},onBlur:function(e){prefillFromLot(e.target.value);},placeholder:'e.g. 10001'})),
+        rep&&rep.box(validErrs.length>0),
         ce('div',{className:'form-field'},ce('label',{className:'form-label'},'Shipment type ',ce('span',{style:{fontWeight:400,textTransform:'none',letterSpacing:0}},'نوع الشحن'),ce('span',{style:{color:'var(--red)',marginLeft:3}},'*')),
           ce('div',{role:'group','aria-label':'Shipment type',style:{display:'flex',border:'1px solid var(--border2)',borderRadius:6,overflow:'hidden'}},
             [['container','Container','حاويه'],['vessel','Vessel','مركب']].map(function(o,k){var on=transportMode===o[0];
@@ -3105,6 +3113,7 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
           ce('button',{disabled:still,className:'decision-btn decision-r'+(decision==='R'?' sel':''),onClick:function(){setDecision('R');setIsDirty(true);}},
             'R — Reject',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Grade C or tuber moth found'))
         ),
+        rep&&rep.decisionNote(decision),
         vrOn()&&decision==='R'&&window.VisionReject.needsPanel((batch||sGrpSession[0])?{id:batch?batch.id:sGrpSession[0]}:null,'R')&&ce('div',{style:{marginTop:12}},window.VisionReject.RejectPanel({value:rejVal,onChange:setRejVal,seasonId:config.activeSeasonId,cropId:'potatoes',packhouseId:packhouse&&packhouse.id,showErrors:validErrs.length>0,onDirty:function(){setIsDirty(true);}})),
         rejAsk&&vrOn()&&window.VisionReject.ConfirmRejectModal({value:rejVal,seasonId:config.activeSeasonId,cropId:'potatoes',inspectionId:batch?batch.id:sGrpSession[0],lot:lot,container:ptShipRef(),client:client,packhouseId:packhouse&&packhouse.id,onNo:function(){setRejAsk(false);},onYes:function(){setRejAsk(false);rejConfirmedRef.current=true;handleSave();}}),
         ce('div',{style:{marginTop:12}},
@@ -3407,6 +3416,8 @@ function PtRemoveAsk(props){
    chain counts. ptLk holds both for the listing; 'off' until the database part is there. */
 var PT_RC_REASONS=[['too_many_defects','Too many defects','عيوب كتيرة'],['too_much_sand','Too much sand','رمل كتير'],['wrong_size','Wrong size','حجم غير مطابق'],['processing_issue','Processing issue','عيوب تشغيل'],['other','Other','أخرى']];
 var PT_RE_REASONS=[['not_loaded','Not loaded for some days','لم يتم التحميل لعدة أيام'],['client_asked','Client asked','طلب العميل'],['storage','Storage problem','مشكلة تخزين'],['other','Other','أخرى']];
+/* 'sorted again' comes only from the rejected-lot question */
+var PT_RE_ALL=PT_RE_REASONS.concat([['sorted_again','Sorted again after the rejection','تم الفرز مرة أخرى بعد الرفض']]);
 function ptReason(L,k){var o=L.filter(function(x){return x[0]===k;})[0];return o?o[1]:(k||'');}
 function ptReasonAr(L,k){var o=L.filter(function(x){return x[0]===k;})[0];return o&&o[2]||'';}
 /* Arabic of the side-view summaries (screen only: the PDF font has no Arabic) */
@@ -3570,7 +3581,7 @@ function PtRepeat(p){
         ce('button',{type:'button',className:'btn btn-secondary btn-sm pt-tap','aria-expanded':s3[0],style:{gridColumn:'1 / -1',justifySelf:'start'},onClick:function(){s3[1](!s3[0]);}},s3[0]?ptBi('Hide defects','إخفاء العيوب'):ptBi('Show defects','عرض العيوب')),
         s3[0]&&S.map(function(q){return q.items.filter(function(d){return ids.some(function(i){return st[i]&&st[i].d[d.key]>0;});}).map(function(d){return ce(React.Fragment,{key:d.key},ce('span',null,ptBi(d.en,d.ar)),L.map(function(x,i){return ce('span',{key:x.id,style:Object.assign({fontFamily:'var(--font-mono)'},cell(i))},(((st[x.id]||{}).d||{})[d.key]||0).toFixed(2)+'%');}));});})),
       ce('div',{style:{display:'flex',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:'4px 10px',padding:'0 10px 8px',fontSize:11,color:'var(--text3)'}},
-        ce('span',null,'Why again: '+(ptReason(PT_RE_REASONS,why.reason)||'—')+(why.note?' — “'+why.note+'”':''),' ',ptAr('سبب الإعادة: '+(ptReasonAr(PT_RE_REASONS,why.reason)||'—')))),
+        ce('span',null,'Why again: '+(ptReason(PT_RE_ALL,why.reason)||'—')+(why.note?' — “'+why.note+'”':''),' ',ptAr('سبب الإعادة: '+(ptReasonAr(PT_RE_ALL,why.reason)||'—')))),
       st.err&&ce('div',{role:'alert',style:{padding:'0 10px 8px',fontSize:11,color:'var(--red)'}},'The defects did not load. Close and open this panel to try again.')),
     start,dlg);
 }

@@ -434,12 +434,101 @@ function LockNote(props){
       return supabase.from('users').select('full_name').eq('id',l.actor_id).limit(1).then(function(u){var n=u.data&&u.data[0]&&u.data[0].full_name;if(live&&n)s[1]({n:n,at:l.created_at});});
     }).then(null,function(e){console.warn('[Reject] lock note',e);});
     return function(){live=false;};},[id,ev]);
+  /* a second inspection of rejected goods, or a rejection replaced by one */
+  var rp=uS(null),lk=!!msg&&!F&&!repOff;
+  React.useEffect(function(){rp[1](null);if(!lk)return;var live=true;supabase.from('lot_repeats').select('inspection_id,earlier_id,held,final_by').eq('answer','same').or('inspection_id.eq.'+id+',earlier_id.eq.'+id).then(function(r){
+      if(r.error){if(noFn(r.error))repOff=true;return;}var L=r.data||[],nx=L.filter(function(x){return x.earlier_id===id&&x.inspection_id;})[0],me=L.filter(function(x){return x.inspection_id===id&&x.held;})[0];if(live)rp[1](nx?{nx:nx.inspection_id}:me||null);},function(){});
+    return function(){live=false;};},[id,lk]);
   if(!msg)return null;
   var box={fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'#7a4a10'};
+  if(!F&&rp[0]&&rp[0].nx)return h('div',{role:'status',style:box},'🔒 These goods were inspected again in ',h('b',null,rp[0].nx),'. That result replaces this one, so the decision here is locked.',h('div',{lang:'ar',dir:'rtl'},'تم فحص نفس البضاعة مرة أخرى في '+rp[0].nx+'، والقرار هنا مقفول.'));
+  if(!F&&rp[0]&&kindOf(store.rows[id])!=='conf')return h('div',{role:'status',style:box},'🔒 ',h('b',null,'Accepted on the second inspection.'),' It counts as rejected until '+who(rp[0],'en').replace(/^[AT]/,function(c){return c.toLowerCase();})+' approves the new result.',h('div',{lang:'ar',dir:'rtl'},'تم قبول الفحص الثاني. '+who(rp[0],'ar')));
   if(!F)return h('div',{style:box},'🔒 '+msg);
   var w=s[0],day=function(loc){return new Date(w.at).toLocaleDateString(loc,{day:'numeric',month:loc==='en-GB'?'short':'long',timeZone:'Africa/Cairo'});};
   return h('div',{role:'status',style:Object.assign({},box,{fontSize:13,padding:'10px 12px',color:'#6d420c'})},'🔒 ',h('b',null,w?F[2](w.n,' on '+day('en-GB')):F[0]),' The decision is locked. You can still update the other details. If you found a new problem, tell a reviewer.',
     h('div',{lang:'ar',dir:'rtl',style:{marginTop:4}},(w?F[3](w.n,' يوم '+day('ar-EG-u-nu-latn')):'القرار مقفول.')+' يمكنك تعديل باقي البيانات. إذا وجدت مشكلة جديدة، أبلغ أحد المراجعين.'));
+}
+
+/* ───────────────────────────── a rejected lot number used again ───────────────────────────── */
+/* The form asks "same goods or different goods?" when the typed lot number was rejected before and that rejection still stands.
+   The answer is saved just before the inspection; the database links them and holds an accepted result for a reviewer.
+   Until the database part is there nothing is asked and saving works as before. */
+var RE_WHY=[['sorted_again','Sorted again after the rejection','تم الفرز مرة أخرى بعد الرفض'],['not_loaded','Not loaded for some days','لم يتم التحميل لعدة أيام'],['client_asked','Client asked','طلب العميل'],['other','Other','أخرى']];
+var repOff=false;
+function noFn(e){return !!e&&/^(PGRST20[25]|42883|42P01)$/.test(e.code||'');}
+function lotKey(s){return String(s||'').replace(/\s+/g,'').toUpperCase();}
+function dayOf(d,loc){var x=new Date(String(d||'').slice(0,10)+'T12:00:00Z');return isNaN(x)?String(d||''):x.toLocaleDateString(loc||'en-GB',{day:'numeric',month:loc?'long':'short',timeZone:'UTC'});}
+function traceKeys(l){return (l||[]).map(function(t){return lotKey(typeof t==='string'?t:t&&t.code);}).filter(Boolean);}
+VR.reWhy=function(k){var o=RE_WHY.concat([['storage','Storage problem','مشكلة تخزين']]).filter(function(x){return x[0]===k;})[0];return o?o[1]:(k||'');};
+VR.dayOf=dayOf;VR.noFn=noFn;
+VR.useRepeat=function(o){
+  var bump=uS(0)[1],R=React.useRef({v:{key:null,hit:null,a:null,why:'',note:'',tried:false},busy:null,busyKey:null,n:0}).current,live=React.useRef(true),nonce=uS(0);
+  var key=!on()||repOff||o.cropId==='grapes'||!lotKey(o.lot)||!o.packhouseId||!o.seasonId?null:[o.cropId,o.packhouseId,o.seasonId,lotKey(o.lot),o.inspId||''].join('|');
+  R.key=key;R.o=o;
+  function paint(){if(live.current)bump(function(n){return n+1;});}
+  function set(p){R.v=Object.assign({},R.v,p);if(R.o.onDirty)R.o.onDirty();paint();}
+  /* resolves to the earlier rejection, null = nothing to ask, undefined = could not check */
+  function check(k){
+    if(!k||repOff)return Promise.resolve(null);
+    if(R.v.key===k)return Promise.resolve(R.v.hit);
+    if(R.busy&&R.busyKey===k)return R.busy;
+    var q=R.o;R.busyKey=k;
+    var p=R.busy=Promise.resolve(supabase.rpc('lot_repeat_check',{p_product_id:q.cropId,p_packhouse_id:q.packhouseId,p_season_id:q.seasonId,p_lot:q.lot,p_inspection_id:q.inspId||null})).then(function(r){return r||{error:{}};},function(e){return {error:e||{}};}).then(function(r){
+      if(R.busy===p){R.busy=null;R.busyKey=null;}
+      if(r.error){if(noFn(r.error))repOff=true;else console.warn('[Reject] lot check',r.error.message);return noFn(r.error)?null:undefined;}
+      var h=r.data||null;
+      if(R.key===k){var same=h&&R.v.hit&&h.id===R.v.hit.id;R.v=same?Object.assign({},R.v,{key:k,hit:h}):{key:k,hit:h,a:null,why:'',note:'',tried:false};paint();}
+      return h;});
+    return p;
+  }
+  React.useEffect(function(){live.current=true;return function(){live.current=false;};},[]);
+  React.useEffect(function(){if(!key){if(R.v.hit){R.v={key:null,hit:null,a:null,why:'',note:'',tried:false};paint();}return;}
+    var t=setTimeout(function(){check(key);},400);return function(){clearTimeout(t);};},[key,nonce[0]]);
+  var v=R.v,hit=key&&v.key===key?v.hit:null;
+  function problems(){var x=R.v,L='Lot '+(x.hit&&x.hit.lot||'')+' was rejected before \u2014 ';if(!x.hit||x.key!==R.key)return [];
+    if(!x.a)return [L+'choose same goods or different goods'];
+    if(x.a==='same'&&!x.why)return [L+'choose why it is inspected again'];
+    if((x.a==='different'||x.why==='other')&&!x.note.trim())return [L+(x.a==='same'?'write why it is inspected again':'write why the number is used again')];return [];}
+  return {hit:hit,same:!!hit&&v.a==='same',
+    problems:problems,
+    /* right before the save: null = go on, or the words to show */
+    before:function(){return check(R.key).then(function(h){
+      if(!h)return null;var p=problems();if(p.length){R.v=Object.assign({},R.v,{tried:true});paint();return 'Not saved yet. '+p[0]+'.';}
+      var x=R.v;return Promise.resolve(supabase.rpc('lot_repeat_answer',{p_earlier_id:x.hit.id,p_answer:x.a,p_reason:x.a==='same'?x.why:null,p_note:x.note.trim()||null,p_inspection_id:R.o.inspId||null})).then(function(r){return r.error?'Not saved. Your answer about lot '+x.hit.lot+' did not reach the server. Tap Save again.':null;},function(){return 'Not saved. No connection. Tap Save again.';});});},
+    saved:function(decision){var x=R.v;if(x.hit&&x.key===R.key&&x.a==='same'&&decision==='A')VR.toast('Saved. '+who(x.hit,'en')+' must approve before it counts as accepted.',false,9000);
+      R.v={key:null,hit:null,a:null,why:'',note:'',tried:false};nonce[1](function(n){return n+1;});},
+    box:function(err){return hit?h(RepeatBox,{v:v,set:set,traces:o.traces,err:err}):null;},
+    decisionNote:function(decision){return hit&&v.a==='same'&&decision==='A'?h('div',{className:'vr-info',style:{marginTop:10}},'↻ These goods were rejected before. '+who(hit,'en')+' must approve before this counts as accepted.',h('div',{lang:'ar',dir:'rtl'},who(hit,'ar'))):null;}};
+};
+function who(h,l){var f=h.final_by;return l==='ar'?(f==='board'?'يجب أن يوافق مجلس الإدارة قبل اعتماده.':f?'يجب أن يوافق مدير المنتج قبل اعتماده.':'يجب أن يوافق أحد المراجعين قبل اعتماده.'):f==='board'?'The board':f?'The Product Manager':'A reviewer';}
+function RepeatBox(p){
+  var v=p.v,x=v.hit,mine=traceKeys(p.traces),same=(x.traces||[]).some(function(t){return mine.indexOf(t)>=0;}),bad=v.tried||p.err;
+  function ar(t){return h('div',{lang:'ar',dir:'rtl',style:{marginTop:2}},t);}
+  function change(){p.set({a:null,why:'',note:'',tried:false});}
+  var acts={display:'flex',gap:8,flexWrap:'wrap',marginTop:10},need=function(on){return on?{borderColor:'var(--red)'}:null;};
+  var note=function(ph){return h('input',{className:'vr-in','aria-label':'Reason',maxLength:300,value:v.note,placeholder:ph,style:Object.assign({marginTop:8,width:'100%',boxSizing:'border-box'},need(bad&&!v.note.trim())),onChange:function(e){p.set({note:e.target.value});}});};
+  var back=h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:change},'Change my answer');
+  var st={gridColumn:'1 / -1',pointerEvents:'auto',opacity:1,fontSize:13,lineHeight:1.5,padding:'12px 14px',borderRadius:10,border:'1px solid '+(bad?'var(--red)':'var(--amber-border)'),background:'var(--amber-bg)',color:'#5f3d0c'};
+  if(!v.a)return h('div',{role:'alert','data-field':'repeat',className:'vr-repeat',style:st},
+    h('div',null,h('b',{style:{fontSize:15,color:'#3f2807'}},'⚠ Lot '+x.lot+' was rejected on '+dayOf(x.date)),' ('+x.id+(x.total!=null?', '+Number(x.total).toFixed(2)+'% total defect':'')+'). Are these the same goods?'),
+    ar('تم رفض اللوط '+x.lot+' يوم '+dayOf(x.date,'ar-EG-u-nu-latn')+'. هل هذه نفس البضاعة؟'),
+    same?h('div',{style:{marginTop:8}},h('b',null,'The traceability code is the same as last time, so these are probably the same goods.'),ar('كود التتبع هو نفس الكود السابق، فغالبًا هي نفس البضاعة.')):null,
+    h('div',{style:acts},[['same','Same goods, inspected again','نفس البضاعة، فحص مرة أخرى'],['different','Different goods','بضاعة مختلفة']].map(function(b,i){
+      return h('button',{key:b[0],type:'button',className:'btn vr-tap '+(same&&!i?'btn-primary':'btn-secondary'),style:{height:'auto',minHeight:48,flexDirection:'column',padding:'8px 16px'},onClick:function(){p.set({a:b[0],why:'',note:'',tried:false});}},h('b',null,b[1]),h('span',{lang:'ar',dir:'rtl',style:{fontWeight:400}},b[2]));})),
+    h('div',{style:{marginTop:8,color:bad?'var(--red)':undefined,fontWeight:bad?600:400}},'The inspection can’t be saved until one is chosen.'));
+  if(v.a==='same')return h('div',{'data-field':'repeat',className:'vr-repeat',style:st},
+    h('b',{style:{fontSize:15,color:'#3f2807'}},'↻ Second inspection of lot '+x.lot),h('div',null,'Linked to '+x.id+', rejected '+dayOf(x.date)+(x.total!=null?', '+Number(x.total).toFixed(2)+'%':'')+'.'),
+    ar('فحص جديد للوط '+x.lot+'، مرتبط بالفحص المرفوض يوم '+dayOf(x.date,'ar-EG-u-nu-latn')+'.'),
+    h('label',{className:'vr-lbl',htmlFor:'vr-why'},'Why is it inspected again? ',h('span',{className:'vr-req'},'*')),
+    h('select',{id:'vr-why',className:'vr-in',value:v.why,style:Object.assign({width:'100%',maxWidth:460},need(bad&&!v.why)),onChange:function(e){p.set({why:e.target.value});}},h('option',{value:''},'Choose a reason…'),RE_WHY.map(function(r){return h('option',{key:r[0],value:r[0]},r[1]+' · '+r[2]);})),
+    v.why?note(v.why==='other'?'Write the reason · اكتب السبب':'Note (optional) · ملاحظة'):null,
+    h('div',{style:{marginTop:8}},h('b',null,'If you accept it, '+who(x,'en').replace(/^[AT]/,function(c){return c.toLowerCase();})+' must approve before it counts as accepted.'),ar('إذا قبلت الفحص، '+who(x,'ar'))),
+    h('div',{style:acts},back));
+  return h('div',{'data-field':'repeat',className:'vr-repeat',style:st},
+    h('b',{style:{fontSize:15,color:'#3f2807'}},'Different goods with the same lot number'),h('div',null,'Not linked. This inspection has its own decision.'),ar('بضاعة مختلفة بنفس رقم اللوط. هذا الفحص له قرار مستقل.'),
+    h('div',{className:'vr-lbl'},'Why is the number used again? ',h('span',{className:'vr-req'},'*')),note('Write the reason · اكتب السبب'),
+    same?h('div',{style:{marginTop:8}},h('b',null,'⚠ The traceability code is the same as the rejected goods. Check before you save. Reviewers will see your reason.'),ar('كود التتبع هو نفس كود البضاعة المرفوضة. تأكد قبل الحفظ، وسيظهر السبب للمراجعين.')):null,
+    h('div',{style:acts},back));
 }
 
 /* ───────────────────────────── photo viewer ───────────────────────────── */
@@ -1013,7 +1102,7 @@ function DetailCard(props){
         l.event==='qc_exception'&&l.exception_reason?h('div',{style:{fontSize:12,marginTop:3}},h('b',null,'Exception reason: '),EXC[l.exception_reason]||l.exception_reason):null,
         l.event==='decision_changed'?h('div',{className:'vr-sub'},(m.from_status||'?')+' → '+(m.to_status||'?')):null,
         l.note?h('div',{style:Object.assign({},noteBox,{marginTop:3})},l.note):null);}):
-      h('div',{className:'vr-sub'},VR.stage(b.id)?VR.stage(b.id).wait:k==='aw'?'Waiting for the QC manager’s decision.':(k==='miss'?'Needs the reason and proof before it can be reviewed.':'—')),
+      h('div',{className:'vr-sub'},VR.stage(b.id)?VR.stage(b.id).wait:k==='aw'?'Waiting for the QC manager’s decision.':k==='miss'?'Needs the reason and proof before it can be reviewed.':k==='conf'?'Closed, because the goods were inspected again.':'—'),
     h('button',{type:'button',className:'btn btn-secondary btn-sm',style:{marginTop:8,width:'100%'},onClick:function(){props.onOpen&&props.onOpen(b.id);}},(k==='aw'&&!VR.stage(b.id)&&VR.canReview(props.currentUser))?'Review now →':'Open rejection review →'),
     lb[0]?h(Lightbox,{items:lb[0].items,index:lb[0].index,onClose:function(){lb[1](null);}}):null);
 }
@@ -1025,5 +1114,5 @@ VR.clearDeepLink=function(){try{var u=new URL(location.href);if(u.searchParams.h
 
 /* shared with rejection_v2.js (new review, test stage); nothing else uses this */
 VR.ui={h:h,uS:uS,ago:ago,fmtWhen:fmtWhen,nFiles:nFiles,sumRows:sumRows,scopeNames:scopeNames,NOTE_STYLE:NOTE_STYLE,EXC:EXC,EXC_AR:EXC_AR,ROLE_OPTS:ROLE_OPTS,DUMMY_SEASON:DUMMY_SEASON,
-  Lightbox:Lightbox,heicThumb:heicThumb,MultiPick:MultiPick,FullInspection:FullInspection};
+  Lightbox:Lightbox,heicThumb:heicThumb,MultiPick:MultiPick,FullInspection:FullInspection,useSignedUrls:useSignedUrls};
 })();

@@ -1,6 +1,7 @@
 // rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23;
 // Product Manager step + Commercial 2026-12-24 (works before and after script 8). New-note emails 2026-12-27 (script 15).
 // Copies of every email for the 'copy' list 2026-12-27 (script 17). Earlier decision shown when a lot is rejected again 2026-12-31 (script 19).
+// Rejected goods inspected again, and "different goods" with the same traceability code (body { repeat_id }) 2026-12-31 (script 20).
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
 // Dummy season lots: only TEST_RECIPIENT_IDS get mail, and the real people are saved as would_send.
@@ -123,14 +124,45 @@ function was(ctx: any) {
 ${p.note ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;line-height:1.5">${esc(p.note)}</div>` : ''}</div>`
 }
 
+// goods that were rejected and inspected a second time (script 20)
+const day = (d?: string) => d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(String(d).slice(0, 10) + 'T12:00:00Z')) : ''
+const dp = (n: unknown) => n === null || n === undefined ? '' : `${Number(n).toFixed(2)}%`
+const WHY: Record<string, string> = { sorted_again: 'Sorted again after the rejection', not_loaded: 'Not loaded for some days', client_asked: 'Client asked', other: 'Other' }
+function second(ctx: any, m: Msg, kind: string): Msg {
+  const r = ctx.repeat; if (!r) return m
+  const e = ctx.event.event, act = kind === 'action', when = day(r.date)
+  if (e === 'rr_opened' && !r.held) return { ...m, title: (act ? 'Action needed: r' : 'R') + 'ejected again on the second inspection', ar: (act ? 'مطلوب قرارك: ' : '') + 'تم رفض البضاعة في الفحص الثاني أيضًا',
+    line: `These goods were rejected on ${when} and again on the second inspection.${act ? ' The first reviewer to act decides for the group.' : ' This is for your information; the reviewers will decide.'}` }
+  if (!r.held) return m
+  if (e === 'rr_opened') return act
+    ? { ...m, title: 'Action needed: accepted after a rejection', ar: 'مطلوب قرارك: تم قبول بضاعة سبق رفضها', tone: '#b07010',
+        line: `These goods were rejected on ${when} and accepted on the second inspection. Approve the new result, or keep the lot rejected. ${r.final_by ? 'It comes to you because the first rejection was yours to decide.' : 'The first reviewer to act decides for the group.'}` }
+    : { ...m, title: 'Accepted after a rejection', ar: 'تم قبول بضاعة سبق رفضها', tone: '#b07010', line: `These goods were rejected on ${when} and accepted on the second inspection. The lot counts as rejected until ${WAIT[r.final_by ?? 'review']} approve${r.final_by ? 's' : ''} the new result.` }
+  const o = ctx.case.outcome
+  if (e === 'rr_exception' || (e === 'rr_decided' && o === 'pm_exception') || (e === 'rr_board_decided' && o === 'board_exception'))
+    return { ...m, title: 'New result approved', ar: 'تم اعتماد نتيجة الفحص الثاني', line: 'The second inspection counts, so the lot is accepted. The case is closed.' }
+  if (e === 'rr_approved' || e === 'rr_decided' || e === 'rr_board_decided')
+    return { ...m, title: 'The lot stays rejected', ar: 'البضاعة ما زالت مرفوضة', line: 'The new result was not approved, so the lot stays rejected. The case is closed.' }
+  return { ...m, line: m.line + ' These goods were rejected before and accepted on the second inspection.' }
+}
+function firstBox(ctx: any) {
+  const r = ctx.repeat; if (!r) return ''
+  const line = (a: string, b: string) => `<div style="margin-top:3px"><b>${a}:</b> ${b}</div>`
+  return `<div style="background:#fdf3e0;border-left:4px solid #b87820;border-radius:6px;padding:12px 14px;margin:0 0 14px;color:#1a1a17">${line('First inspection', `${mono(r.first_id)}, rejected ${esc([day(r.date), dp(r.total)].filter(Boolean).join(', '))}`)}
+${line('Second inspection', `${mono(ctx.case.inspection_id)}, ${r.held ? 'accepted' : 'rejected'}${r.new_total !== null && r.new_total !== undefined ? ', ' + dp(r.new_total) : ''}`)}
+${line('Why again', esc((WHY[r.reason_key] ?? r.reason_key ?? '—') + (r.note ? ': ' + r.note : '')))}</div>`
+}
+
 function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sentTo = '') {
   const l = ctx.lot, r = ctx.rejection, ev = ctx.event, c = ctx.case
   const rows: [string, string][] = [['Inspection', mono(c.inspection_id)]]
   if (l.lot_number) rows.push(['Lot No', mono(l.lot_number)])
   if (l.container_number) rows.push(['Container', mono(l.container_number)])
   if (l.client) rows.push(['Client', esc(l.client)])
-  rows.push(['Product', esc([l.product, l.variety].filter(Boolean).join(' · '))], ['Packhouse', esc(l.packhouse)],
-    ['Reason', `<b>${esc(r.reason_en || r.reason_key || '—')}</b>`],
+  const held = ctx.repeat?.held === true
+  rows.push(['Product', esc([l.product, l.variety].filter(Boolean).join(' · '))], ['Packhouse', esc(l.packhouse)])
+  if (held) rows.push(['First rejected for', `<b>${esc(ctx.repeat.reason_en || '—')}</b>`], ['Note on the first', box(ctx.repeat.first_note)], ['Accepted by', esc([r.by, fmt(r.at)].filter(Boolean).join(' · '))])
+  else rows.push(['Reason', `<b>${esc(r.reason_en || r.reason_key || '—')}</b>`],
     ['Inspector’s note', box(r.note)],
     ['Evidence', `${r.files} file${r.files === 1 ? '' : 's'}`],
     ['Rejected by', esc([r.by, fmt(r.at)].filter(Boolean).join(' · '))])
@@ -165,7 +197,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sen
 <div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
 ${wouldGo ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>` : ''}
-${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>${was(ctx)}
+${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>${was(ctx)}${firstBox(ctx)}
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
 </table>${thread}
@@ -174,6 +206,48 @@ ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8
 </td></tr>
 <tr><td style="background:#f0ede6;padding:10px 22px;font:11px Arial,sans-serif;color:#7a7668">${why}</td></tr>
 </table></td></tr></table>`
+}
+
+// "different goods" although the traceability code is the same: one email to the reviewers, nothing to decide
+async function differentGoods(db: any, id: string) {
+  const { data: c, error } = await db.rpc('lot_repeat_email_context', { p_id: id })
+  if (error) { console.log('repeat context failed', error.message); return json({ error: error.message }, 500) }
+  if (!c) return json({ status: 'skipped', reason: 'event' })
+  if (!c.is_dummy && !c.live) return json({ status: 'skipped', reason: 'not_live' })
+  if (c.already_sent) return json({ status: 'skipped', reason: 'already_sent' })
+  let to = (c.recipients ?? []).map((p: any) => ({ ...p })), would = ''
+  if (c.is_dummy) {
+    would = to.map((p: any) => p.name).join(', ')
+    const { data: t, error: tErr } = await db.from('users').select('id,email,full_name').in('id', TEST_RECIPIENT_IDS).eq('active', true)
+    if (tErr) return json({ error: tErr.message }, 500)
+    to = (t ?? []).filter((x: any) => x.email).map((x: any) => ({ user_id: x.id, name: x.full_name, email: x.email }))
+  }
+  const copies = c.is_dummy ? [] : (c.copies ?? []).filter((x: any) => !to.some((t: any) => t.user_id === x.user_id))
+  if (!to.length && !copies.length) { await db.rpc('lot_repeat_email_log', { p_id: id, p_meta: { count: 0 } }); return json({ status: 'no_recipients' }) }
+  const link = `${c.is_dummy ? STAGING_URL : PROD_URL}?insp=${encodeURIComponent(c.inspection_id)}`
+  const rows: [string, string][] = [['This inspection', `${mono(c.inspection_id)}, ${esc([day(c.date), dp(c.total), String(c.status ?? '').toLowerCase()].filter(Boolean).join(', '))}`],
+    ['Rejected before', `${mono(c.first_id)}, ${esc([day(c.first_date), dp(c.first_total)].filter(Boolean).join(', '))}`], ['Traceability code', mono((c.traces ?? []).join(', '))],
+    ['Client', esc(c.client || '—')], ['Product', esc([c.product, c.variety].filter(Boolean).join(' · '))], ['Packhouse', esc(c.packhouse)], ['Entered by', esc([c.by, fmt(c.at)].filter(Boolean).join(' · '))]]
+  const page = (copy: boolean) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0ede6;padding:24px 10px"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #d0cbbe;border-radius:10px;overflow:hidden">
+<tr><td style="background:#1e2d22;padding:16px 22px;font-family:Georgia,serif;color:#fff;font-size:20px"><div style="font:11px Arial,sans-serif;letter-spacing:1.5px;color:#c8d4c0;margin-bottom:4px">DALOS VISION · REJECTION REVIEW</div>Please check: rejected lot number used again
+<div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">برجاء المراجعة: تم استخدام رقم لوط مرفوض مرة أخرى</div></td></tr>
+<tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
+${would ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b>, dummy season. For real this would go to: ${esc(would)}</div>` : ''}${copy ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${to.length ? 'Sent to: ' + esc(to.map((t: any) => t.name).join(', ')) : 'Nobody else was emailed.'}</div>` : ''}
+<p style="margin:0 0 10px">Lot ${esc(c.lot_number)} was rejected before. The inspector says these are different goods, but the traceability code is the same.</p>
+<div dir="auto" style="white-space:pre-wrap;word-break:break-word;background:#fdf3e0;border-left:4px solid #b87820;border-radius:6px;padding:12px 14px;margin:0 0 14px;color:#1a1a17"><b>Reason:</b> ${esc(c.note)}</div>
+<table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#6b675a;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}</table>
+<p style="margin:14px 0 0">The lot is not held and there is nothing to decide in Vision. If these are the same goods, tell the packhouse before the lot is loaded.</p>
+<p style="text-align:center;margin:16px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#2b5c3f;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold">Open the inspection</a></p></td></tr>
+<tr><td style="background:#f0ede6;padding:10px 22px;font:11px Arial,sans-serif;color:#6b675a">You get this because you ${copy ? 'are copied on every Rejection Review email' : 'review rejections for this packhouse'}.</td></tr></table></td></tr></table>`
+  const subject = `${c.is_dummy ? '[TEST v2] ' : ''}Please check: rejected lot number used again: ${c.inspection_id} · LOT ${c.lot_number}`.replace(/[\r\n]+/g, ' ')
+  const mails = [...to.map((t: any) => ({ from: FROM, to: [t.email], subject, html: page(false) })), ...copies.map((t: any) => ({ from: FROM, to: [t.email], subject: '[Copy] ' + subject, html: page(true) }))]
+  const r = await fetch('https://api.resend.com/emails/batch', { method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + (Deno.env.get('RESEND_API_KEY') ?? ''), 'Content-Type': 'application/json', 'Idempotency-Key': 'lot-repeat-' + id }, body: JSON.stringify(mails) })
+  const ok = r.status >= 200 && r.status < 300
+  if (ok) await db.rpc('lot_repeat_email_log', { p_id: id, p_meta: { count: mails.length, recipients: [...to, ...copies].map((t: any) => t.name) } })
+  console.log('rr-notify different goods', c.inspection_id, 'sent', mails.length, 'resend', r.status)
+  return json({ status: ok ? 'sent' : 'send_failed', mails: mails.length }, ok ? 200 : 502)
 }
 
 Deno.serve(async (req) => {
@@ -185,6 +259,7 @@ Deno.serve(async (req) => {
     if (kErr || !key || (req.headers.get('x-rejection-key') ?? '') !== key) return json({ error: 'unauthorized' }, 401)
 
     const body = await req.json().catch(() => ({}))
+    if (typeof body?.repeat_id === 'string') return await differentGoods(db, body.repeat_id)
     if (typeof body?.event_id !== 'string') return json({ error: 'bad request' }, 400)
     const { data: ctx, error: cErr } = await db.rpc('rr_email_context', { p_event_id: body.event_id })
     if (cErr) { console.log('context failed', cErr.message); return json({ error: cErr.message }, 500) }
@@ -198,6 +273,12 @@ Deno.serve(async (req) => {
       const { data: prev, error: pErr } = await db.rpc('rr_email_previous', { p_event_id: body.event_id })
       if (pErr) console.log('earlier decision failed', pErr.message)
       ctx.previous = prev ?? null
+    }
+    // goods inspected a second time after a rejection. If it cannot be read the email goes out as usual
+    if (ctx.event.event !== 'note') {
+      const { data: rep, error: rErr } = await db.rpc('rr_email_repeat', { p_event_id: body.event_id })
+      if (rErr) console.log('first inspection failed', rErr.message)
+      ctx.repeat = rep ?? null
     }
     const people: any[] = ctx.recipients ?? []
     const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting, ctx.event.to))
@@ -216,7 +297,7 @@ Deno.serve(async (req) => {
     // people copied on everything: one separate email each, unless they already get this one. Never for dummy lots
     const { data: cp, error: cpErr } = dummy ? { data: [], error: null } : await db.rpc('rr_email_copy', { p_event_id: body.event_id })
     if (cpErr) console.log('copy list failed', cpErr.message)   // the normal emails still go out
-    const cm0 = message(ctx.event.event, 'copy', ctx.case.outcome, ctx.waiting, ctx.event.to), cm = cm0 && again(ctx, cm0)
+    const cm0 = message(ctx.event.event, 'copy', ctx.case.outcome, ctx.waiting, ctx.event.to), cm = cm0 && second(ctx, again(ctx, cm0), 'copy')
     const copies: any[] = cm ? (cp ?? []).filter((x: any) => !to.some((t) => t.id === x.user_id)).map((x: any) => ({ id: x.user_id, name: x.name, email: x.email, via: 'copy', kind: 'copy' })) : []
     if (!copies.length && (!kinds.length || !to.length)) {
       await log({ count: 0, delivered: false, recipients: [] })
@@ -229,7 +310,7 @@ Deno.serve(async (req) => {
     const subj = (m: Msg) => `${dummy ? '[TEST v2] ' : ''}${ctx.event.event === 'note' ? 'New note from ' + ctx.event.actor : m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
       .replace(/[\r\n]+/g, ' ')
     const mails = kinds.flatMap((kind) => {
-      const m = again(ctx, message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!)
+      const m = second(ctx, again(ctx, message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!), kind)
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
       const subject = subj(m)
       const page = html(ctx, m, kind, link, dummy ? names : '')
