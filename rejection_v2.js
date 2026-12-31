@@ -41,6 +41,13 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 .vr2-pct{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2)}
 .vr2-pct .vr-in{width:100px;text-align:right;font-family:var(--font-mono)}
 .vr2-hist summary{cursor:pointer;font-size:13px;color:var(--accent);min-height:32px;display:flex;align-items:center}
+.vr2-was{display:flex;gap:12px;background:var(--amber-bg);border:1px solid var(--amber-border);border-left:4px solid var(--amber);color:#5f3d0c;border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px}
+.vr2-was .i{font-size:20px;line-height:1.2}.vr2-was b{font-size:15px;color:#3f2807}
+.vr2-was button{border:0;background:none;padding:0;font:600 13px var(--font-body);color:var(--accent);text-decoration:underline;cursor:pointer}
+.vr2-er>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:28px}.vr2-er>summary::-webkit-details-marker{display:none}
+.vr2-er>summary .vr-st{margin:0;flex:1}.vr2-er>summary:after{content:'Show';color:var(--accent);font-size:12px;font-weight:600}.vr2-er[open]>summary:after{content:'Hide'}
+.vr2-erh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.vr2-er section+section{border-top:1px solid var(--border);margin-top:14px;padding-top:4px}
 .vr2-adm{margin-bottom:22px}
 .vr2-adm h3{font:400 22px var(--font-display),serif;margin:0;color:var(--text);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .vr2-adm h3 .vr-badge{font-family:var(--font-body)}
@@ -53,7 +60,7 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 .vr2-row{flex-wrap:wrap}
 .vr2-row .m div{white-space:normal;overflow-wrap:anywhere}
 @media (max-width:700px){.vr2-cfg{grid-template-columns:1fr 1fr}.vr2-cfg.h{display:none}}
-@media (max-width:1023px),(pointer:coarse){.vr2-seg button,.vr2-hist summary{min-height:44px}}
+@media (max-width:1023px),(pointer:coarse){.vr2-seg button,.vr2-hist summary,.vr2-er>summary,.vr2-was button{min-height:44px}}
 `;document.head.appendChild(st);})();
 
 /* ───────────────────────────── words ───────────────────────────── */
@@ -67,7 +74,7 @@ var STEP={trigger:'Step 1',review:'Step 2',decide:'Product Manager',board:'Board
 var DONE={approved:'Approved',exception:'Granted exception',escalated:'Escalated',pm_exception:'Granted exception',pm_rejected:'Rejected',sent_to_board:'Sent to the board',board_exception:'Granted exception',board_rejected:'Rejected'};
 function roleName(r){var o=U.ROLE_OPTS.find(function(x){return x[0]===r;});return o?o[1]:r==='inspector'?'Inspector':r==='client_qc'?'Client QC':(r||'').replace(/_/g,' ');}
 function pct(n){return n==null?'':Number(n)+'%';}
-function txt(s){return h('div',{className:'vr2-txt'},s);}
+function txt(s){return h('div',{className:'vr2-txt',dir:'auto'},s);}
 function title(t,color){return h('div',{className:'vr-st'},h('div',{className:'vr-stb',style:color?{background:color}:null}),t);}
 function chip(t){return h('span',{className:'vr-lot'},t);}
 function plain(e){var m=String(e&&e.message||e||'');return /fetch|network|timeout|load failed/i.test(m)?'No connection. Check your internet and try again.':m;}
@@ -272,6 +279,10 @@ function CasePage(props){
       else take(r.data);
       return r;});
   }
+  /* rounds before this one: closed, so they are read once */
+  var er=uS(null),erBox=React.useRef(null),round=d?d.case.round:1;
+  function loadEarlier(){er[1](null);rpc('rr_earlier_rounds',{p_case_id:cid}).then(function(r){if(!R.live)return;if(r.error)console.warn('[Reject v2] earlier rounds',r.error);er[1](r.error?{err:true}:{list:r.data||[]});});}
+  React.useEffect(function(){if(round>1)loadEarlier();},[cid,round]);
   React.useEffect(function(){R.live=true;
     /* the badge count comes from the queue, so have it before the first look */
     (S.tabs?Promise.resolve():refresh()).then(function(){if(R.live)load();});
@@ -302,12 +313,15 @@ function CasePage(props){
   function kv(rows){return h('div',{className:'vr-kv'},rows.filter(function(r){return r[1]!=null&&r[1]!=='';}).map(function(r){return h('div',{key:r[0]},h('div',{className:'k'},r[0]),h('div',null,r[1]));}));}
   var vessel=c.product_id==='potatoes'&&String(lot.container_number||'').indexOf(' / ')>0;
 
+  var prev=er[0]&&er[0].list||[],last=prev[0];
+  function toEarlier(){var e=erBox.current;if(e){e.open=true;e.scrollIntoView({behavior:'smooth',block:'start'});}}
+
   var left=h('div',null,
     h('div',{className:'vr-card'},title('Lot'),
       kv([['Client',lot.client],['Product',[lot.product,lot.variety].filter(Boolean).join(' · ')],['Packhouse',lot.packhouse||c.packhouse_id],['Lot No',lot.lot_number?chip(lot.lot_number):null],[vessel?'Vessel / truck':'Container',lot.container_number?chip(lot.container_number):null],['Date',lot.date],
         ['Total defect',lot.avg_total_defect!=null?h('span',{style:MONO},Number(lot.avg_total_defect).toFixed(2)+'%'):null],['Critical defect',lot.has_critical==null?null:h('b',{style:{color:lot.has_critical?'var(--red)':'var(--green)'}},lot.has_critical?'Yes':'No')]]),
       h('div',{style:{marginTop:12}},h('button',{type:'button',className:'btn btn-secondary vr-tap',onClick:function(){full[1](true);window.scrollTo(0,0);}},'📋 Open full inspection'))),
-    h('div',{className:'vr-card'},title('Why it was rejected','var(--red)'),
+    h('div',{className:'vr-card'},title(c.round>1?'Why it was rejected this time':'Why it was rejected','var(--red)'),
       h('div',{style:{fontWeight:600,color:'var(--red)'}},rej.reason_en||rej.reason_key||'—',rej.reason_ar?h('span',{className:'vr-sub',dir:'rtl',style:{marginLeft:8,fontWeight:400}},rej.reason_ar):null),
       h('div',{className:'vr2-nt',style:{marginTop:8}},rej.note?txt(rej.note):h('i',null,'No note was added.')),
       h('div',{className:'vr-sub',style:{margin:'4px 0 10px'}},rej.by+' · '+U.fmtWhen(rej.at)+' · '+U.nFiles(rej.files.length)),
@@ -342,6 +356,7 @@ function CasePage(props){
     (step==='board'||step==='decide')&&esc?h('div',{className:'vr-card'},title(step==='board'&&!toBoard?'Why it reached the board':'Why it was escalated','#2a50c0'),
       kv([['Sent by',esc.actor],['When',U.fmtWhen(esc.created_at)],['Expected claim',h('b',{style:MONO},pct(c.expected_claim_pct))]]),h('div',{className:'vr2-nt',style:{margin:'10px 0 0'}},txt(esc.note))):null,
     action,
+    c.round>1?h(Earlier,{er:er[0],box:erBox,open:open,meId:me.id,retry:loadEarlier,kv:kv}):null,
     h(Notes,{d:d,fresh:R.fresh,save:save,cid:cid,meId:me.id}),
     h(History,{events:d.events}));
 
@@ -349,6 +364,8 @@ function CasePage(props){
     h('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:10,flexWrap:'wrap'}},back,
       h('div',{style:{fontFamily:'var(--font-display)',fontSize:22,flex:1,minWidth:0}},'Rejection review ',h('span',{style:Object.assign({fontSize:16,whiteSpace:'nowrap'},MONO)},c.inspection_id)),
       c.round>1?h('span',{className:'vr-badge vr-b-leg'},'Round '+c.round):null,Badge(step,c.outcome)),
+    last?h('div',{className:'vr2-was',role:'status'},h('span',{className:'i'},'⚠'),h('div',null,h('b',null,'This lot was already decided: '+wasDecided(last)),
+      h('div',null,rej.by+' rejected it again on '+U.fmtWhen(rej.at).split(',')[0]+'. '+(open?'Read the earlier decision before you decide. ':''),h('button',{type:'button',onClick:toEarlier},'See round '+last.round+' ↓')))):null,
     c.applies?null:h('div',{className:'vr2-test'},h('span',null,h('b',null,'Test: '),'a decision here does not change the lot. The lot itself still follows today’s flow.'),h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.onOld},'Today’s flow for this lot')),
     h('div',{className:'vr-two'},left,right));
 }
@@ -405,20 +422,38 @@ function Decide(props){
 
 /* shared thread: the rejection, every note, every decision */
 var THREAD={rr_opened:['vr-b-sr','Rejected'],note:null,rr_approved:['vr-b-conf','Rejection approved'],rr_exception:['vr-b-exc','Exception granted'],rr_escalated:['vr-b-board','Escalated'],rr_decided:null,rr_sent_to_board:['vr-b-board','Sent to the board'],rr_board_decided:null};
+function Thread(props){
+  var L=props.events.filter(function(e){return e.event in THREAD;});
+  return h(React.Fragment,null,L.map(function(e){var m=e.meta||{},b=e.event==='rr_board_decided'||e.event==='rr_decided'?BADGE[m.outcome]:THREAD[e.event],isNew=props.fresh[e.seq],extra=e.event==='rr_opened'&&props.reason?[props.reason]:[];
+      if(e.exception_reason)extra.push('Reason: '+U.EXC[e.exception_reason]);
+      if(m.expected_claim_pct!=null)extra.push('Expected claim '+pct(m.expected_claim_pct));if(m.final_claim_pct!=null)extra.push('Final claim '+pct(m.final_claim_pct));
+      if(e.admin_override)extra.push('Admin override');
+      return h('div',{key:e.id,className:'vr2-nt'+(e.event==='note'?' pl':b&&e.event!=='rr_opened'?' dec':'')+(isNew?' new':'')},
+        h('div',{className:'vr2-nh'},h('b',null,e.actor_id===props.meId?'You':e.actor||'—'),h('span',null,[roleName(e.actor_role),STEP[e.step]].filter(Boolean).join(' · ')+(b?'':' · note')+(isNew?' · new':'')),b?h('span',{className:'vr-badge '+b[0]},b[1]):null,h('time',null,U.fmtWhen(e.created_at))),
+        extra.length?h('div',{className:'vr-sub'},extra.join(' · ')):null,e.note?txt(e.note):!extra.length?h('i',{className:'vr-sub'},'No note'):null);}));
+}
+function wasDecided(x){return ({approved:'Rejection approved',exception:'Exception granted',pm_exception:'Exception granted',pm_rejected:'Rejected',board_exception:'Exception granted by the board',board_rejected:'Rejected by the board'}[x.outcome]||x.outcome)+(/^board/.test(x.outcome)?' ('+x.closed_by_name+')':' by '+x.closed_by_name)+', '+U.fmtWhen(x.closed_at).split(',')[0];}
+function Earlier(props){
+  var e=props.er,L=e&&e.list||[];
+  if(!e||e.err)return h('div',{className:'vr-card'},title('Earlier rounds'),e?h('div',null,'Could not load the earlier rounds. ',h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.retry},'Retry')):h('div',{className:'vr-sub'},'Loading…'));
+  if(!L.length)return null;
+  return h('details',{className:'vr-card vr2-er',ref:function(n){if(n&&props.box.current!==n){props.box.current=n;n.open=props.open;}}},h('summary',null,title('Earlier rounds · '+L.length)),
+    L.map(function(x){var d=x.detail,fin=d&&d.events.filter(function(v){return v.exception_reason;})[0];
+      return h('section',{key:x.case_id},h('div',{className:'vr2-erh'},h('b',null,'Round '+x.round),Badge('closed',x.outcome),h('span',{className:'vr-sub'},U.fmtWhen(x.opened_at).split(',')[0]+' to '+U.fmtWhen(x.closed_at).split(',')[0])),
+        props.kv([['Decided by',x.closed_by_name],['When',U.fmtWhen(x.closed_at)],['Expected claim',d&&d.case.expected_claim_pct!=null?pct(d.case.expected_claim_pct):null],['Final claim',d&&d.case.final_claim_pct!=null?pct(d.case.final_claim_pct):null],['Exception reason',fin?U.EXC[fin.exception_reason]:null]]),
+        d?h('div',{style:{marginTop:10}},h(Thread,{events:d.events,meId:props.meId,fresh:{},reason:d.rejection.reason_en}),
+          h('div',{className:'vr-lbl'},'Photos from round '+x.round),h(Photos,{caseId:x.case_id,expected:d.rejection.files,caption:d.rejection.by+' · '+U.fmtWhen(d.rejection.at)})):
+          h('div',{className:'vr-sub',style:{marginTop:8}},'You can see the result of this round, not its notes.'));}),
+    h('div',{className:'vr-sub',style:{marginTop:10}},'🔒 Closed rounds are for reading only.'));
+}
 function Notes(props){
   var d=props.d,t=uS(''),busy=uS(false),open=d.case.current_step!=='closed';
   var L=d.events.filter(function(e){return e.event in THREAD;});
   var nNew=L.filter(function(e){return props.fresh[e.seq];}).length;
   function add(){var v=t[0].trim();if(!v||busy[0])return;busy[1](true);
     props.save('rr_add_note',{p_case_id:props.cid,p_note:v},function(e){return e.event==='note'&&e.note===v;},'Note added ✓').then(function(ok){busy[1](false);if(ok)t[1]('');});}
-  return h('div',{className:'vr-card'},title('Notes and decisions · '+L.length+(nNew?' · '+nNew+' new':'')),
-    L.map(function(e){var m=e.meta||{},b=e.event==='rr_board_decided'||e.event==='rr_decided'?BADGE[m.outcome]:THREAD[e.event],isNew=props.fresh[e.seq],extra=[];
-      if(e.exception_reason)extra.push('Reason: '+U.EXC[e.exception_reason]);
-      if(m.expected_claim_pct!=null)extra.push('Expected claim '+pct(m.expected_claim_pct));if(m.final_claim_pct!=null)extra.push('Final claim '+pct(m.final_claim_pct));
-      if(e.admin_override)extra.push('Admin override');
-      return h('div',{key:e.id,className:'vr2-nt'+(e.event==='note'?' pl':b&&e.event!=='rr_opened'?' dec':'')+(isNew?' new':'')},
-        h('div',{className:'vr2-nh'},h('b',null,e.actor_id===props.meId?'You':e.actor||'—'),h('span',null,[roleName(e.actor_role),STEP[e.step]].filter(Boolean).join(' · ')+(b?'':' · note')+(isNew?' · new':'')),b?h('span',{className:'vr-badge '+b[0]},b[1]):null,h('time',null,U.fmtWhen(e.created_at))),
-        extra.length?h('div',{className:'vr-sub'},extra.join(' · ')):null,e.note?txt(e.note):!extra.length?h('i',{className:'vr-sub'},'No note'):null);}),
+  return h('div',{className:'vr-card'},title('Notes and decisions · '+(d.case.round>1?'round '+d.case.round+' · ':'')+L.length+(nNew?' · '+nNew+' new':'')),
+    h(Thread,{events:d.events,fresh:props.fresh,meId:props.meId}),
     open&&viewingAs()?h('div',{className:'vr-sub',style:{marginTop:8}},'Notes are off while previewing.'):
     open?h('div',{style:{marginTop:8}},h('textarea',{className:'vr-in','aria-label':'Add a note',rows:2,maxLength:4000,disabled:busy[0],placeholder:'Add a note (this is not a decision)…',value:t[0],onChange:function(e){t[1](e.target.value);}}),
         d.note_to?h('div',{className:'vr2-to'},'✉ ',d.note_to.length?h(React.Fragment,null,'Will be emailed: ',h('b',null,d.note_to.join(', '))):'Nobody else to email yet.'):null,

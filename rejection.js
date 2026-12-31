@@ -416,7 +416,31 @@ VR.needsPanel=function(batch,decision){
 VR.decisionLock=function(batch){if(!on()||!batch)return null;var k=kindOf(store.rows[batch.id]);
   if(k==='aw')return 'This lot is waiting for QC manager review. The decision is locked until the QC manager decides.';
   if(k==='conf')return 'The QC manager confirmed this rejection. The decision is locked.';
+  if(FINAL[k])return FINAL[k][0]+' The decision is locked.';
   return null;};
+/* final decisions: [plain words, log event, words with the name, Arabic with the name, badge word in Arabic] */
+var FINAL={
+  exc:['An exception was granted.','qc_exception',function(n,d){return n+' granted an exception'+d+'.';},function(n,d){return 'منح '+n+' استثناءً لهذا الفحص'+d+'، والقرار مقفول.';}],
+  sa:['The board allowed this lot.','board_special_accept',function(n,d){return 'The board allowed this lot'+d+' ('+n+').';},function(n,d){return 'وافق مجلس الإدارة على هذا الفحص'+d+' ('+n+')، والقرار نهائي ومقفول.';}],
+  sr:['The board rejected this lot.','board_special_reject',function(n,d){return 'The board rejected this lot'+d+' ('+n+').';},function(n,d){return 'رفض مجلس الإدارة هذا الفحص'+d+' ('+n+')، والقرار نهائي ومقفول.';}]};
+/* while the decision is locked the form keeps what is saved, also after a draft is restored or when the form was opened before the decision */
+VR.lockedDecision=function(batch){if(!batch||!VR.decisionLock(batch))return null;var r=store.rows[batch.id];return r&&r.decision||null;};
+VR.LockNote=function(props){return h(LockNote,props);};
+function LockNote(props){
+  VR.useStore();var b=props.batch,F=b&&FINAL[kindOf(store.rows[b.id])],msg=VR.decisionLock(b),s=uS(null),id=b&&b.id,ev=F&&F[1];
+  React.useEffect(function(){s[1](null);if(!ev)return;var live=true;
+    supabase.from('inspection_decision_log').select('actor_id,created_at').eq('inspection_id',id).eq('event',ev).order('seq',{ascending:false}).limit(1).then(function(r){
+      var l=r.data&&r.data[0];if(!live||!l||!l.actor_id)return;
+      return supabase.from('users').select('full_name').eq('id',l.actor_id).limit(1).then(function(u){var n=u.data&&u.data[0]&&u.data[0].full_name;if(live&&n)s[1]({n:n,at:l.created_at});});
+    }).then(null,function(e){console.warn('[Reject] lock note',e);});
+    return function(){live=false;};},[id,ev]);
+  if(!msg)return null;
+  var box={fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'#7a4a10'};
+  if(!F)return h('div',{style:box},'🔒 '+msg);
+  var w=s[0],day=function(loc){return new Date(w.at).toLocaleDateString(loc,{day:'numeric',month:loc==='en-GB'?'short':'long',timeZone:'Africa/Cairo'});};
+  return h('div',{role:'status',style:Object.assign({},box,{fontSize:13,padding:'10px 12px',color:'#6d420c'})},'🔒 ',h('b',null,w?F[2](w.n,' on '+day('en-GB')):F[0]),' The decision is locked. You can still update the other details. If you found a new problem, tell a reviewer.',
+    h('div',{lang:'ar',dir:'rtl',style:{marginTop:4}},(w?F[3](w.n,' يوم '+day('ar-EG-u-nu-latn')):'القرار مقفول.')+' يمكنك تعديل باقي البيانات. إذا وجدت مشكلة جديدة، أبلغ أحد المراجعين.'));
+}
 
 /* ───────────────────────────── photo viewer ───────────────────────────── */
 /* saved HEIC photos are converted for the viewer by heic.js; a thumbnail stays a background picture for everything else */

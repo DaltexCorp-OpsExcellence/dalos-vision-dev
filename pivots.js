@@ -501,6 +501,9 @@ function PivotsInspectionForm(props){
   var sRejVal=useState(function(){return vrOn()?window.VisionReject.emptyValue():null;}); var rejVal=sRejVal[0]; var setRejVal=sRejVal[1];
   var sRejAsk=useState(false); var rejAsk=sRejAsk[0]; var setRejAsk=sRejAsk[1];
   var rejConfirmedRef=React.useRef(false); var rejPendingRef=React.useRef(null);
+  /* locked decision (in review, or final): the form always holds the saved one, whatever a draft or an old page says */
+  var lockDec=vrOn()&&batch?window.VisionReject.lockedDecision(batch):null;
+  React.useEffect(function(){if(lockDec&&decision!==lockDec)setDecision(lockDec);},[lockDec,decision]);
   /* A board decision (SA / SR) and a pending escalation survive an inspector edit — only an A or R
      the inspector picks changes the status (was: anything but R saved as 'Accepted'). */
   function decisionStatus(){if(still&&!decision)return 'Pending';if(decision==='SA')return 'Special Accept';if(decision==='SR')return 'Special Reject';if(decision==='R'&&batch&&batch.status==='Escalated')return 'Escalated';return decision==='R'?'Rejected':'Accepted';}
@@ -3093,9 +3096,9 @@ null /* GGN, PH code, Farm code, Net weight moved to header — removed from sti
           ce('span',null,ce('b',{style:{fontSize:14}},'Still sampling ',ptAr('لسه فيه عينات')),
             ce('span',{style:{display:'block',fontSize:12,color:'var(--text2)',marginTop:1}},still?'Saves with no decision. Untick when sampling is finished, to Accept or Reject.':'More samples will be added later'))),
         !still&&ce('div',{style:{fontSize:12,color:'var(--text3)',marginBottom:10}},'Auto-suggested: ',ptWait.length?ce('strong',null,'shows once every bag has a sample'):ce('strong',{style:{color:autoDec==='A'?'var(--green)':'var(--red)'}},autoDec==='A'?'Accept (A)':'Reject (R)')),
-        (decision==='SA'||decision==='SR')&&ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--bg2)',color:decision==='SA'?'#6a10b0':'var(--red)'}},
+        (decision==='SA'||decision==='SR')&&!(vrOn()&&window.VisionReject.decisionLock(batch))&&ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--bg2)',color:decision==='SA'?'#6a10b0':'var(--red)'}},
           '\u2605 Board decision: '+decisionText()+' \u2014 kept when you save. Pick A or R only to override it.'),
-        (function(){var _lk=vrOn()?window.VisionReject.decisionLock(batch):null;return _lk?ce('div',{style:{fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'#7a4a10'}},'\uD83D\uDD12 '+_lk):null;})(),
+        vrOn()&&batch&&window.VisionReject.LockNote({batch:batch}),
         ce('div',{className:'decision-bar',style:(still||(vrOn()&&window.VisionReject.decisionLock(batch)))?{opacity:.55,pointerEvents:'none'}:null},
           ce('button',{disabled:still,className:'decision-btn decision-a'+(decision==='A'?' sel':''),onClick:function(){setDecision('A');setIsDirty(true);}},
             'A — Accept',ce('div',{style:{fontSize:11,fontWeight:400,marginTop:2,opacity:.8}},'Grade A/B, no tuber moth')),

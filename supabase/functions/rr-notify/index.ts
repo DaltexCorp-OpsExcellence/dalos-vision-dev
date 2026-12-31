@@ -1,6 +1,6 @@
 // rr-notify — emails for Rejection Review v2. Test stage deployed 2026-12-22; cutover version 2026-12-23;
 // Product Manager step + Commercial 2026-12-24 (works before and after script 8). New-note emails 2026-12-27 (script 15).
-// Copies of every email for the 'copy' list 2026-12-27 (script 17).
+// Copies of every email for the 'copy' list 2026-12-27 (script 17). Earlier decision shown when a lot is rejected again 2026-12-31 (script 19).
 // Called only by the DB (trigger on rr_events) with header x-rejection-key. verify_jwt = false; same Vault key as
 // notify-rejection (rf_notify_key, service_role only). Body: { event_id }.
 // Dummy season lots: only TEST_RECIPIENT_IDS get mail, and the real people are saved as would_send.
@@ -75,7 +75,7 @@ function message(event: string, kind: string, outcome?: string, wait?: any, to?:
 }
 
 const box = (t?: string) => t && String(t).trim()
-  ? `<div style="white-space:pre-wrap;background:#f0ede6;border-radius:6px;padding:6px 8px">${esc(t)}</div>`
+  ? `<div dir="auto" style="white-space:pre-wrap;background:#f0ede6;border-radius:6px;padding:6px 8px">${esc(t)}</div>`
   : '<span style="color:#7a7668">—</span>'
 const mono = (t: unknown) => `<span style="font-family:monospace">${esc(t)}</span>`
 
@@ -104,6 +104,23 @@ ${old.length ? `<p style="margin:16px 0 6px;font-weight:bold">Earlier notes (${o
     `<div style="border-left:3px solid #d0cbbe;padding:2px 0 2px 10px;margin:0 0 9px"><div style="font-size:12px;color:#6b675a">${esc([n.by, n.part || role(n.role), fmt(n.at)].filter(Boolean).join(' · '))}${LABEL[n.event] ? ` · <b>${LABEL[n.event]}</b>` : ''}</div><div dir="auto" style="white-space:pre-wrap;word-break:break-word">${esc(n.note)}</div></div>`).join('') : ''}
 <p style="margin:16px 0 4px;font-weight:bold">The lot</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#6b675a;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}</table>`
+}
+
+// a lot rejected again: what was decided last time, before the details
+const WAS: Record<string, string> = { approved: 'Rejection approved', exception: 'Exception granted', pm_exception: 'Exception granted', pm_rejected: 'Rejected',
+  board_exception: 'Exception granted by the board', board_rejected: 'Rejected by the board' }
+function again(ctx: any, m: Msg): Msg {
+  if (!ctx.previous || ctx.event.event !== 'rr_opened') return m
+  const act = m.title.startsWith('Action needed'), t = `ejected again (round ${ctx.case.round})`
+  return { ...m, title: act ? 'Action needed: r' + t : 'R' + t, ar: (act ? 'مطلوب قرارك: ' : '') + 'تم رفض الفحص مرة أخرى',
+    line: m.line.replace('A lot was rejected', 'This lot was rejected again') }
+}
+function was(ctx: any) {
+  const p = ctx.previous; if (!p) return ''
+  const part = /^pm_/.test(p.outcome) ? 'Product Manager' : /^board_/.test(p.outcome) ? 'Board' : role(p.role)
+  return `<div style="background:#fdf3e0;border-left:4px solid #b87820;border-radius:6px;padding:12px 14px;margin:0 0 14px"><div style="font-weight:bold;color:#1a1a17">Already decided: ${esc(WAS[p.outcome] ?? p.outcome)}${/^board_/.test(p.outcome) ? ' (' + esc(p.by) + ')' : ' by ' + esc(p.by)}</div>
+<div style="font-size:12px;color:#6b5a30;margin:2px 0 6px">${esc([part + (p.admin_override ? ' (admin override)' : ''), fmt(p.at), p.expected_claim_pct !== null && p.expected_claim_pct !== undefined ? 'Expected claim ' + pct(p.expected_claim_pct) : ''].filter(Boolean).join(' · '))}</div>
+${p.note ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;line-height:1.5">${esc(p.note)}</div>` : ''}</div>`
 }
 
 function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sentTo = '') {
@@ -148,7 +165,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sen
 <div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
 ${wouldGo ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>` : ''}
-${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>
+${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>${was(ctx)}
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
 </table>${thread}
@@ -176,6 +193,12 @@ Deno.serve(async (req) => {
     if (!dummy && !(ctx.is_dummy === false && ctx.applies === true)) return json({ status: 'skipped', reason: 'not_live' })
     if (ctx.already_sent) return json({ status: 'skipped', reason: 'already_sent' })
 
+    // rejected before: show that decision while this round is still open. If it cannot be read the email goes out as usual
+    if (Number(ctx.case.round) > 1 && ['rr_opened', 'rr_escalated', 'rr_sent_to_board', 'rr_reminder'].includes(ctx.event.event)) {
+      const { data: prev, error: pErr } = await db.rpc('rr_email_previous', { p_event_id: body.event_id })
+      if (pErr) console.log('earlier decision failed', pErr.message)
+      ctx.previous = prev ?? null
+    }
     const people: any[] = ctx.recipients ?? []
     const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting, ctx.event.to))
     const real = people.filter((p) => kinds.includes(p.kind) && p.email)
@@ -193,7 +216,7 @@ Deno.serve(async (req) => {
     // people copied on everything: one separate email each, unless they already get this one. Never for dummy lots
     const { data: cp, error: cpErr } = dummy ? { data: [], error: null } : await db.rpc('rr_email_copy', { p_event_id: body.event_id })
     if (cpErr) console.log('copy list failed', cpErr.message)   // the normal emails still go out
-    const cm = message(ctx.event.event, 'copy', ctx.case.outcome, ctx.waiting, ctx.event.to)
+    const cm0 = message(ctx.event.event, 'copy', ctx.case.outcome, ctx.waiting, ctx.event.to), cm = cm0 && again(ctx, cm0)
     const copies: any[] = cm ? (cp ?? []).filter((x: any) => !to.some((t) => t.id === x.user_id)).map((x: any) => ({ id: x.user_id, name: x.name, email: x.email, via: 'copy', kind: 'copy' })) : []
     if (!copies.length && (!kinds.length || !to.length)) {
       await log({ count: 0, delivered: false, recipients: [] })
@@ -206,7 +229,7 @@ Deno.serve(async (req) => {
     const subj = (m: Msg) => `${dummy ? '[TEST v2] ' : ''}${ctx.event.event === 'note' ? 'New note from ' + ctx.event.actor : m.title}: ${ctx.case.inspection_id}${l.lot_number ? ' · LOT ' + l.lot_number : ''}${l.container_number ? ' · ' + l.container_number : ''} (${[l.client, l.product, l.variety].filter(Boolean).join(' · ')})`
       .replace(/[\r\n]+/g, ' ')
     const mails = kinds.flatMap((kind) => {
-      const m = message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!
+      const m = again(ctx, message(ctx.event.event, kind, ctx.case.outcome, ctx.waiting, ctx.event.to)!)
       const names = people.filter((p) => p.kind === kind).map((p) => p.name).join(', ')
       const subject = subj(m)
       const page = html(ctx, m, kind, link, dummy ? names : '')
