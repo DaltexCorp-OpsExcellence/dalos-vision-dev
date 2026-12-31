@@ -5071,10 +5071,14 @@ function FGView(props){
   var stateMissing=useState(false); var showMissing=stateMissing[0]; var setShowMissing=stateMissing[1];
   /* potatoes: linked second inspections + recycled bags (pivots.js links); null for orchards */
   var PL=PV&&PV.links||null; var sPLt=useState(0);
+  /* a rejected lot inspected again (rejection_v2.js): the inspector's own decision, and the tags on orchards rows (potatoes have theirs) */
+  var LA=vrOn()&&window.VisionReject.lots||null; var LR=PV?null:LA;
   function stText(b){return b.status==='Pending'?'Still sampling':b.status;}
-  function plStatus(id,node,how){return PL&&PL.status?PL.status(id,node,how):how?node:stillNote(sStillD[0][id],node);}
+  function plStatus(id,node,how){return PL&&PL.status?PL.status(id,node,how):(function(){var n=how?node:stillNote(sStillD[0][id],node);return LR?LR.status(id,n,how):n;})();}
   React.useEffect(function(){return PL?PL.watch(function(){sPLt[1](function(n){return n+1;});}):undefined;},[cropId]);
   React.useEffect(function(){if(PL)PL.load();},[cropId,props.batches]);
+  React.useEffect(function(){return LA?LA.watch(function(){sPLt[1](function(n){return n+1;});}):undefined;},[cropId]);
+  React.useEffect(function(){if(LA&&cropId!=='grapes')LA.load();},[cropId,props.batches]);
   /* orchards: samples of the inspections still being sampled (potatoes load their own in pivots.js) */
   var sStillD=useState({});var stillIds=PV?'':(props.batches||[]).filter(function(b){return b.status==='Pending'&&(b.crop===cropId||(b.crop||'').toLowerCase()===(cropId||'').toLowerCase());}).map(function(b){return b.id;}).sort().join(',');
   React.useEffect(function(){if(!stillIds){sStillD[1]({});return;}var live=true;
@@ -5112,7 +5116,7 @@ function FGView(props){
       if(!map[key]){map[key]={lotKey:key,units:[]};order.push(key);}
       map[key].units.push(b);
     });
-    return order.map(function(k){if(PL)map[k].units=PL.order(map[k].units);return map[k];});
+    return order.map(function(k){if(PL||LR)map[k].units=(PL||LR).order(map[k].units);return map[k];});
   }
   function buildContainerGroups(unitRows){
     /* Unassigned first, then sorted container numbers */
@@ -5643,11 +5647,11 @@ function FGView(props){
                             ? ce('div',null,
                                 ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text)',fontWeight:500}},cont),
                                 (cropId==='mango'||cropId==='citrus')&&!useContGroups&&mangoContLots[cont]&&Object.keys(mangoContLots[cont]).length>1&&ce('span',{title:'This container also carries another lot',style:{marginLeft:5,fontSize:9,background:'#fff3e0',color:'#b06010',border:'1px solid #e8c87a',borderRadius:8,padding:'0 5px',fontWeight:600,verticalAlign:'middle'}},'shared'),
-                                ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id)
+                                ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id),LR&&LR.tag(b)
                               )
                             : ce('div',null,
                                 ce('span',{className:'badge badge-warn',style:{fontSize:10}},'No container'),
-                                ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id)
+                                ce('div',{style:{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text3)',marginTop:1}},b.id),LR&&LR.tag(b)
                               )
                         )
                       ),
@@ -5664,7 +5668,7 @@ function FGView(props){
                       ce('td',{style:{fontSize:12,color:'var(--text2)',whiteSpace:PV?'nowrap':undefined}},b.date),
                       ce('td',{style:{fontFamily:'var(--font-mono)',fontSize:12}},PV?PV.listing.brixCell(b):(b.brix?(parseFloat(b.brix).toFixed(1)+'\u00b0Bx'):'—')),
                       ce('td',null,ce('span',{style:{fontFamily:'var(--font-mono)',fontSize:13,fontWeight:600,color:b.totalDefect>10?'var(--red)':b.totalDefect>5?'var(--amber)':'var(--green)'}},b.totalDefect.toFixed(1)+'%')),
-                      ce('td',null,plStatus(b.id,decisionBadge(b.decision),'mute')),
+                      ce('td',null,plStatus(b.id,decisionBadge(LA?LA.decision(b):b.decision),'mute')),
                       ce('td',null,plStatus(b.id,vrOn()?window.VisionReject.StatusLabel({batch:b,fallback:ce(StatusBadge,{s:stText(b)})}):ce(StatusBadge,{s:stText(b)}))),
                       ce('td',null,ce('div',{style:{display:'flex',gap:4}},
                         ce('button',{className:'btn btn-secondary btn-sm',onClick:function(bid){return function(e){e.stopPropagation();setEditBatch(batches.find(function(x){return x.id===bid;}));setSel(null);};}(b.id)},'Edit'),
@@ -5736,7 +5740,7 @@ function FGView(props){
         }),
         ce('div',{className:'dp-hdr'},
           ce('div',null,
-            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id,PL&&PL.titleTag&&PL.titleTag(selB.id)),
+            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id,(PL||LR)&&(PL||LR).titleTag&&(PL||LR).titleTag(selB.id)),
             ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},(PV?PV.listing.varietyText(selB):selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:''))+(cropId!=='grapes'?(selB.lot?' · LOT '+selB.lot:' · No LOT'):''))
           ),
           ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕')
@@ -5941,7 +5945,7 @@ function FGView(props){
         }),
         ce('div',{className:'dp-hdr'},
           ce('div',null,
-            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id,PL&&PL.titleTag&&PL.titleTag(selB.id)),
+            ce('div',{style:{fontWeight:600,fontSize:14}},selB.id,(PL||LR)&&(PL||LR).titleTag&&(PL||LR).titleTag(selB.id)),
             ce('div',{style:{fontSize:11,color:'var(--text3)',marginTop:2}},(PV?PV.listing.varietyText(selB):selB.variety+(selB.variety2&&selB.varietyType==='mixed'?' + '+selB.variety2:''))+(cropId!=='grapes'?(selB.lot?' \u00b7 LOT '+selB.lot:' \u00b7 No LOT'):''))
           ),
           ce('span',{style:{display:'inline-flex',gap:6,alignItems:'center'}},visionDetailNav(),ce('button',{className:'btn btn-secondary btn-sm',onClick:function(){setSel(null);}},'✕'))

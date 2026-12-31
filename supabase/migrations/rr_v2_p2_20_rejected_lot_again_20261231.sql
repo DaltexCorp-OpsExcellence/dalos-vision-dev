@@ -67,10 +67,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $
    ORDER BY i.date DESC, i.created_at DESC LIMIT 1
 $function$;
 
--- who has, or made, the last word on a rejection: decide = Product Manager, board, or empty = reviewers
+-- who has, or made, the last word on a rejection: decide = Product Manager, board, or empty = reviewers.
+-- A second rejection approved by a reviewer does not take it away from them: it is carried to the third inspection.
 CREATE FUNCTION public.fn_lot_final_by(p_inspection_id text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
-  SELECT CASE WHEN c.current_step IN ('decide','board') THEN c.current_step WHEN c.outcome = 'pm_rejected' THEN 'decide' WHEN c.outcome = 'board_rejected' THEN 'board' END
+  SELECT coalesce(CASE WHEN c.current_step IN ('decide','board') THEN c.current_step WHEN c.outcome = 'pm_rejected' THEN 'decide' WHEN c.outcome = 'board_rejected' THEN 'board' END,
+                  (SELECT l.final_by FROM public.lot_repeats l WHERE l.inspection_id = c.inspection_id AND l.answer = 'same' LIMIT 1))
     FROM public.rr_cases c WHERE c.inspection_id = p_inspection_id AND c.applies ORDER BY c.round DESC LIMIT 1
 $function$;
 
@@ -182,8 +184,12 @@ DECLARE r public.lot_repeats; o public.rr_cases%ROWTYPE; v_step text; v_log uuid
 BEGIN
   SELECT * INTO r FROM public.lot_repeats WHERE id = p_id;
   PERFORM pg_advisory_xact_lock(hashtextextended('rr_case:' || r.inspection_id, 0));
-  SELECT * INTO o FROM public.rr_cases WHERE inspection_id = r.earlier_id AND applies ORDER BY round DESC LIMIT 1;
   v_step := coalesce(r.final_by, 'review');
+  -- the newest earlier case that reached this step: usually the inspection just before, sometimes one further back
+  WITH RECURSIVE b(id, n) AS (SELECT r.earlier_id, 1 UNION ALL SELECT l.earlier_id, b.n + 1 FROM b JOIN public.lot_repeats l ON l.inspection_id = b.id AND l.answer = 'same' WHERE b.n < 20)
+  SELECT c.* INTO o FROM b JOIN public.rr_cases c ON c.inspection_id = b.id AND c.applies
+   WHERE v_step = 'review' OR c.current_step = v_step OR (v_step = 'decide' AND c.escalated_by IS NOT NULL) OR (v_step = 'board' AND (c.board_sent_by IS NOT NULL OR c.outcome = 'board_rejected'))
+   ORDER BY b.n, c.round DESC LIMIT 1;
   v_txt := 'Accepted on the second inspection. The first one, ' || r.earlier_id || ', was rejected.';
   INSERT INTO public.inspection_decision_log (inspection_id, event, actor_id, actor_role, note, meta)
   VALUES (r.inspection_id, 'note', r.created_by, v_role, v_txt || coalesce(' ' || r.note, ''), jsonb_build_object('repeat_of', r.earlier_id)) RETURNING id INTO v_log;
@@ -275,8 +281,8 @@ BEGIN
   SELECT * INTO r FROM public.lot_repeats WHERE inspection_id = c.inspection_id;
   IF r.id IS NULL THEN   -- nothing was asked: maybe the lot number was allowed by exception before
     v_ok := public.fn_lot_allowed(c.inspection_id);
-    IF v_ok->>'case_id' IS NOT NULL AND public.fn_rr_can_see((v_ok->>'case_id')::uuid) IS NOT TRUE THEN v_ok := v_ok - 'note'; END IF;
-    RETURN CASE WHEN v_next IS NOT NULL OR v_ok IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object('next_id', v_next, 'allowed', v_ok - 'case_id')) END; END IF;
+    IF v_ok->>'case_id' IS NOT NULL AND public.fn_rr_can_see((v_ok->>'case_id')::uuid) IS NOT TRUE THEN v_ok := v_ok - 'note' - 'case_id'; END IF;
+    RETURN CASE WHEN v_next IS NOT NULL OR v_ok IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object('next_id', v_next, 'allowed', v_ok)) END; END IF;
   SELECT * INTO e FROM public.inspections WHERE id = r.earlier_id; SELECT * INTO n FROM public.inspections WHERE id = c.inspection_id;
   SELECT * INTO o FROM public.rr_cases WHERE inspection_id = e.id AND applies ORDER BY round DESC LIMIT 1;
   v_see := r.answer = 'same' OR (o.id IS NOT NULL AND public.fn_rr_can_see(o.id));   -- the same goods: whoever reviews them may read the first rejection

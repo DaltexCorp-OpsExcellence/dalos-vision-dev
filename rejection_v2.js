@@ -62,6 +62,7 @@ var UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 .vr2-cmp thead th{font-size:11px;color:var(--text3)}.vr2-cmp tbody th{font-weight:400;color:var(--text3);width:27%}.vr2-cmp .up{background:var(--green-bg)}
 .vr2-lh{border-left:3px solid var(--border2);padding:4px 0 4px 10px;margin-top:10px;font-size:12.5px;overflow-wrap:anywhere}.vr2-lh.me{border-left-color:var(--accent)}
 .vr2-lh .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vr2-lh .t b{font-family:var(--font-mono)}
+.vr2-ltag{margin-top:3px;font-size:11px;color:var(--text2);line-height:1.35}.vr2-ltag .badge{font-size:10px;margin-bottom:1px}
 .vr2-lhd>summary{cursor:pointer;font-size:13px;color:var(--accent);min-height:36px;display:flex;align-items:center}
 .vr2-row .m div{white-space:normal;overflow-wrap:anywhere}
 @media (max-width:700px){.vr2-cfg{grid-template-columns:1fr 1fr}.vr2-cfg.h{display:none}}
@@ -377,6 +378,7 @@ function CasePage(props){
       kv([['Sent by',esc.actor],['When',U.fmtWhen(esc.created_at)],['Expected claim',h('b',{style:MONO},pct(c.expected_claim_pct))]]),h('div',{className:'vr2-nt',style:{margin:'10px 0 0'}},txt(esc.note))):null,
     first?h(TwoInspections,{r:again,openInsp:openInsp}):rp[0]&&rp[0].err?h('div',{className:'vr-card'},'Could not load the first inspection. ',h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:loadRepeat},'Retry')):null,
     action,
+    first&&(first.case_id||first.outcome)?h(BeforeNotes,{key:'bn',caseId:first.case_id,title:'Notes and decisions on the first inspection',open:open,meId:me.id}):P.allowed&&P.allowed.case_id?h(BeforeNotes,{key:'bn',caseId:P.allowed.case_id,title:'Notes and decisions on the earlier inspection',open:open,meId:me.id}):null,
     c.round>1?h(Earlier,{er:er[0],box:erBox,open:open,meId:me.id,retry:loadEarlier,kv:kv}):null,
     h(Notes,{d:d,fresh:R.fresh,save:save,cid:cid,meId:me.id}),
     h(History,{events:d.events}));
@@ -483,6 +485,28 @@ function Earlier(props){
           h('div',{className:'vr-sub',style:{marginTop:8}},'You can see the result of this round, not its notes.'));}),
     h('div',{className:'vr-sub',style:{marginTop:10}},'🔒 Closed rounds are for reading only.'));
 }
+/* what was written and decided on the inspection(s) of these goods before this one: every round, and the one before that if there was one. Oldest first, for reading only */
+function BeforeNotes(props){
+  var s=uS(null),v=s[0];
+  function read(id,n,seen){   /* the case, its earlier rounds, then the inspection it was itself a second one of */
+    if(!id||n>8||seen[id])return Promise.resolve([]);seen[id]=1;
+    return rpc('rr_case',{p_case_id:id}).then(function(r){if(r.error||!r.data)throw r.error||new Error('no case');var d=r.data;
+      return Promise.all([d.case.round>1?rpc('rr_earlier_rounds',{p_case_id:id}):{data:[]},rpc('rr_repeat',{p_case_id:id})]).then(function(x){if(x[0].error)throw x[0].error;if(x[1].error&&!VR.noFn(x[1].error))throw x[1].error;
+        var q=x[1].data||{},older=q.answer==='same'?q.first.case_id:q.allowed&&q.allowed.case_id;
+        var mine=(x[0].data||[]).slice().reverse().map(function(e){return e.detail;}).filter(Boolean).concat([d]);
+        return read(older,n+1,seen).then(function(o){return o.concat(mine);});});});
+  }
+  function load(live){s[1](null);read(props.caseId,0,{}).then(function(L){if(live.on)s[1]({list:L});},function(e){console.warn('[Reject v2] notes before',e);if(live.on)s[1]({err:true});});}
+  var live=React.useRef({on:true}).current;
+  React.useEffect(function(){live.on=true;if(props.caseId)load(live);return function(){live.on=false;};},[props.caseId]);
+  if(!props.caseId)return h('div',{className:'vr-card vr2-bn'},title(props.title),h('div',{className:'vr-sub'},'You can see the result of that review, not its notes.'));
+  if(!v||v.err)return h('div',{className:'vr-card vr2-bn'},title(props.title),v?h('div',null,'Could not load them. ',h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:function(){load(live);}},'Retry')):h('div',{className:'vr-sub'},'Loading…'));
+  var n=v.list.reduce(function(a,d){return a+d.events.filter(function(e){return e.event in THREAD;}).length;},0);
+  return h('details',{className:'vr-card vr2-er vr2-bn',open:props.open},h('summary',null,title(props.title+' · '+n)),
+    v.list.map(function(d){return h('section',{key:d.case.id},h('div',{className:'vr2-erh'},h('b',{style:MONO},d.case.inspection_id),d.case.round>1?h('span',{className:'vr-sub'},'Round '+d.case.round):null,Badge('closed',d.case.outcome)),
+      h('div',{style:{marginTop:10}},h(Thread,{events:d.events,meId:props.meId,fresh:{},reason:d.rejection.reason_en})));}),
+    h('div',{className:'vr-sub',style:{marginTop:10}},'🔒 For reading only.'));
+}
 function Notes(props){
   var d=props.d,t=uS(''),busy=uS(false),open=d.case.current_step!=='closed';
   var L=d.events.filter(function(e){return e.event in THREAD;});
@@ -541,6 +565,29 @@ function OldPhotos(props){
       return h('div',{key:f.path,role:'button',tabIndex:0,'aria-label':(pdf?'Open file ':'Open photo ')+(i+1),className:'vr-th'+(u?'':' ld'),style:u&&!pdf&&!hp?{backgroundImage:'url("'+u+'")'}:null,title:f.name,onClick:open,onKeyDown:function(e){if(e.key==='Enter')open();}},pdf?'PDF':hp);}),
     lb[0]!=null?h(U.Lightbox,{items:imgs.map(function(f){return {url:urls[f.path],name:f.name,mime:f.mime,caption:props.caption};}),index:lb[0],onClose:function(){lb[1](null);}}):null);
 }
+/* the inspections list: which rows are the same goods inspected again, and what the inspector chose.
+   Potatoes already have the tags (pivots.js), so there only decision() is used. Off until the database part is there. */
+var lk={of:{},next:{},dec:{},subs:[],busy:null,again:false,off:false};
+function lkLoad(){
+  if(lk.off)return;if(lk.busy){lk.again=true;return;}
+  var out=[];function page(i){return supabase.from('lot_repeats').select('id,inspection_id,earlier_id,held,inspector_decision').eq('answer','same').not('inspection_id','is',null).order('id').range(i,i+999).then(function(r){if(r.error)throw r.error;out=out.concat(r.data||[]);return (r.data||[]).length===1000?page(i+1000):out;});}
+  lk.busy=page(0).then(function(L){var of={},next={},dec={};L.forEach(function(x){of[x.inspection_id]=x.earlier_id;next[x.earlier_id]=x.inspection_id;if(x.held&&x.inspector_decision)dec[x.inspection_id]=x.inspector_decision;});
+      lk.of=of;lk.next=next;lk.dec=dec;lk.subs.slice().forEach(function(f){f();});},
+    function(e){if(VR.noFn(e))lk.off=true;else console.warn('[Reject v2] second inspections in the list',e);}).then(function(){lk.busy=null;if(lk.again){lk.again=false;lkLoad();}});
+}
+function lkChain(id){var L=[id],x=id;while(lk.of[x]&&L.indexOf(lk.of[x])<0){x=lk.of[x];L.unshift(x);}x=id;while(lk.next[x]&&L.indexOf(lk.next[x])<0){x=lk.next[x];L.push(x);}return L;}
+VR.lots={
+  load:lkLoad,watch:function(f){lk.subs.push(f);return function(){lk.subs=lk.subs.filter(function(x){return x!==f;});};},
+  /* accepted on the second inspection: the lot counts as rejected until it is approved, but the inspector chose Accept */
+  decision:function(b){return b.decision==='R'&&lk.dec[b.id]||b.decision;},
+  /* same goods next to each other, newest first */
+  order:function(units){var m={},done={},out=[];units.forEach(function(u){m[u.id]=u;});units.forEach(function(u){if(!done[u.id])lkChain(u.id).slice().reverse().forEach(function(i){if(m[i]&&!done[i]){done[i]=1;out.push(m[i]);}});});return out;},
+  tag:function(b){var c=lkChain(b.id),n=c.indexOf(b.id)+1,rep=lk.next[b.id];if(c.length<2)return null;
+    return h('div',{className:'vr2-ltag'},h('span',{className:'badge '+(rep?'badge-neutral':'badge-pass')},(n===1?'1st':n===2?'2nd':n===3?'3rd':n+'th')+(rep?' · replaced':' inspection')),h('div',null,rep?'Replaced by '+rep:'Repeats '+lk.of[b.id]));},
+  /* how: undefined = status cell, 'row' = one line, 'mute' = grey only */
+  status:function(id,node,how){return !lk.next[id]?node:h('span',{className:'pt-rep'+(how==='row'?' row':'')},node,how!=='mute'?h('b',null,'Replaced'):null);},
+  titleTag:function(id){return lk.next[id]?h('span',{className:'badge badge-neutral',style:{marginLeft:8,verticalAlign:'middle'}},'Replaced'):null;}
+};
 /* every inspection with this lot number and how they connect */
 var lhOff=false,LH_ST={Accepted:['vr-b-exc','Accepted'],Rejected:['vr-b-conf','Rejected'],Pending:['vr-b-leg','Still sampling'],Escalated:['vr-b-board','With the board'],'Special Accept':['vr-b-sa','★ Special Accept'],'Special Reject':['vr-b-sr','★ Special Reject']};
 function LotHistory(props){
