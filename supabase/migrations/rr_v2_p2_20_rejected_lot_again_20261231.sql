@@ -248,17 +248,35 @@ CREATE TRIGGER trg_inspections_zz_repeat_after AFTER INSERT OR UPDATE ON public.
 CREATE TRIGGER trg_rr_cases_repeat_close AFTER INSERT ON public.rr_cases FOR EACH ROW EXECUTE FUNCTION public.fn_lot_repeat_close();
 CREATE TRIGGER trg_rr_events_repeat_final BEFORE INSERT ON public.rr_events FOR EACH ROW WHEN (NEW.event = 'rr_exception') EXECUTE FUNCTION public.fn_lot_repeat_final();
 
+-- an earlier inspection with this lot number that was rejected and then allowed (exception, or by the board): the newest one, or NULL
+CREATE FUNCTION public.fn_lot_allowed(p_inspection_id text) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
+  SELECT jsonb_build_object('id', e.id, 'date', e.date, 'total', e.avg_total_defect, 'same_trace', public.fn_lot_traces(e.trace_codes, e.trace_code) && public.fn_lot_traces(n.trace_codes, n.trace_code),
+           'part', CASE WHEN e.status = 'Special Accept' THEN 'board' WHEN o.outcome = 'pm_exception' THEN 'decide' ELSE 'review' END,
+           'case_id', o.id, 'by', CASE WHEN l.actor_id IS NOT NULL THEN public.fn_rr_name(l.actor_id) END, 'at', l.created_at, 'note', l.note)
+    FROM public.inspections n
+    JOIN public.inspections e ON e.product_id = n.product_id AND e.packhouse_id = n.packhouse_id AND e.season_id = n.season_id AND e.id <> n.id AND e.created_at < n.created_at
+     AND public.fn_lot_key(e.lot_number) = public.fn_lot_key(n.lot_number) AND (e.review_state = 'exception' OR e.status = 'Special Accept')
+    LEFT JOIN LATERAL (SELECT c.id, c.outcome FROM public.rr_cases c WHERE c.inspection_id = e.id AND c.applies ORDER BY c.round DESC LIMIT 1) o ON true
+    LEFT JOIN LATERAL (SELECT x.actor_id, x.created_at, x.note FROM public.inspection_decision_log x WHERE x.inspection_id = e.id AND x.event IN ('qc_exception','board_special_accept') ORDER BY x.seq DESC LIMIT 1) l ON true
+   WHERE n.id = p_inspection_id AND n.product_id <> 'grapes'
+   ORDER BY e.date DESC, e.created_at DESC LIMIT 1
+$function$;
+
 -- the review page: both inspections side by side
 CREATE FUNCTION public.rr_repeat(p_case_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
-DECLARE c public.rr_cases%ROWTYPE; r public.lot_repeats; e public.inspections%ROWTYPE; n public.inspections%ROWTYPE; o public.rr_cases%ROWTYPE; l record; v_see boolean; v_next text;
+DECLARE c public.rr_cases%ROWTYPE; r public.lot_repeats; e public.inspections%ROWTYPE; n public.inspections%ROWTYPE; o public.rr_cases%ROWTYPE; l record; v_see boolean; v_next text; v_ok jsonb;
 BEGIN
   SELECT * INTO c FROM public.rr_cases WHERE id = p_case_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF NOT public.fn_rr_can_see(c.id) THEN RAISE EXCEPTION 'You cannot open this lot' USING ERRCODE = '42501'; END IF;
   SELECT inspection_id INTO v_next FROM public.lot_repeats WHERE earlier_id = c.inspection_id AND answer = 'same' AND inspection_id IS NOT NULL;
   SELECT * INTO r FROM public.lot_repeats WHERE inspection_id = c.inspection_id;
-  IF r.id IS NULL THEN RETURN CASE WHEN v_next IS NOT NULL THEN jsonb_build_object('next_id', v_next) END; END IF;
+  IF r.id IS NULL THEN   -- nothing was asked: maybe the lot number was allowed by exception before
+    v_ok := public.fn_lot_allowed(c.inspection_id);
+    IF v_ok->>'case_id' IS NOT NULL AND public.fn_rr_can_see((v_ok->>'case_id')::uuid) IS NOT TRUE THEN v_ok := v_ok - 'note'; END IF;
+    RETURN CASE WHEN v_next IS NOT NULL OR v_ok IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object('next_id', v_next, 'allowed', v_ok - 'case_id')) END; END IF;
   SELECT * INTO e FROM public.inspections WHERE id = r.earlier_id; SELECT * INTO n FROM public.inspections WHERE id = c.inspection_id;
   SELECT * INTO o FROM public.rr_cases WHERE inspection_id = e.id AND applies ORDER BY round DESC LIMIT 1;
   v_see := r.answer = 'same' OR (o.id IS NOT NULL AND public.fn_rr_can_see(o.id));   -- the same goods: whoever reviews them may read the first rejection
@@ -295,13 +313,15 @@ END $function$;
 -- emails (service role only): the first rejection for a case, and the "different goods, same traceability code" notice
 CREATE FUNCTION public.rr_email_repeat(p_event_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
-  SELECT jsonb_build_object('first_id', e.id, 'date', e.date, 'total', e.avg_total_defect, 'new_total', n.avg_total_defect, 'held', r.held, 'final_by', r.final_by, 'reason_key', r.reason_key, 'note', r.note,
+  SELECT coalesce((SELECT jsonb_build_object('first_id', e.id, 'date', e.date, 'total', e.avg_total_defect, 'new_total', n.avg_total_defect, 'held', r.held, 'final_by', r.final_by, 'reason_key', r.reason_key, 'note', r.note,
            'step', c.current_step, 'reason_en', l.meta->>'reason_en', 'first_note', l.note)
     FROM public.rr_events v JOIN public.rr_cases c ON c.id = v.case_id
     JOIN public.lot_repeats r ON r.inspection_id = c.inspection_id AND r.answer = 'same'
     JOIN public.inspections e ON e.id = r.earlier_id JOIN public.inspections n ON n.id = r.inspection_id
     LEFT JOIN LATERAL (SELECT x.meta, x.note FROM public.inspection_decision_log x WHERE x.inspection_id = e.id AND x.event = 'rejected' ORDER BY x.seq DESC LIMIT 1) l ON true
-   WHERE v.id = p_event_id
+   WHERE v.id = p_event_id),
+   (SELECT jsonb_build_object('allowed', public.fn_lot_allowed(c.inspection_id) - 'case_id') FROM public.rr_events v JOIN public.rr_cases c ON c.id = v.case_id
+     WHERE v.id = p_event_id AND NOT EXISTS (SELECT 1 FROM public.lot_repeats r WHERE r.inspection_id = c.inspection_id) AND public.fn_lot_allowed(c.inspection_id) IS NOT NULL))
 $function$;
 CREATE FUNCTION public.lot_repeat_email_context(p_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
@@ -337,7 +357,7 @@ BEGIN
 END $do$;
 
 DO $do$ DECLARE f regprocedure; BEGIN
-  FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('fn_lot_key','fn_lot_traces','fn_lot_rejected','fn_lot_final_by','lot_repeat_check','lot_repeat_answer',
+  FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('fn_lot_key','fn_lot_traces','fn_lot_rejected','fn_lot_final_by','fn_lot_allowed','lot_repeat_check','lot_repeat_answer',
       'fn_lot_repeat_for','fn_lot_repeat_before','fn_lot_repeat_after','fn_lot_repeat_open','fn_lot_repeat_close','fn_lot_repeat_final','rr_repeat','lot_history','rr_email_repeat','lot_repeat_email_context','lot_repeat_email_log') LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', f); END LOOP; END $do$;
 GRANT EXECUTE ON FUNCTION public.lot_repeat_check(text, text, uuid, text, text), public.lot_repeat_answer(text, text, text, text, text), public.rr_repeat(uuid), public.lot_history(text) TO authenticated;

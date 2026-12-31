@@ -153,6 +153,15 @@ ${line('Second inspection', `${mono(ctx.case.inspection_id)}, ${r.held ? 'accept
 ${line('Why again', esc((WHY[r.reason_key] ?? r.reason_key ?? '—') + (r.note ? ': ' + r.note : '')))}</div>`
 }
 
+// this lot number was rejected before and then allowed: the reviewers should know
+function allowedBox(ctx: any) {
+  const a = ctx.allowed; if (!a) return ''
+  const part = a.part === 'board' ? ' (board)' : a.part === 'decide' ? ' (Product Manager)' : ''
+  return `<div style="background:#fdf3e0;border-left:4px solid #b87820;border-radius:6px;padding:12px 14px;margin:0 0 14px;color:#1a1a17"><div style="font-weight:bold">This lot number was allowed ${a.part === 'board' ? 'by the board' : 'by exception'} before</div>
+<div style="font-size:13px;margin-top:3px">${mono(a.id)}, ${esc([day(a.date), dp(a.total)].filter(Boolean).join(', '))}. The traceability code is ${a.same_trace ? 'the same' : 'different, so these may be other goods'}.</div>
+${a.by ? `<div style="font-size:12px;color:#6b5a30;margin-top:3px">${esc([a.by + part, fmt(a.at)].filter(Boolean).join(' · '))}</div>` : ''}${a.note ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;line-height:1.5;margin-top:5px">${esc(a.note)}</div>` : ''}</div>`
+}
+
 function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sentTo = '') {
   const l = ctx.lot, r = ctx.rejection, ev = ctx.event, c = ctx.case
   const rows: [string, string][] = [['Inspection', mono(c.inspection_id)]]
@@ -197,7 +206,7 @@ function html(ctx: any, m: Msg, kind: string, link: string, wouldGo: string, sen
 <div style="font:13px Arial,sans-serif;color:#c8d4c0;margin-top:2px" dir="rtl">${esc(m.ar)}</div></td></tr>
 <tr><td style="padding:18px 22px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a4840">
 ${wouldGo ? `<div style="background:#fdf3e0;color:#7a4a10;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>TEST</b> — Rejection Review v2, dummy season. For real this would go to: ${esc(wouldGo)}</div>` : ''}
-${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>${was(ctx)}${firstBox(ctx)}
+${kind === 'copy' ? `<div style="background:#eaf0fb;color:#24408f;font-size:12px;padding:6px 10px;border-radius:6px;margin-bottom:12px"><b>Copy for you.</b> ${sentTo ? 'Sent to: ' + esc(sentTo) : 'Nobody else was emailed.'}</div>` : ''}${isNote ? noteBody(ctx, m, kind, link) : `<p style="margin:0 0 10px">${esc(m.line)}</p>${was(ctx)}${firstBox(ctx)}${allowedBox(ctx)}
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e8e4da;color:#7a7668;width:38%">${k}</td><td style="padding:6px 0;border-bottom:1px solid #e8e4da">${v}</td></tr>`).join('')}
 </table>${thread}
@@ -278,7 +287,7 @@ Deno.serve(async (req) => {
     if (ctx.event.event !== 'note') {
       const { data: rep, error: rErr } = await db.rpc('rr_email_repeat', { p_event_id: body.event_id })
       if (rErr) console.log('first inspection failed', rErr.message)
-      ctx.repeat = rep ?? null
+      ctx.repeat = rep?.first_id ? rep : null; ctx.allowed = rep?.allowed ?? null
     }
     const people: any[] = ctx.recipients ?? []
     const kinds = [...new Set(people.map((p) => p.kind))].filter((k) => message(ctx.event.event, k, ctx.case.outcome, ctx.waiting, ctx.event.to))

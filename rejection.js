@@ -416,6 +416,7 @@ VR.needsPanel=function(batch,decision){
 VR.decisionLock=function(batch){if(!on()||!batch)return null;var k=kindOf(store.rows[batch.id]);
   if(k==='aw')return 'This lot is waiting for QC manager review. The decision is locked until the QC manager decides.';
   if(k==='conf')return 'The QC manager confirmed this rejection. The decision is locked.';
+  if(k==='board')return 'This lot is with the board. The decision is locked until they decide.';
   if(FINAL[k])return FINAL[k][0]+' The decision is locked.';
   return null;};
 /* final decisions: [plain words, log event, words with the name, Arabic with the name, badge word in Arabic] */
@@ -442,7 +443,8 @@ function LockNote(props){
   if(!msg)return null;
   var box={fontSize:12,margin:'0 0 10px',padding:'8px 10px',borderRadius:6,background:'var(--amber-bg)',border:'1px solid var(--amber-border)',color:'#7a4a10'};
   if(!F&&rp[0]&&rp[0].nx)return h('div',{role:'status',style:box},'🔒 These goods were inspected again in ',h('b',null,rp[0].nx),'. That result replaces this one, so the decision here is locked.',h('div',{lang:'ar',dir:'rtl'},'تم فحص نفس البضاعة مرة أخرى في '+rp[0].nx+'، والقرار هنا مقفول.'));
-  if(!F&&rp[0]&&kindOf(store.rows[id])!=='conf')return h('div',{role:'status',style:box},'🔒 ',h('b',null,'Accepted on the second inspection.'),' It counts as rejected until '+who(rp[0],'en').replace(/^[AT]/,function(c){return c.toLowerCase();})+' approves the new result.',h('div',{lang:'ar',dir:'rtl'},'تم قبول الفحص الثاني. '+who(rp[0],'ar')));
+  var at=rp[0]&&{final_by:/the board/.test(msg)?'board':/the Product Manager/.test(msg)?'decide':rp[0].final_by};   /* who has it now, also after it was escalated */
+  if(!F&&rp[0]&&kindOf(store.rows[id])!=='conf')return h('div',{role:'status',style:box},'🔒 ',h('b',null,'Accepted on the second inspection.'),' It counts as rejected until '+who(at,'en').replace(/^[AT]/,function(c){return c.toLowerCase();})+' approves the new result.',h('div',{lang:'ar',dir:'rtl'},'تم قبول الفحص الثاني. '+who(at,'ar')));
   if(!F)return h('div',{style:box},'🔒 '+msg);
   var w=s[0],day=function(loc){return new Date(w.at).toLocaleDateString(loc,{day:'numeric',month:loc==='en-GB'?'short':'long',timeZone:'Africa/Cairo'});};
   return h('div',{role:'status',style:Object.assign({},box,{fontSize:13,padding:'10px 12px',color:'#6d420c'})},'🔒 ',h('b',null,w?F[2](w.n,' on '+day('en-GB')):F[0]),' The decision is locked. You can still update the other details. If you found a new problem, tell a reviewer.',

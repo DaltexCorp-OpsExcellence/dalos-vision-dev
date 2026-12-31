@@ -10,7 +10,7 @@ BEGIN
   d := pg_get_functiondef('public.fn_pt_reinspection_guard()'::regprocedure);
   d := replace(d, ' AND NOT EXISTS (SELECT 1 FROM public.lot_repeats r WHERE r.earlier_id = f.id AND r.answer = ''same'' AND (r.inspection_id = NEW.id OR (r.inspection_id IS NULL AND r.created_by = auth.uid())))', '');
   EXECUTE replace(d, E'\n SECURITY DEFINER', '');
-  FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('fn_lot_rejected','fn_lot_final_by','lot_repeat_check','lot_repeat_answer',
+  FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('fn_lot_rejected','fn_lot_final_by','fn_lot_allowed','lot_repeat_check','lot_repeat_answer',
       'fn_lot_repeat_for','fn_lot_repeat_before','fn_lot_repeat_after','fn_lot_repeat_open','fn_lot_repeat_close','fn_lot_repeat_final','rr_repeat','lot_history','rr_email_repeat','lot_repeat_email_context','lot_repeat_email_log','fn_lot_traces','fn_lot_key') LOOP
     EXECUTE format('DROP FUNCTION %s', f); END LOOP;
   IF EXISTS (SELECT 1 FROM public.lot_repeats) THEN

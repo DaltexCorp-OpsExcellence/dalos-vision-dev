@@ -389,6 +389,9 @@ function CasePage(props){
       h('div',null,rej.by+' rejected it again on '+U.fmtWhen(rej.at).split(',')[0]+'. '+(open?'Read the earlier decision before you decide. ':''),h('button',{type:'button',onClick:toEarlier},'See round '+last.round+' ↓')))):null,
     first?h('div',{className:'vr2-was',role:'status'},h('span',{className:'i'},'⚠'),h('div',null,h('b',null,'These goods were rejected on '+VR.dayOf(first.date)+', then '+(held?'accepted':'rejected again')+' on '+VR.dayOf(again.now.date)),
       h('div',null,again.by+' inspected them a second time ('+VR.reWhy(again.reason_key).toLowerCase()+(again.note?': “'+again.note+'”':'')+'). '+(!open?'':held?'Approve the new result, or keep the lot rejected.':'Read the first rejection before you decide.')))):null,
+    P.allowed?h('div',{className:'vr2-was',role:'status'},h('span',{className:'i'},'⚠'),h('div',null,h('b',null,'Lot '+(lot.lot_number||'')+' was allowed '+(P.allowed.part==='board'?'by the board':'by exception')+' before'),
+      h('div',null,P.allowed.id+', '+VR.dayOf(P.allowed.date)+(P.allowed.total!=null?', '+defect(P.allowed.total):'')+'. ',P.allowed.by?(P.allowed.part==='board'?'Allowed by ':'Exception granted by ')+P.allowed.by+PART[P.allowed.part]+(P.allowed.at?' on '+U.fmtWhen(P.allowed.at).split(',')[0]:'')+(P.allowed.note?': “'+P.allowed.note+'”':'')+'. ':null),
+      h('div',null,P.allowed.same_trace?'The traceability code is the same. ':'The traceability code is different, so these may be other goods. ',open?'This inspection was rejected, so it needs its own decision. ':null,h('button',{type:'button',onClick:openInsp(P.allowed.id)},'Open '+P.allowed.id)))):null,
     P.answer==='different'?h('div',{className:'vr-info',style:{marginBottom:12}},'Lot '+(lot.lot_number||'')+' was also rejected in '+P.first.id+' ('+VR.dayOf(P.first.date)+'). '+P.by+' said these are different goods: “'+P.note+'”'+(P.same_trace?' The traceability code is the same.':'')):null,
     c.applies?null:h('div',{className:'vr2-test'},h('span',null,h('b',null,'Test: '),'a decision here does not change the lot. The lot itself still follows today’s flow.'),h('button',{type:'button',className:'btn btn-secondary btn-sm vr-tap',onClick:props.onOld},'Today’s flow for this lot')),
     h('div',{className:'vr-two'},left,right));
@@ -514,6 +517,7 @@ function History(props){
 }
 
 /* ───────────────────────────── a rejected lot number used again ───────────────────────────── */
+var PART={review:'',decide:' (Product Manager)',board:' (board)'};
 function defect(n){return n==null?'—':Number(n).toFixed(2)+'%';}
 function sameCode(a,b){return (a||[]).some(function(t){return (b||[]).indexOf(t)>=0;});}
 function TwoInspections(props){
@@ -543,9 +547,9 @@ function LotHistory(props){
   var s=uS(null),L=s[0],row=VR.row(props.id),sig=row?(row.status||'')+(row.review_state||''):'';
   React.useEffect(function(){if(lhOff||!props.id||props.crop==='grapes')return;var live=true;rpc('lot_history',{p_inspection_id:props.id}).then(function(r){if(r.error){if(VR.noFn(r.error))lhOff=true;else console.warn('[Reject v2] lot history',r.error);return;}if(live)s[1](r.data||null);});return function(){live=false;};},[props.id,sig]);
   if(!L||L.length<2)return null;
-  var by={};L.forEach(function(x){by[x.id]=x;});var linked=L.some(function(x){return x.answer||x.replaced_by||/^(Rejected|Special Reject|Escalated)$/.test(x.status);});
+  var by={};L.forEach(function(x){by[x.id]=x;});var linked=L.some(function(x){return x.answer||x.replaced_by||x.review_state==='exception'||/^(Rejected|Special Reject|Escalated)$/.test(x.status);});
   var items=L.map(function(x){var st=x.review_state==='awaiting'?['vr-b-aw','Awaiting QC review']:LH_ST[x.status]||['vr-b-leg',x.status],e=x.earlier_id&&by[x.earlier_id],codes=(x.traces||[]).join(', ');
-    return h('div',{key:x.id,className:'vr2-lh'+(x.id===props.id?' me':'')},h('div',{className:'t'},h('b',null,x.id),h('span',{className:'vr-badge '+st[0]},st[1]),x.id===props.id?h('span',{className:'vr-sub'},'this one'):null),
+    return h('div',{key:x.id,className:'vr2-lh'+(x.id===props.id?' me':'')},h('div',{className:'t'},h('b',null,x.id),h('span',{className:'vr-badge '+st[0]},st[1]),x.review_state==='exception'?h('span',{className:'vr-badge vr-b-exc'},'✓ Exception'):null,x.id===props.id?h('span',{className:'vr-sub'},'this one'):null),
       h('div',null,[VR.dayOf(x.date),defect(x.total),x.container].filter(Boolean).join(' · ')),
       x.answer?h('div',null,x.answer==='same'?'↻ ':'',h('b',null,x.answer==='same'?'Same goods as '+x.earlier_id:'Different goods'),x.answer==='same'?(x.reason_key?', '+VR.reWhy(x.reason_key).toLowerCase():''):', same lot number',x.note?' · “'+x.note+'”':''):null,
       codes?h('div',{className:'vr-sub'},'Code ',h('span',{style:MONO},codes),e?sameCode(x.traces,e.traces)?' (same)':' (different)':''):null,
